@@ -1,0 +1,148 @@
+name: Downstream integration
+# Cross-repo integration checks testing downstream ecorecipes packages against
+# DecisionAnalysis.jl HEAD, catching extension or API breakages early.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  categorical-decision-analysis:
+    name: CategoricalDecisionAnalysis.jl
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: DecisionAnalysis.jl
+      - uses: actions/checkout@v7
+        with:
+          repository: ecorecipes/CategoricalDecisionAnalysis.jl
+          path: CategoricalDecisionAnalysis.jl
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.13'
+      - uses: julia-actions/cache@v3
+        with:
+          cache-compiled: 'true'
+      - name: Develop DecisionAnalysis HEAD and run tests
+        run: |
+          julia --project=CategoricalDecisionAnalysis.jl -e '
+            using Pkg
+            Pkg.develop(path="DecisionAnalysis.jl")
+            Pkg.test()'
+  matrix-community-models:
+    name: MatrixCommunityModels.jl adapter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: DecisionAnalysis.jl
+      - uses: actions/checkout@v7
+        with:
+          repository: ecorecipes/MatrixCommunityModels.jl
+          path: MatrixCommunityModels.jl
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.13'
+      - uses: julia-actions/cache@v3
+        with:
+          cache-compiled: 'true'
+      - name: Develop DecisionAnalysis HEAD and run adapter tests
+        run: |
+          julia --project=MatrixCommunityModels.jl/test/decision_analysis -e '
+            using Pkg
+            Pkg.develop(path="DecisionAnalysis.jl")
+            Pkg.instantiate()'
+          julia --project=MatrixCommunityModels.jl/test/decision_analysis MatrixCommunityModels.jl/test/decision_analysis/runtests.jl
+  chytridiomycosis:
+    name: Chytridiomycosis.jl adapter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: DecisionAnalysis.jl
+      - uses: actions/checkout@v7
+        with:
+          repository: ecorecipes/Chytridiomycosis.jl
+          path: Chytridiomycosis.jl
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.13'
+      - uses: julia-actions/cache@v3
+        with:
+          cache-compiled: 'true'
+      - name: Develop DecisionAnalysis HEAD and run adapter tests
+        run: |
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp=true)
+            Pkg.develop([
+              PackageSpec(path="DecisionAnalysis.jl"),
+              PackageSpec(path="Chytridiomycosis.jl"),
+            ])
+            Pkg.add(["Test", "Random", "Distributions", "TOML"])
+            include("Chytridiomycosis.jl/test/decision_analysis.jl")
+            include("Chytridiomycosis.jl/test/drawert2017_decision.jl")'
+  partially-specified-models:
+    name: PartiallySpecifiedModels.jl adapter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: DecisionAnalysis.jl
+      - uses: actions/checkout@v7
+        with:
+          repository: ecorecipes/PartiallySpecifiedModels.jl
+          path: PartiallySpecifiedModels.jl
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.13'
+      - uses: julia-actions/cache@v3
+        with:
+          cache-compiled: 'true'
+      - name: Develop DecisionAnalysis HEAD and run ecosystem adapter tests
+        run: |
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp=true)
+            Pkg.develop([
+              PackageSpec(path="DecisionAnalysis.jl"),
+              PackageSpec(path="PartiallySpecifiedModels.jl"),
+            ])
+            Pkg.add([
+              PackageSpec(name="Test"),
+              PackageSpec(name="Random"),
+              PackageSpec(name="LinearAlgebra"),
+              PackageSpec(name="Distributions"),
+              PackageSpec(name="StatsAPI"),
+              PackageSpec(name="StableRNGs"),
+              PackageSpec(name="ForwardDiff"),
+              PackageSpec(name="OrdinaryDiffEq"),
+              PackageSpec(url="https://github.com/ecorecipes/GAM.jl"),
+              PackageSpec(url="https://github.com/ecorecipes/DynamicalResilience.jl"),
+              PackageSpec(url="https://github.com/ecorecipes/ResilienceCore.jl"),
+            ])
+            include("PartiallySpecifiedModels.jl/test/v03_api_ecosystem.jl")'
+  bridge-extensions:
+    name: ID / BN / SciML bridges (upstream HEAD)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.13'
+      - uses: julia-actions/cache@v3
+        with:
+          cache-compiled: 'true'
+      - name: Run influence-diagram and Bayesian-network bridge tests
+        run: |
+          julia --project=test/influence_diagrams -e 'using Pkg; Pkg.update(); Pkg.instantiate()'
+          julia --project=test/influence_diagrams test/influence_diagrams/runtests.jl
+      - name: Run SciMLBase bridge tests
+        run: |
+          julia --project=test/sciml -e 'using Pkg; Pkg.instantiate()'
+          julia --project=test/sciml test/sciml/runtests.jl

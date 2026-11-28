@@ -25,6 +25,8 @@ validation/.venv/
 validation/.venv27/
 validation/__pycache__/
 
-# The environment of the gated influence-diagram bridge tests is resolved on demand.
+# The environment of the gated influence-diagram and SciMLBase bridge tests is resolved on demand.
 test/influence_diagrams/Manifest.toml
 test/influence_diagrams/Manifest-v*.toml
+test/sciml/Manifest.toml
+test/sciml/Manifest-v*.toml
