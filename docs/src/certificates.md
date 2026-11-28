@@ -1,7 +1,7 @@
 # Certificates
 
 A certificate is a JSON document in exact rational arithmetic that an independent
-checker can confirm without trusting this package. There are five kinds, each with
+checker can confirm without trusting this package. There are eight kinds, each with
 its own schema string:
 
 | schema | written by | what it establishes |
@@ -11,6 +11,9 @@ its own schema string:
 | `e-admissible-witness/1` | [`export_eadmissible_witness`](@ref) | an action is E-admissible over a credal set |
 | `not-e-admissible-witness/1` | [`export_not_eadmissible_witness`](@ref) | an action is **not** E-admissible over a credal set |
 | `not-garbling-witness/1` | [`export_not_garbling_witness`](@ref) | one experiment is **not** a garbling of another |
+| `redundant-generator-witness/1` | [`export_redundant_generator_witness`](@ref) | one generating point of a credal set lies in the hull of the others |
+| `stochastic-dominance-certificate/1` | [`export_stochastic_dominance_certificate`](@ref) | the exact FSD (`order = 1`) or SSD (`order = 2`) undominated action set |
+| `info-gap-certificate/1` | [`export_info_gap_certificate`](@ref) | an action guarantees `requirement` across the total-variation ball of radius `horizon` |
 
 The checker is the Lean executable in `proofs/`
 (`cd proofs && lake exe check_certificate FILE.json`), which dispatches on `schema`
@@ -300,6 +303,54 @@ whatever rounding it went through.
 floating-point optimiser is reported as exact (`details.exact[action]` of an
 `EAdmissible` result, `GarblingResult.exact`) whenever the rounded witness passes the
 exact check, and as numerical otherwise.
+
+## Schema `redundant-generator-witness/1`
+
+Establishes that generator `generator` (0-based) of a [`CredalSet`](@ref) is a convex
+combination of the remaining generators (Lean `Certificate.RawRedundantGenerator.accepts_sound`
+and `prune_redundant_*`), written by [`export_redundant_generator_witness`](@ref).
+
+| member | type | meaning |
+|---|---|---|
+| `schema` | string | always `"redundant-generator-witness/1"` |
+| `priors` | `K ≥ 2` arrays of `n` numbers | generating priors of the credal set, one per row |
+| `generator` | integer in `0 … K−1` | zero-based index of the redundant generator |
+| `weights` | array of `K` numbers | convex weights summing to one, with `weights[generator] = "0"` |
+
+## Schema `stochastic-dominance-certificate/1`
+
+Establishes the exact first-order (`order = 1`) or second-order (`order = 2`)
+undominated action set of [`StochasticDominance`](@ref) across all thresholds over `ℚ`
+(Lean `Certificate.RawStochasticDominance.accepts_sound`, `strictFSD_iff_on_support`,
+`strictSSD_iff_on_support`), written by [`export_stochastic_dominance_certificate`](@ref).
+
+| member | type | meaning |
+|---|---|---|
+| `schema` | string | always `"stochastic-dominance-certificate/1"` |
+| `actions`, `states` | arrays of strings | feasible action and state labels |
+| `payoff` | `m` arrays of `n` numbers | `Q[a][θ]` |
+| `prior` | array of `n` numbers | probability vector `p[θ]` |
+| `order` | integer (`1` or `2`) | `1` for FSD, `2` for SSD |
+| `claims.undominated` | array of indices | zero-based undominated actions, sorted |
+| `claims.dominated_by` | array of `[a, b]` index pairs | witness `b` strictly dominating each omitted action `a` |
+
+## Schema `info-gap-certificate/1`
+
+Establishes that an action guarantees expected payoff at least `requirement` across the
+total-variation ball of radius `horizon` around `prior` (Lean
+`Certificate.RawInfoGap.accepts_sound`, `guaranteedAt_of_greedy_drop`), written by
+[`export_info_gap_certificate`](@ref).
+
+| member | type | meaning |
+|---|---|---|
+| `schema` | string | always `"info-gap-certificate/1"` |
+| `states` | array of strings | state labels |
+| `payoff_row` | array of `n` numbers | action payoffs `q[θ]` |
+| `prior` | array of `n` numbers | nominal probability vector `p₀[θ]` |
+| `requirement` | number | critical performance threshold `r` |
+| `horizon` | number in `[0, 1]` | certified TV-ball radius `α` |
+| `threshold` | number `≥ min(q)` | payoff threshold `t` separating saturated and untouched states |
+| `shift` | array of `n` numbers | feasible greedy mass shift `δ*[θ]` |
 
 ## The fixture file
 

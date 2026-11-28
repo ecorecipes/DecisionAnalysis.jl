@@ -133,4 +133,197 @@ first_index(result) = findfirst(==(first_choice(result)), result.actions)
         end
         @test ties > 5
     end
+
+    @testset "StochasticDominance: expected_le_of_fsd, expected_le_of_ssd, cvarObj_le_of_ssd, order2 ⊆ order1" begin
+        # Mirrors `StochasticDominance.lean`:
+        #   expected_le_of_fsd, expected_le_of_ssd, cvarObj_le_of_ssd,
+        #   IsSSDUndominated.isFSDUndominated, exists_isFSDUndominated, exists_isSSDUndominated
+        rng = Random.Xoshiro(20261208)
+        fsd_hits = 0
+        ssd_hits = 0
+        # Non-decreasing utilities (for FSD) and non-decreasing concave utilities (for SSD).
+        mono_u(x) = x^3 + x
+        concave_u(x) = -exp(-0.2 * Float64(x))
+        for _ in 1:60
+            m, n = rand(rng, 2:5), rand(rng, 2:5)
+            Q = BigRat.(rand(rng, -4:6, m, n))
+            prior = random_belief(rng, n; T=BigRat)
+            p = probabilities(prior)
+            prob = DecisionProblem(PayoffTable(Q), prior)
+            r1 = decide(prob, StochasticDominance(; order=1))
+            r2 = decide(prob, StochasticDominance(; order=2))
+            @test !isempty(r1.chosen)
+            @test !isempty(r2.chosen)
+            @test issubset(r2.chosen, r1.chosen)
+            for a in 1:m, b in 1:m
+                a == b && continue
+                xa, xb = Q[a, :], Q[b, :]
+                if fsd_dominates(xa, p, xb, p)
+                    fsd_hits += 1
+                    @test ssd_dominates(xa, p, xb, p)
+                    @test sum(p[j] * mono_u(xa[j]) for j in 1:n) >=
+                          sum(p[j] * mono_u(xb[j]) for j in 1:n)
+                end
+                if ssd_dominates(xa, p, xb, p)
+                    ssd_hits += 1
+                    @test sum(p[j] * xa[j] for j in 1:n) >=
+                          sum(p[j] * xb[j] for j in 1:n)
+                    @test sum(Float64(p[j]) * concave_u(xa[j]) for j in 1:n) >=
+                          sum(Float64(p[j]) * concave_u(xb[j]) for j in 1:n) - 1e-12
+                    # Rockafellar-Uryasev CVaR monotonicity at α = 1/3, 1/2.
+                    for α in (1 // 3, 1 // 2)
+                        c_a = aggregate(CVaR(α),
+                                        DecisionProblem(PayoffTable(reshape(xa, 1, n)),
+                                                        prior))[1]
+                        c_b = aggregate(CVaR(α),
+                                        DecisionProblem(PayoffTable(reshape(xb, 1, n)),
+                                                        prior))[1]
+                        @test c_a >= c_b
+                    end
+                end
+            end
+        end
+        @test fsd_hits > 10 && ssd_hits > 10
+    end
+
+    @testset "InfoGap: greedy_drop_shift_optimal and greedy_gain_shift_optimal" begin
+        # Mirrors `InfoGap.lean`:
+        #   guaranteedAt_zero_iff, guaranteedAt_one_iff, tvBall_drop_le,
+        #   exists_tvBall_attaining_shift, greedy_drop_shift_optimal, greedy_gain_shift_optimal
+        rng = Random.Xoshiro(20261209)
+        for _ in 1:50
+            n = rand(rng, 2:4)
+            q = BigRat.(rand(rng, -5:10, n))
+            prior = random_belief(rng, n; T=BigRat)
+            p0 = probabilities(prior)
+            prob = DecisionProblem(PayoffTable(reshape(q, 1, n)), prior)
+            nom = sum(p0[j] * q[j] for j in 1:n)
+            qmin, qmax = minimum(q), maximum(q)
+            req = (nom + qmin) // 2
+            α = info_gap_robustness(prob, req).robustness[1]
+            @test 0 <= α <= 1
+            # Every simplex-grid belief inside the α-ball meets `req`.
+            for p in simplex_grid(n, 6)
+                tv = sum(abs(p[j] - p0[j]) for j in 1:n) // 2
+                if tv <= α
+                    @test sum(p[j] * q[j] for j in 1:n) >= req
+                end
+            end
+            # Opportuneness mirror: no belief strictly inside β-ball reaches `windfall`.
+            windfall = (nom + qmax) // 2
+            β = info_gap_opportuneness(prob, windfall).opportuneness[1]
+            @test β !== nothing && 0 <= β <= 1
+            for p in simplex_grid(n, 6)
+                tv = sum(abs(p[j] - p0[j]) for j in 1:n) // 2
+                if tv < β
+                    @test sum(p[j] * q[j] for j in 1:n) <= windfall
+                end
+            end
+        end
+    end
+
+    @testset "CertaintyEquivalentVOI & SmoothAmbiguity mirrors" begin
+        # Mirrors `CertaintyEquivalentVOI.lean`:
+        #   ceEvsi_linear_eq_evsi, cara_buying_price_eq_ce_gain, cara_buying_price_nonneg,
+        #   lowerExpectedUtility_le_expSmoothAmbiguity, expSmoothAmbiguity_le_mixture,
+        #   expSmoothAmbiguity_concave
+        rng = Random.Xoshiro(20261210)
+        for _ in 1:30
+            m, n, nz = rand(rng, 2:4), rand(rng, 2:4), rand(rng, 2:3)
+            Q = BigRat.(rand(rng, 1:10, m, n))
+            prior = random_belief(rng, n; T=BigRat)
+            e = random_experiment(rng, nz, n; T=BigRat)
+            prob = DecisionProblem(PayoffTable(Q), prior)
+            # Linear CE-VOI equals plain VOI exactly.
+            lin = LinearUtility(:x; worst=0 // 1, best=10 // 1)
+            @test ce_evsi(prob, lin, e).value == evsi(prob, e)
+            @test ce_evpi(prob, lin).value == evpi(prob)
+            # CARA Howard buying-price equation V_info(v*) == V_0.
+            r = 0.25
+            u_exp = ExponentialUtility(:x; risk_aversion=r)
+            res = ce_evsi(prob, u_exp, e)
+            @test res.value >= -1e-12
+            vstar = res.value
+            p = Float64.(probabilities(prior))
+            Qf = Float64.(Q)
+            Lf = Float64.(e.likelihood)
+            v0 = maximum([sum(p[j] * (-exp(-r * Qf[a, j])) for j in 1:n) for a in 1:m])
+            v_info = sum(maximum([sum(p[j] * Lf[z, j] * (-exp(-r * (Qf[a, j] - vstar)))
+                                      for j in 1:n) for a in 1:m]) for z in 1:nz)
+            @test isapprox(v_info, v0; atol=1e-10, rtol=1e-10)
+            # Smooth ambiguity bounds and concavity (`η > 0`).
+            cred = random_credal_set(rng, n, 3; T=BigRat)
+            cprob = DecisionProblem(PayoffTable(Q), cred)
+            lo = Float64.(aggregate(LowerExpectation(), cprob))
+            hi = Float64.(aggregate(UpperExpectation(), cprob))
+            sm = aggregate(SmoothAmbiguity(0.5), cprob)
+            mix_p = sum(Float64.(q) for q in extreme_points(cred)) ./ 3
+            mix_eu = Qf * mix_p
+            @test all(lo .- 1e-11 .<= sm .<= mix_eu .+ 1e-11)
+            @test all(sm .<= hi .+ 1e-11)
+            # Concavity in the payoff table.
+            Q2 = BigRat.(rand(rng, 1:10, m, n))
+            sm2 = aggregate(SmoothAmbiguity(0.5), DecisionProblem(PayoffTable(Q2), cred))
+            sm_mid = aggregate(SmoothAmbiguity(0.5),
+                               DecisionProblem(PayoffTable((Q .+ Q2) .// 2), cred))
+            @test all(sm_mid .+ 1e-11 .>= 0.5 .* sm .+ 0.5 .* sm2)
+        end
+    end
+
+    @testset "Implementation, EVMI, Generator Pruning & Time-Varying Adaptive mirrors" begin
+        # Mirrors `ImplementationAndModel.lean` and `AdaptiveTimeVarying.lean`:
+        #   evim_with_experiment_eq_add, evmiEnsemble_eq_zero_iff,
+        #   prune_redundant_isEAdmissible, tvOpenLoopValue_le_tvDynamicValue,
+        #   tvDynamicValue_le_sum_tvObservedValue, tvDynamicValue_eq_total_mul_normalised
+        rng = Random.Xoshiro(20261211)
+        for _ in 1:25
+            m, n, nz = rand(rng, 2:4), rand(rng, 2:3), rand(rng, 2:3)
+            Q = BigRat.(rand(rng, -3:6, m, n))
+            prior = random_belief(rng, n; T=BigRat)
+            e = random_experiment(rng, nz, n; T=BigRat)
+            prob = DecisionProblem(PayoffTable(Q), prior)
+            π = fill(1 // m, m)
+            r_base = evim(prob; implementation=π)
+            r_exp = evim(prob, e; implementation=π)
+            @test r_base.value >= 0
+            @test r_exp.value == r_base.value + evsi(prob, e)
+            # Redundant generator pruning preserves E-admissibility and lower/upper expectations.
+            cred = random_credal_set(rng, n, 2; T=BigRat)
+            pts = extreme_points(cred)
+            mid = (pts[1] .+ pts[2]) .// 2
+            aug = CredalSet(cred.states, [pts[1], pts[2], mid])
+            pruned = prune_generators(aug)
+            p_aug = DecisionProblem(PayoffTable(Q), aug)
+            p_pruned = DecisionProblem(PayoffTable(Q), pruned)
+            @test aggregate(LowerExpectation(), p_aug) ==
+                  aggregate(LowerExpectation(), p_pruned)
+            @test aggregate(UpperExpectation(), p_aug) ==
+                  aggregate(UpperExpectation(), p_pruned)
+            @test decide(p_aug, EAdmissible()).chosen ==
+                  decide(p_pruned, EAdmissible()).chosen
+            @test decide(p_aug, Maximal()).chosen == decide(p_pruned, Maximal()).chosen
+        end
+        # Time-varying adaptive management ordering & exact degree-1 homogeneity.
+        for _ in 1:15
+            Q1 = PayoffTable([:a, :b], [:s1, :s2], BigRat.(rand(rng, -2:5, 2, 2)))
+            Q2 = PayoffTable([:a, :b], [:s1, :s2], BigRat.(rand(rng, -2:5, 2, 2)))
+            Q3 = PayoffTable([:a, :b], [:s1, :s2], BigRat.(rand(rng, -2:5, 2, 2)))
+            prior = random_belief(rng, 2; T=BigRat)
+            e1 = random_experiment(rng, 2, 2; T=BigRat)
+            e2 = random_experiment(rng, 2, 2; T=BigRat)
+            e3 = random_experiment(rng, 2, 2; T=BigRat)
+            T1 = random_stochastic(rng, BigRat, 2, 2)
+            T2 = random_stochastic(rng, BigRat, 2, 2)
+            T3 = random_stochastic(rng, BigRat, 2, 2)
+            prob = DecisionProblem(Q1, prior)
+            res = adaptive_management(prob, [e1, e2, e3]; horizon=3, discount=4 // 5,
+                                      payoffs=[Q1, Q2, Q3], transitions=[T1, T2, T3])
+            @test res.no_learning <= res.passive <= res.active <= res.perfect
+            # Belief-normalised `:beliefs` agrees identically with `:vectors`.
+            res_v = adaptive_management(prob, [e1, e2, e3]; horizon=3, discount=4 // 5,
+                                        payoffs=[Q1, Q2, Q3], transitions=[T1, T2, T3],
+                                        method=:vectors)
+            @test res.active == res_v.active
+        end
+    end
 end

@@ -485,3 +485,269 @@ function export_not_garbling_witness(path::AbstractString, e′::Experiment, e::
                                      kw...)
     return _to_path(io -> export_not_garbling_witness(io, e′, e; kw...), path)
 end
+
+# Track 3 exact certificates
+# --------------------------
+
+"""
+    REDUNDANT_GENERATOR_WITNESS_SCHEMA
+
+The schema identifier, `"redundant-generator-witness/1"`, written by
+[`export_redundant_generator_witness`](@ref).
+"""
+const REDUNDANT_GENERATOR_WITNESS_SCHEMA = "redundant-generator-witness/1"
+
+"""
+    STOCHASTIC_DOMINANCE_SCHEMA
+
+The schema identifier, `"stochastic-dominance-certificate/1"`, written by
+[`export_stochastic_dominance_certificate`](@ref).
+"""
+const STOCHASTIC_DOMINANCE_SCHEMA = "stochastic-dominance-certificate/1"
+
+"""
+    INFO_GAP_CERTIFICATE_SCHEMA
+
+The schema identifier, `"info-gap-certificate/1"`, written by
+[`export_info_gap_certificate`](@ref).
+"""
+const INFO_GAP_CERTIFICATE_SCHEMA = "info-gap-certificate/1"
+
+"""
+    export_redundant_generator_witness(io::IO, credal::CredalSet, index::Integer;
+                                       optimizer=nothing,
+                                       rounding_tol=(1e-8, 1e-10, 1e-12))
+    export_redundant_generator_witness(path::AbstractString, credal::CredalSet,
+                                       index::Integer; kw...)
+
+Write the proof that generating point `index` (1-based) of `credal` lies in the convex
+hull of the remaining generators, as JSON with schema `"redundant-generator-witness/1"`
+([`REDUNDANT_GENERATOR_WITNESS_SCHEMA`](@ref)), backed by Lean's
+`Certificate.RawRedundantGenerator.accepts_sound` and `prune_redundant_*`.
+
+The credal set must have exact (`Rational` or integer) probabilities
+([`InexactCertificateError`](@ref) otherwise). The witness weights are obtained from
+[`generator_redundancy_model`](@ref) and verified in exact arithmetic before writing
+(`weights[index] == 0`, `weights >= 0`, `sum(weights) == 1`, and the mixture equals
+`credal.points[index]`). Throws [`WitnessError`](@ref) when generator `index` is not
+redundant.
+"""
+function export_redundant_generator_witness(io::IO, credal::CredalSet, index::Integer;
+                                            optimizer=nothing,
+                                            rounding_tol=_ROUNDING_TOLS)
+    K = length(credal.points)
+    1 <= index <= K || throw(ArgumentError("index $index out of range 1:$K"))
+    K >= 2 ||
+        throw(ArgumentError("export_redundant_generator_witness needs at least 2 generators"))
+    foreach(q -> _require_exact("credal set", q), credal.points)
+    prog = generator_redundancy_model(credal, index; atol=0)
+    sol = solve_program(prog; optimizer, rounding_tol)
+    sol.status === :optimal ||
+        throw(WitnessError("generator $index is not redundant: no convex combination of " *
+                           "the remaining generators reproduces it"))
+    λ_raw = sol.exact ? sol.values.λ : _clean_weights(sol.values.λ)
+    λ_raw === nothing &&
+        throw(ExactVerificationError(:generator_redundancy,
+                                     "the rounded weights do not verify exactly"))
+    # Expand weights to full length K with zero at `index`.
+    weights = Vector{_BigRat}(undef, K)
+    j = 0
+    for k in 1:K
+        if k == index
+            weights[k] = zero(_BigRat)
+        else
+            j += 1
+            weights[k] = _BigRat(λ_raw[j])
+        end
+    end
+    S = length(credal.states)
+    ok = iszero(weights[index]) && all(>=(0), weights) && isone(sum(weights)) &&
+         all(s -> sum(weights[k] * _BigRat(credal.points[k][s]) for k in 1:K) ==
+                  _BigRat(credal.points[index][s]), 1:S)
+    ok ||
+        throw(WitnessError("the weights for generator $index did not pass the exact check"))
+    _write_object(io,
+                  Pair{String,String}["schema" => _json_string(REDUNDANT_GENERATOR_WITNESS_SCHEMA),
+                                      "priors" => "[" * join((_json(q)
+                                                              for q in credal.points),
+                                                             ", ") * "]",
+                                      "generator" => string(index - 1),
+                                      "weights" => _json(weights)], 0)
+    println(io)
+    return nothing
+end
+
+function export_redundant_generator_witness(path::AbstractString, credal::CredalSet,
+                                            index::Integer; kw...)
+    return _to_path(io -> export_redundant_generator_witness(io, credal, index; kw...),
+                    path)
+end
+
+"""
+    export_stochastic_dominance_certificate(io::IO, problem::DecisionProblem; order=1)
+    export_stochastic_dominance_certificate(path::AbstractString, problem::DecisionProblem;
+                                            order=1)
+
+Write an exact certificate for [`StochasticDominance`](@ref)`(; order)` (`order = 1` for
+FSD or `order = 2` for SSD), as JSON with schema `"stochastic-dominance-certificate/1"`
+([`STOCHASTIC_DOMINANCE_SCHEMA`](@ref)), backed by Lean's
+`Certificate.RawStochasticDominance.accepts_sound`, `strictFSD_iff_on_support`, and
+`strictSSD_iff_on_support`.
+
+Requires exact (`Rational` or integer) payoffs and a single exact prior
+([`InexactCertificateError`](@ref) otherwise). Records the exact zero-based `undominated`
+action set and a `[dominated, dominator]` pair in `dominated_by` for every omitted action.
+"""
+function export_stochastic_dominance_certificate(io::IO, problem::DecisionProblem;
+                                                 order::Integer=1)
+    _no_sample(problem, :export_stochastic_dominance_certificate)
+    prior = _prior(problem, :export_stochastic_dominance_certificate)
+    Q = _feasible_Q(problem)
+    _require_exact("payoff", Q)
+    _require_exact("prior", prior)
+    res = decide(problem, StochasticDominance(; order); atol=0, rtol=0)
+    actions = feasible_actions(problem)
+    idx_map = Dict(a => i for (i, a) in enumerate(actions))
+    undom = [idx_map[a] for a in res.chosen]
+    dom_pairs = String[]
+    for (i, a) in enumerate(actions)
+        if haskey(res.details.dominated_by, a)
+            b = idx_map[res.details.dominated_by[a]]
+            push!(dom_pairs, "[$(i - 1), $(b - 1)]")
+        end
+    end
+    claims_io = IOBuffer()
+    _write_object(claims_io,
+                  Pair{String,String}["undominated" => _json_indices(undom),
+                                      "dominated_by" => "[" * join(dom_pairs, ", ") * "]"],
+                  2)
+    _write_object(io,
+                  Pair{String,String}["schema" => _json_string(STOCHASTIC_DOMINANCE_SCHEMA),
+                                      "actions" => _json(actions),
+                                      "states" => _json(problem.payoff.states),
+                                      "payoff" => _json(Q),
+                                      "prior" => _json(prior),
+                                      "order" => string(Int(order)),
+                                      "claims" => String(take!(claims_io))], 0)
+    println(io)
+    return nothing
+end
+
+function export_stochastic_dominance_certificate(path::AbstractString,
+                                                 problem::DecisionProblem; kw...)
+    return _to_path(io -> export_stochastic_dominance_certificate(io, problem; kw...), path)
+end
+
+# Exact greedy shift witness `(α, threshold, shift)` matching `_tv_ball_robustness` and
+# Lean's `guaranteedAt_of_greedy_drop`.
+function _tv_ball_robustness_witness(q::AbstractVector, p0::AbstractVector,
+                                     requirement::Real)
+    qv = [_BigRat(x) for x in q]
+    p0v = [_BigRat(x) for x in p0]
+    req = _BigRat(requirement)
+    nom = dot(qv, p0v)
+    nom < req && return nothing
+    n = length(qv)
+    qmin = minimum(qv)
+    if qmin >= req
+        δ = [qv[j] > qmin ? p0v[j] : zero(_BigRat) for j in 1:n]
+        return one(_BigRat), qmin, δ
+    end
+    order = sortperm(qv; rev=true)
+    need = nom - req
+    used = zero(_BigRat)
+    δ = zeros(_BigRat, n)
+    thresh = qmin
+    for j in order
+        drop = qv[j] - qmin
+        drop > 0 || break
+        mass = p0v[j]
+        iszero(mass) && continue
+        step = mass * drop
+        if step >= need
+            take = need // drop
+            δ[j] = take
+            used += take
+            thresh = qv[j]
+            return min(one(_BigRat), used), thresh, δ
+        end
+        δ[j] = mass
+        used += mass
+        need -= step
+        thresh = qv[j]
+    end
+    return min(one(_BigRat), used), thresh, δ
+end
+
+"""
+    export_info_gap_certificate(io::IO, problem::DecisionProblem, action, requirement)
+    export_info_gap_certificate(path::AbstractString, problem::DecisionProblem, action,
+                                requirement)
+
+Write an exact total-variation info-gap robustness certificate for `action` meeting
+`requirement`, as JSON with schema `"info-gap-certificate/1"`
+([`INFO_GAP_CERTIFICATE_SCHEMA`](@ref)), backed by Lean's
+`Certificate.RawInfoGap.accepts_sound` and `guaranteedAt_of_greedy_drop`.
+
+Requires exact (`Rational` or integer) payoffs, prior, and `requirement`
+([`InexactCertificateError`](@ref) otherwise). Records the exact robustness `horizon` `α`,
+the threshold payoff `t`, and the greedy mass shift `δ*`, verified in exact arithmetic
+before writing. Throws [`WitnessError`](@ref) when the nominal expected payoff is already
+strictly below `requirement` (no positive or zero horizon guarantees `requirement`).
+"""
+function export_info_gap_certificate(io::IO, problem::DecisionProblem,
+                                     action::Union{Symbol,AbstractString},
+                                     requirement::Real)
+    _no_sample(problem, :export_info_gap_certificate)
+    prior = _prior(problem, :export_info_gap_certificate)
+    Q = _feasible_Q(problem)
+    _require_exact("payoff", Q)
+    _require_exact("prior", prior)
+    _is_exact(typeof(requirement)) ||
+        throw(InexactCertificateError("requirement", typeof(requirement)))
+    label = Symbol(action)
+    actions = feasible_actions(problem)
+    a = findfirst(==(label), actions)
+    a === nothing &&
+        throw(ArgumentError("$label is not among the feasible actions $actions"))
+    row = collect(view(Q, a, :))
+    found = _tv_ball_robustness_witness(row, prior, requirement)
+    found === nothing &&
+        throw(WitnessError("nominal expected payoff of $label is already below " *
+                           "$requirement: the action does not guarantee the requirement " *
+                           "at any total-variation horizon"))
+    α, thresh, δ = found
+    # Verify every condition of `RawInfoGap.Accepts` in exact arithmetic before writing.
+    qv = [_BigRat(x) for x in row]
+    p0v = [_BigRat(x) for x in prior]
+    qmin = minimum(qv)
+    req = _BigRat(requirement)
+    ok = zero(_BigRat) <= α <= one(_BigRat) &&
+         all(j -> zero(_BigRat) <= δ[j] <= p0v[j], eachindex(δ)) &&
+         sum(δ) <= α &&
+         qmin <= thresh &&
+         all(j -> !(qv[j] > thresh) || δ[j] == p0v[j], eachindex(δ)) &&
+         all(j -> !(qv[j] < thresh) || iszero(δ[j]), eachindex(δ)) &&
+         iszero((thresh - qmin) * (α - sum(δ))) &&
+         dot(p0v, qv) - sum(δ[j] * (qv[j] - qmin) for j in eachindex(δ)) >= req
+    ok ||
+        throw(WitnessError("the info-gap greedy shift witness did not pass the exact check"))
+    _write_object(io,
+                  Pair{String,String}["schema" => _json_string(INFO_GAP_CERTIFICATE_SCHEMA),
+                                      "states" => _json(problem.payoff.states),
+                                      "payoff_row" => _json(row),
+                                      "prior" => _json(prior),
+                                      "requirement" => _json(requirement),
+                                      "horizon" => _json(α),
+                                      "threshold" => _json(thresh),
+                                      "shift" => _json(δ)], 0)
+    println(io)
+    return nothing
+end
+
+function export_info_gap_certificate(path::AbstractString, problem::DecisionProblem,
+                                     action::Union{Symbol,AbstractString},
+                                     requirement::Real)
+    return _to_path(io -> export_info_gap_certificate(io, problem, action, requirement),
+                    path)
+end

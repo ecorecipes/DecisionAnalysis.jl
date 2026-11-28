@@ -152,7 +152,10 @@ export DecisionReport, CERTIFICATE_SCHEMA, export_decision_certificate,
        GARBLING_WITNESS_SCHEMA, export_garbling_witness, EADMISSIBLE_WITNESS_SCHEMA,
        export_eadmissible_witness, NOT_EADMISSIBLE_WITNESS_SCHEMA,
        export_not_eadmissible_witness, NOT_GARBLING_WITNESS_SCHEMA,
-       export_not_garbling_witness
+       export_not_garbling_witness, REDUNDANT_GENERATOR_WITNESS_SCHEMA,
+       export_redundant_generator_witness, STOCHASTIC_DOMINANCE_SCHEMA,
+       export_stochastic_dominance_certificate, INFO_GAP_CERTIFICATE_SCHEMA,
+       export_info_gap_certificate
 
 include("errors.jl")
 include("lp.jl")

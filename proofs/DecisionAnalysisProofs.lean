@@ -31,3 +31,4 @@ import DecisionAnalysisProofs.Theory.FiniteKernels
 import DecisionAnalysisProofs.Certificate.Check
 import DecisionAnalysisProofs.Certificate.Witness
 import DecisionAnalysisProofs.Certificate.Refutation
+import DecisionAnalysisProofs.Certificate.Track3

@@ -326,8 +326,13 @@ using Statistics: cov, mean, var
         sol_lp = solve_program(prog_lp)
         @test sol_lp.status === :optimal && sol_lp.exact
         @test sol_lp.objective == 61 + 50 * (40 // 50) # 101//1
-        # MILP via HiGHS matches exact branch-and-bound.
+        # MILP via HiGHS matches exact branch-and-bound (both direct JuMP and solve_program).
         prog_milp = budget_selection_model(units, 100; integer=true)
+        sol_milp = solve_program(prog_milp; optimizer=HiGHS.Optimizer)
+        @test sol_milp.status === :optimal && !sol_milp.exact
+        @test sol_milp.objective ≈ 100.0 atol = 1e-8
+        @test round.(Int, sol_milp.values.x) == [0, 1, 1]
+        @test_throws ArgumentError solve_program(prog_milp)
         JuMP.set_optimizer(prog_milp.model, HiGHS.Optimizer)
         JuMP.set_silent(prog_milp.model)
         JuMP.optimize!(prog_milp.model)

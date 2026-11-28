@@ -115,7 +115,8 @@ end
 Whether lottery `(x, px)` **first-order stochastically dominates** `(y, py)`:
 `F_x(t) ≤ F_y(t)` for every outcome level `t` (with strict inequality somewhere when
 `strict = true`). Equivalently, every decision-maker with a non-decreasing utility
-function prefers `x` to `y`. Exact for rational inputs.
+function prefers `x` to `y` (Lean `expected_le_of_fsd`; finite-support check backed by
+`fsd_iff_on_support` and `strictFSD_iff_on_support`). Exact for rational inputs.
 """
 function fsd_dominates(x::AbstractVector{<:Real}, px::AbstractVector{<:Real},
                        y::AbstractVector{<:Real}, py::AbstractVector{<:Real};
@@ -140,8 +141,9 @@ end
 Whether lottery `(x, px)` **second-order stochastically dominates** `(y, py)`:
 `∫_{-∞}^z F_x(t) dt ≤ ∫_{-∞}^z F_y(t) dt` for every `z` (strictly somewhere when
 `strict = true`). Equivalently, every risk-averse decision-maker (every non-decreasing
-concave utility, or equivalently every `CVaR(α)` for `α ∈ (0, 1]`) prefers `x` to `y`.
-Exact for rational inputs.
+concave utility, or equivalently every `CVaR(α)` for `α ∈ (0, 1]`) prefers `x` to `y`
+(Lean `expected_le_of_ssd`, `cvarObj_le_of_ssd`, `ssd_iff_on_support`,
+`strictSSD_iff_on_support`). Exact for rational inputs.
 """
 function ssd_dominates(x::AbstractVector{<:Real}, px::AbstractVector{<:Real},
                        y::AbstractVector{<:Real}, py::AbstractVector{<:Real};
@@ -280,8 +282,10 @@ at which action `a` is guaranteed to meet the critical performance `requirement`
 - On a [`DecisionProblem`](@ref) with a single prior `p₀`, uncertainty at horizon
   `α ∈ [0, 1]` is the total-variation ball `U(α, p₀) = {p ∈ Δ(S) : TV(p, p₀) ≤ α}`. The
   worst-case expected utility is piecewise-linear and concave in `α`, so `α̂(a)` is solved
-  **exactly** (exact in, exact out on rationals): `0` when the nominal expectation already
-  falls below `requirement`, and `1` when even the worst state meets `requirement`.
+  **exactly** (exact in, exact out on rationals; Lean `tvBall_drop_le`,
+  `exists_tvBall_attaining_shift`, `greedy_drop_shift_optimal`): `0` when the nominal
+  expectation already falls below `requirement`, and `1` when even the worst state meets
+  `requirement`.
 - In the callable form, `worst_at(action, α)` returns the worst-case performance of
   `action` over a user-defined nested uncertainty set `U(α)` (non-increasing in `α` on
   `[0, max_horizon]`), and `α̂(a)` is found by monotone bisection.

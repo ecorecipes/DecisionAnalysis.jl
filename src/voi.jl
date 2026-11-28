@@ -362,9 +362,11 @@ adoption `implementation` (probabilities across feasible actions, as a vector or
 - **specific implementation** (`target = π′`): moving to adoption profile `π′`,
   `EVSIM = Σ_a (π′_a − π_a) E[Q_a]`;
 - **information plus perfect implementation** (with `experiment::Experiment`):
-  `value_with_information(problem, experiment) − Σ_a π_a E[Q_a] = EVSI + EVPIM`.
+  `value_with_information(problem, experiment) − Σ_a π_a E[Q_a] = EVSI + EVPIM`
+  (Lean `evpim_nonneg`, `evsim_le_evpim`, `evim_with_experiment_eq_add`).
 
-Exact in, exact out on rationals. Needs a single prior.
+Exact in, exact out on rationals (Lean `evmiEnsemble_nonneg`, `evmiEnsemble_eq_zero_iff`,
+`evmiPair_nonneg`, `evmiPair_eq_zero_iff`). Needs a single prior.
 """
 function evim(problem::DecisionProblem; implementation, target=nothing)
     p = _prior(problem, :evim)
@@ -407,7 +409,8 @@ The **expected value of model improvement** (structural uncertainty):
   `max_a E_truth[Q_a] − E_truth[Q_{a_approx}] ≥ 0` (worst-case tie over `a_approx`
   reported alongside the first-choice evaluation).
 
-Exact in, exact out on rationals.
+Exact in, exact out on rationals (Lean `evmiEnsemble_nonneg`, `evmiEnsemble_eq_zero_iff`,
+`evmiPair_nonneg`, `evmiPair_eq_zero_iff`).
 """
 function evmi(problems::AbstractVector{<:DecisionProblem},
               weights::Union{Nothing,AbstractVector{<:Real}}=nothing)

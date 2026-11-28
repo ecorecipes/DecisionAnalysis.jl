@@ -434,9 +434,11 @@ On a [`DecisionProblem`](@ref), `problem.payoff.Q` must hold **raw outcome level
 inequality.
 
 - For linear utilities (`IndividualsUtility`, `LinearUtility`), `value` equals the
-  outcome-scale [`evpi`](@ref) (exact for rational inputs).
+  outcome-scale [`evpi`](@ref) (exact for rational inputs; Lean `ceEvpi_linear_eq_evpi`,
+  `ceEvsi_linear_eq_evsi`, `ceEvppi_linear_eq_evppi`).
 - For [`ExponentialUtility`](@ref) (CARA), translation invariance yields the exact
-  closed form `σ · (informed_ce − act_now_ce)`, computed in log-space without saturation.
+  closed form `σ · (informed_ce − act_now_ce)`, computed in log-space without saturation
+  (Lean `caraCE_logSumExp_eq`, `cara_buying_price_eq_ce_gain`, `cara_buying_price_nonneg`).
 - For [`PowerUtility`](@ref) (CRRA), wealth effects separate the buying price `value`
   from `ce_gain = informed_ce − act_now_ce`; `value` is found by monotone bisection. If
   `ρ < 1` and even deducting the full domain bound still leaves expected utility above

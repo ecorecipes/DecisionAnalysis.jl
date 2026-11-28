@@ -1,8 +1,8 @@
 # Vignettes
 
-Thirty-eight vignettes. Twenty-one are tutorials on illustrative examples (1 to 21; 1 to 15 are ordered
-from basic to advanced); the other seventeen are case studies (22 to 29 and 36 to 38 in ecology, 30 to
-35 in human epidemiology), in a section of their own below. Each
+Forty vignettes. Twenty-one are tutorials on illustrative examples (1 to 21; 1 to 15 are ordered
+from basic to advanced); the other nineteen are case studies (22 to 29 and 36 to 39 in ecology, 30 to
+35 and 40 in human epidemiology), in a section of their own below. Each
 lives in its own directory `NN_name/NN_name.qmd` and is rendered to GitHub-flavoured
 Markdown (`NN_name.md` plus the figures in `NN_name_files/`), self-contained HTML
 (`NN_name.html`) and PDF (`NN_name.pdf`). All rendered files are kept next to the
@@ -57,6 +57,7 @@ report. The same comparisons, with the provenance and licence of every input, ar
 | 36 | [Mitigating Bsal invasion in fire salamanders under expert uncertainty and imperfect detection](36_ecology_canessa_bsal/36_ecology_canessa_bsal.md) | Canessa et al. 2018, doi:10.1111/1365-2664.13089 (via `Chytridiomycosis.jl`); salamanders on the 0.475-ha transect and density ratio | live 8-action × 1,000-draw Dryad ensemble; `StochasticDominance`; `ce_evpi`; `GAMRegression` (`edf`/`k_check`, `bam`); `prim_boxes` for $R_0 < 1$; `CredalSet`/`SmoothAmbiguity`/`prune_generators`; `OccupancyStudy` EVSI with PSIS $\hat{k}$ |
 | 37 | [Dynamic Bayesian networks, multi-objective grazing, and model discrimination](37_ecology_dynamic_bn_grazing/37_ecology_dynamic_bn_grazing.md) | Reference ecological models of `InfluenceDiagrams.jl` and `BayesianNetworks.jl` (illustrative) | multi-objective `normal_form` + `ParetoFront` + `two_way_policy_regions`; `BayesianNetworkInference.mutual_information` vs. `evsi`; rival-BN model-discrimination `evsi`; lag-1 `DynamicBayesModel` → `adaptive_management` cross-checked with `FiniteKernel` and `ResilienceCore.MarkovKernel` |
 | 38 | [Coral reef restoration under warming bleaching schedules and deep uncertainty](38_ecology_coral_reef_restoration/38_ecology_coral_reef_restoration.md) | Illustrative Mo'orea-inspired reef model (Kayal et al. 2018); living coral colonies per 10 m² | non-stationary warming `adaptive_management`; sample-based `value_of_waiting` with `CountStudy`; `ce_evpi`/`ce_evsi`; `info_gap_robustness`/`info_gap_opportuneness`; `decision_curve`; `evim` and `evmi` |
+| 39 | [Spatial search and destroy for an invasive plant under imperfect detection](39_ecology_hauser_search_destroy/39_ecology_hauser_search_destroy.md) | Illustrative alpine bog willow landscape (after Hauser & McCarthy 2009; Moore & Runge 2012); protected bog hectares and field-crew person-days | `survey_or_act` (exact Lean threshold `d C (1 - p) > M`); `select_under_budget(; method=:exact)` vs. `:greedy`; `budget_selection_model` LP & HiGHS MILP; budget-dependent VOI curve; `constrained_policy_model` with expectation and chance constraints; `OccupancyStudy` EVSI with PSIS $\hat{k}$ and `MultilevelMC` |
 
 ### Human epidemiology
 
@@ -68,6 +69,7 @@ report. The same comparisons, with the provenance and licence of every input, ar
 | 33 | [Vaccinating before the efficacy is known](33_epidemiology_atkins_vaccination/33_epidemiology_atkins_vaccination.md) | Atkins et al. 2020, doi:10.1016/j.jtbi.2020.110380; cost in units of one infection, and days of outbreak (the paper's weights) | an SEIR model with vaccination, integrated in the vignette; a two-decision problem as `adaptive_management` with `transitions` carrying the first action; the paper's passive and active approaches as `passive` and `active`; how many monitored vaccinations make starting worthwhile |
 | 34 | [What surveillance is worth: closing mink farms](34_epidemiology_devries_mink/34_epidemiology_devries_mink.md) | de Vries et al. 2021, doi:10.1136/bmjgh-2021-006597; EUR million (the paper's figures, two of them its authors' illustrations) | a two-by-two table; `evpi` against the probability of infection and the cost of closing; `evsi` of an imperfect test by sensitivity and specificity; `information_can_change_decision` |
 | 35 | [Seventeen models of reopening, and what knowing the right one is worth](35_epidemiology_shea_covid_models/35_epidemiology_shea_covid_models.md) | Shea et al. 2023, doi:10.1073/pnas.2207537120; infections, deaths, hospital beds and days closed, as the models projected them | a linear opinion pool of the models' quantile submissions, read from the fixture; a payoff table with the models as states; `evpi` over models for each outcome; `MinimaxRegret`; a sweep of the rate at which a day of closure is traded against deaths |
+| 40 | [When to declare an outbreak over: stopping rules, risk aversion, and info-gap robustness](40_epidemiology_elimination_stopping/40_epidemiology_elimination_stopping.md) | Illustrative end-of-outbreak stopping model (after Regan et al. 2006; Chadès et al. 2008; Nishiura et al. 2016; Djaafara et al. 2021); dimensionless surveillance-fortnight burden units | `adaptive_management(; method=:vectors)` exact α-vector stopping thresholds; time-varying surveillance fatigue vs. ramping wastewater schedules; CARA `ExponentialUtility` `ce_evpi`/`ce_evsi` delaying elimination declaration; `info_gap_robustness`/`info_gap_opportuneness` with exact rational `export_info_gap_certificate`; `decision_curve` |
 
 Their conventions differ from those of the tutorials in two ways: **the unit is
 the paper's own** (individuals or another count where the paper has no valuation, money

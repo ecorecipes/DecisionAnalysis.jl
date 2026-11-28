@@ -37,7 +37,7 @@ The parse, the decoding into `Raw*` structures and the printing below are truste
 The verdict is the value of the proved checker, and the per-claim lines are `decide`s of the
 conjuncts of `Certificate.CoreMatches` and `Certificate.InfoMatches`.
 -/
-import DecisionAnalysisProofs.Certificate.Refutation
+import DecisionAnalysisProofs.Certificate.Track3
 import Lean.Data.Json.Parser
 
 open Lean DecisionAnalysisProofs DecisionAnalysisProofs.Certificate
@@ -160,6 +160,57 @@ def decodeNotGarbling (j : Json) : Except String RawNotGarbling := do
       garbled := ← ratMatrix (← field j "garbled")
       payoff := ← ratMatrix (← field j "payoff")
       prior := ← ratList (← field j "prior") }
+
+def decodeRedundantGenerator (j : Json) : Except String RawRedundantGenerator := do
+  let priors ← ratMatrix (← field j "priors")
+  pure
+    { nStates := (priors.headD []).length
+      priors
+      generator := ← (← field j "generator").getNat?
+      weights := ← ratList (← field j "weights") }
+
+def decodeDominatedBy (j : Json) : Except String (List (ℕ × ℕ)) := do
+  let arr ← j.getArr?
+  arr.toList.mapM fun item => do
+    let pair ← item.getArr?
+    if pair.size ≠ 2 then throw "each dominated_by entry must be a [action, dominator] pair"
+    let a ← pair[0]!.getNat?
+    let b ← pair[1]!.getNat?
+    pure (a, b)
+
+def decodeStochasticDominance (j : Json) : Except String RawStochasticDominance := do
+  let nA ← labelCount j "actions"
+  let nS ← labelCount j "states"
+  let payoff ← ratMatrix (← field j "payoff")
+  let prior ← ratList (← field j "prior")
+  if nA = 0 ∨ nS = 0 then throw "needs at least one action and one state"
+  requireRect "payoff" payoff nA nS
+  if prior.length ≠ nS then throw s!"prior has {prior.length} entries for {nS} states"
+  let order ← (← field j "order").getNat?
+  let c ← field j "claims"
+  pure
+    { payoff
+      prior
+      order
+      undominated := ← natList (← field c "undominated")
+      dominatedBy := ← decodeDominatedBy (← field c "dominated_by") }
+
+def decodeInfoGap (j : Json) : Except String RawInfoGap := do
+  let nS ← labelCount j "states"
+  let payoffRow ← ratList (← field j "payoff_row")
+  let prior ← ratList (← field j "prior")
+  let shift ← ratList (← field j "shift")
+  if nS = 0 then throw "needs at least one state"
+  if payoffRow.length ≠ nS then throw s!"payoff_row has {payoffRow.length} entries for {nS} states"
+  if prior.length ≠ nS then throw s!"prior has {prior.length} entries for {nS} states"
+  if shift.length ≠ nS then throw s!"shift has {shift.length} entries for {nS} states"
+  pure
+    { payoffRow
+      prior
+      requirement := ← ratOfJson (← field j "requirement")
+      horizon := ← ratOfJson (← field j "horizon")
+      threshold := ← ratOfJson (← field j "threshold")
+      shift }
 
 /-- The conjuncts of `CoreMatches` and `InfoMatches`, decided one by one (printing only). -/
 def components (I : Instance) (r : Raw) : List (String × Bool) :=
@@ -284,6 +335,48 @@ def runNotGarbling (j : Json) : IO UInt32 := do
     else
       return 1
 
+def runRedundantGenerator (j : Json) : IO UInt32 := do
+  match decodeRedundantGenerator j with
+  | .error e => IO.eprintln s!"malformed redundant-generator witness: {e}"; return 2
+  | .ok r =>
+    IO.println s!"schema: redundant-generator-witness/1"
+    IO.println s!"generators: {r.priors.length}, states: {r.nStates}, generator: {r.generator}"
+    let ok := checkRedundantGenerator r
+    IO.println s!"accepted: {if ok then "yes" else "no"}"
+    if ok then
+      IO.println "theorem Certificate.RawRedundantGenerator.accepts_sound: applies"
+      return 0
+    else
+      return 1
+
+def runStochasticDominance (j : Json) : IO UInt32 := do
+  match decodeStochasticDominance j with
+  | .error e => IO.eprintln s!"malformed stochastic-dominance certificate: {e}"; return 2
+  | .ok r =>
+    IO.println s!"schema: stochastic-dominance-certificate/1"
+    IO.println s!"actions: {r.payoff.length}, states: {r.prior.length}, order: {r.order}"
+    let ok := checkStochasticDominance r
+    IO.println s!"accepted: {if ok then "yes" else "no"}"
+    if ok then
+      IO.println "theorem Certificate.RawStochasticDominance.accepts_sound: applies"
+      return 0
+    else
+      return 1
+
+def runInfoGap (j : Json) : IO UInt32 := do
+  match decodeInfoGap j with
+  | .error e => IO.eprintln s!"malformed info-gap certificate: {e}"; return 2
+  | .ok r =>
+    IO.println s!"schema: info-gap-certificate/1"
+    IO.println s!"states: {r.payoffRow.length}, horizon: {r.horizon}, requirement: {r.requirement}"
+    let ok := checkInfoGap r
+    IO.println s!"accepted: {if ok then "yes" else "no"}"
+    if ok then
+      IO.println "theorem Certificate.RawInfoGap.accepts_sound: applies"
+      return 0
+    else
+      return 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | [path] =>
@@ -299,6 +392,9 @@ def main (args : List String) : IO UInt32 := do
         | .ok "e-admissible-witness/1" => runEAdmissible j
         | .ok "not-e-admissible-witness/1" => runNotEAdmissible j
         | .ok "not-garbling-witness/1" => runNotGarbling j
+        | .ok "redundant-generator-witness/1" => runRedundantGenerator j
+        | .ok "stochastic-dominance-certificate/1" => runStochasticDominance j
+        | .ok "info-gap-certificate/1" => runInfoGap j
         | .ok s => IO.eprintln s!"unknown schema {s.quote}"; return 2
         | .error e => IO.eprintln s!"malformed document: {e}"; return 2
   | _ =>

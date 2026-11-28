@@ -666,7 +666,8 @@ Four ways of managing are valued, each as a total over the horizon:
   action (the fully observed Markov decision process), not only at the start.
 
 Always `no_learning ≤ passive ≤ active ≤ perfect` (proved in the Lean development,
-`Finite/Adaptive.lean` and, for a state that moves, `Finite/AdaptiveDynamic.lean`).
+`Finite/Adaptive.lean`, for a moving state `Finite/AdaptiveDynamic.lean`, and for
+time-varying schedules and belief normalisation `Finite/AdaptiveTimeVarying.lean`).
 With a moving state a manager who took only the best action for the current period
 could do worse than the fixed plan, which is why `passive` plans ahead. The result is
 `(; horizon, discount, no_learning, passive, active, active_upper, perfect,

@@ -122,6 +122,9 @@ is indefinite, matching `evpi_bias_sign_indefinite`.)
 | `e-admissible-witness/1` | `export_eadmissible_witness`: weights and prior from the E-admissibility programme (`eadmissibility_model`, any `optimizer`; verified exactly before writing) | `Certificate.checkEAdmissible` | `Certificate.RawEAdmissible.accepts_sound`: `IsEAdmissible`, hence `IsMaximal` |
 | `not-e-admissible-witness/1` | `export_not_eadmissible_witness`: mixed dominating action from `mixed_dominance_model` | `Certificate.checkNotEAdmissible` | `Certificate.RawNotEAdmissible.accepts_sound`: `¬ IsEAdmissible`. Complete: `not_isEAdmissible_iff_isMixedDominated` |
 | `not-garbling-witness/1` | `export_not_garbling_witness`: separating decision problem from `separating_payoff_model` | `Certificate.checkNotGarbling` | `Certificate.RawNotGarbling.accepts_sound`: `¬ IsGarblingOf e′ e`. Complete: `not_isGarblingOf_iff_exists_separating` |
+| `redundant-generator-witness/1` | `export_redundant_generator_witness`: convex weights on the other generators from `generator_redundancy_model` | `Certificate.checkRedundantGenerator` | `Certificate.RawRedundantGenerator.accepts_sound`: `IsRedundantGenerator`, preserving hull, lower/upper expectations, E-admissibility and maximality |
+| `stochastic-dominance-certificate/1` | `export_stochastic_dominance_certificate`: FSD (`order = 1`) or SSD (`order = 2`) efficient set and witnesses | `Certificate.checkStochasticDominance` | `Certificate.RawStochasticDominance.accepts_sound`: exact `IsFSDUndominated` / `IsSSDUndominated` set over all thresholds (`strictFSD_iff_on_support`, `strictSSD_iff_on_support`) |
+| `info-gap-certificate/1` | `export_info_gap_certificate`: TV-ball robustness horizon `α`, threshold `t`, and greedy mass shift `δ*` | `Certificate.checkInfoGap` | `Certificate.RawInfoGap.accepts_sound`: `GuaranteedAt q p₀ r α` across the entire total-variation ball (`guaranteedAt_of_greedy_drop`), plus attainment when tight |
 
 Numbers are JSON strings `"n/d"` or `"n"`; indices are JSON integers from zero; payoff rows are
 actions; likelihood rows are signals; `garbling[z′][z] = P(z′ | z)`. The witness schemas are
@@ -181,6 +184,7 @@ were written by the Julia package itself, and those for the two proposed schemas
 | `Certificate/Check.lean` | The decision-certificate checker and its soundness |
 | `Certificate/Witness.lean` | The garbling and E-admissibility witness checkers and their soundness |
 | `Certificate/Refutation.lean` | The not-E-admissible and not-a-garbling witness checkers and their soundness |
+| `Certificate/Track3.lean` | Checkers and soundness for `redundant-generator-witness/1`, `stochastic-dominance-certificate/1`, and `info-gap-certificate/1` |
 | `Roadmap.lean` | What remains; consequences for the package (prose only) |
 | `CheckCertificate.lean` | The executable: JSON decoding and printing (trusted) |
 

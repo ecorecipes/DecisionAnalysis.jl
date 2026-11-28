@@ -60,3 +60,16 @@ No Julia exporter writes these yet.
 | `reject_not_garbling_same_experiment.json` | the gauge against itself: equal values, not strictly larger | rejected (exit 1) |
 | `reject_not_garbling_prior_not_normalised.json` | prior sums to `21/20` | rejected (exit 1) |
 | `malformed_not_garbling_no_prior.json` | the `prior` member is missing | malformed (exit 2) |
+
+## Track 3 certificates (`redundant-generator-witness/1`, `stochastic-dominance-certificate/1`, `info-gap-certificate/1`)
+
+| File | Content | Expected |
+|:--|:--|:--|
+| `redundant_generator.json` | midpoint `(1/2, 1/2)` in the hull of `{(1, 0), (0, 1)}` | accepted (exit 0) |
+| `reject_redundant_generator_nonzero_self.json` | weight `1` placed on the generator itself | rejected (exit 1) |
+| `stochastic_dominance_fsd.json` | FSD (`order = 1`): `safe` and `risky` undominated, `dominated` beaten by `risky` | accepted (exit 0) |
+| `stochastic_dominance_ssd.json` | SSD (`order = 2`): only `safe` undominated; both `risky` and `dominated` beaten by `safe` | accepted (exit 0) |
+| `reject_stochastic_dominance_wrong_set.json` | SSD claiming `risky` is undominated | rejected (exit 1) |
+| `info_gap_exact.json` | payoff `[10, 0]`, prior `[4/5, 1/5]`, requirement `5`, horizon `3/10`, threshold `10`, shift `[3/10, 0]` | accepted (exit 0) |
+| `reject_info_gap_overstated_horizon.json` | same problem with overstated horizon `2/5` (worst expectation `4 < 5`) | rejected (exit 1) |
+| `malformed_info_gap_missing_shift.json` | `shift` member omitted | malformed (exit 2) |

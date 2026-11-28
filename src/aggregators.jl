@@ -183,8 +183,9 @@ weights (uniform `1 / K` when `weights = nothing`).
 - With a real parameter `η = ambiguity_aversion`, uses the constant absolute ambiguity
   aversion (exponential) form `φ(v) = −exp(−η v) / η`, returning the certainty-equivalent
   score `−(1 / η) log Σ_k μ_k exp(−η E_{p_k}[Q_a])` via shift-invariant log-sum-exp (`η > 0`
-  is ambiguity-averse, `η = 0` is ambiguity-neutral, `η < 0` is ambiguity-seeking). As
-  `η → +∞` it approaches [`LowerExpectation`](@ref).
+  is ambiguity-averse, `η = 0` is ambiguity-neutral, `η < 0` is ambiguity-seeking; Lean
+  `lowerExpectedUtility_le_expSmoothAmbiguity`, `expSmoothAmbiguity_le_mixture`,
+  `expSmoothAmbiguity_concave`). As `η → +∞` it approaches [`LowerExpectation`](@ref).
 - With a custom strictly increasing function `phi` and optional `inverse`, evaluates
   `inverse(Σ_k μ_k phi(E_{p_k}[Q_a]))`.
 """

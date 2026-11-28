@@ -246,6 +246,10 @@ import DecisionAnalysisProofs
 #print axioms DecisionAnalysisProofs.exists_isFSDUndominated
 #print axioms DecisionAnalysisProofs.exists_isSSDUndominated
 #print axioms DecisionAnalysisProofs.isSSDUndominated_of_unique_bayes
+#print axioms DecisionAnalysisProofs.fsd_iff_on_support
+#print axioms DecisionAnalysisProofs.strictFSD_iff_on_support
+#print axioms DecisionAnalysisProofs.ssd_iff_on_support
+#print axioms DecisionAnalysisProofs.strictSSD_iff_on_support
 
 -- Total-variation info-gap robustness and opportuneness (`info_gap_robustness`, `info_gap_opportuneness`).
 #print axioms DecisionAnalysisProofs.inTVBall_mono
@@ -322,3 +326,8 @@ import DecisionAnalysisProofs
 #print axioms DecisionAnalysisProofs.tvDynamicValue_zero
 #print axioms DecisionAnalysisProofs.dynamicValue_smul
 #print axioms DecisionAnalysisProofs.tvOpenLoopValue_smul
+
+-- Track 3 certificate checkers (`redundant-generator-witness/1`, `stochastic-dominance-certificate/1`, `info-gap-certificate/1`).
+#print axioms DecisionAnalysisProofs.Certificate.RawRedundantGenerator.accepts_sound
+#print axioms DecisionAnalysisProofs.Certificate.RawStochasticDominance.accepts_sound
+#print axioms DecisionAnalysisProofs.Certificate.RawInfoGap.accepts_sound

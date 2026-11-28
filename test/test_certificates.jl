@@ -342,10 +342,26 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
             mktempdir() do dir
                 files = Dict("decision" => joinpath(dir, "flood_gauge.json"),
                              "garbling" => joinpath(dir, "garbling.json"),
-                             "eadmissible" => joinpath(dir, "eadmissible.json"))
+                             "eadmissible" => joinpath(dir, "eadmissible.json"),
+                             "redundant" => joinpath(dir, "redundant.json"),
+                             "sd_fsd" => joinpath(dir, "sd_fsd.json"),
+                             "sd_ssd" => joinpath(dir, "sd_ssd.json"),
+                             "infogap" => joinpath(dir, "infogap.json"))
                 export_decision_certificate(files["decision"], flood; experiment=gauge)
                 export_garbling_witness(files["garbling"], garbled, gauge)
                 export_eadmissible_witness(files["eadmissible"], robust, :raise_levee)
+                aug_cred = CredalSet([:s1, :s2],
+                                     [[1 // 1, 0 // 1], [0 // 1, 1 // 1],
+                                      [1 // 2, 1 // 2]])
+                export_redundant_generator_witness(files["redundant"], aug_cred, 3)
+                sd_prob = DecisionProblem(PayoffTable([:safe, :risky, :dom], [:lo, :hi],
+                                                      [2//1 2; 0 4; 0 3]),
+                                          [1 // 2, 1 // 2])
+                export_stochastic_dominance_certificate(files["sd_fsd"], sd_prob; order=1)
+                export_stochastic_dominance_certificate(files["sd_ssd"], sd_prob; order=2)
+                ig_prob = DecisionProblem(PayoffTable([:act], [:lo, :hi], [10//1 0]),
+                                          [4 // 5, 1 // 5])
+                export_info_gap_certificate(files["infogap"], ig_prob, :act, 5 // 1)
                 for (kind, file) in files
                     @testset "$kind accepted" begin
                         @test exit_code(file) == 0
@@ -355,7 +371,13 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
                 tampered = Dict("decision" =>
                                     ("\"evpi\": \"207/20\"" => "\"evpi\": \"10\""),
                                 "garbling" => ("\"4/5\"" => "\"3/5\""),
-                                "eadmissible" => ("\"action\": 1" => "\"action\": 2"))
+                                "eadmissible" => ("\"action\": 1" => "\"action\": 2"),
+                                "redundant" =>
+                                    ("\"weights\": [\"1/2\", \"1/2\", \"0\"]" => "\"weights\": [\"0\", \"0\", \"1\"]"),
+                                "sd_ssd" =>
+                                    ("\"undominated\": [0]" => "\"undominated\": [0, 1]"),
+                                "infogap" =>
+                                    ("\"horizon\": \"3/10\"" => "\"horizon\": \"2/5\""))
                 for (kind, change) in tampered
                     text = read(files[kind], String)
                     @test occursin(first(change), text)
@@ -366,6 +388,61 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
                     end
                 end
             end
+        end
+    end
+
+    @testset "Track 3 exact certificates (redundant generator, stochastic dominance, info-gap)" begin
+        # Redundant generator witness
+        aug = CredalSet([:s1, :s2],
+                        [[1 // 1, 0 // 1], [0 // 1, 1 // 1], [1 // 2, 1 // 2]])
+        txt_r = sprint(export_redundant_generator_witness, aug, 3)
+        wr = JSON.parse(txt_r)
+        @test wr["schema"] == REDUNDANT_GENERATOR_WITNESS_SCHEMA ==
+              "redundant-generator-witness/1"
+        @test wr["generator"] == 2
+        @test rational_vector(wr["weights"]) == [1 // 2, 1 // 2, 0 // 1]
+        @test_throws WitnessError sprint(export_redundant_generator_witness, aug, 1)
+        @test_throws InexactCertificateError sprint(export_redundant_generator_witness,
+                                                    CredalSet([:s1, :s2],
+                                                              [[1.0, 0.0], [0.0, 1.0],
+                                                               [0.5, 0.5]]), 3)
+        # Stochastic dominance certificates (FSD and SSD)
+        sd_prob = DecisionProblem(PayoffTable([:safe, :risky, :dom], [:lo, :hi],
+                                              [2//1 2; 0 4; 0 3]), [1 // 2, 1 // 2])
+        txt_fsd = sprint(io -> export_stochastic_dominance_certificate(io, sd_prob;
+                                                                       order=1))
+        cfsd = JSON.parse(txt_fsd)
+        @test cfsd["schema"] == STOCHASTIC_DOMINANCE_SCHEMA ==
+              "stochastic-dominance-certificate/1"
+        @test cfsd["order"] == 1 && cfsd["claims"]["undominated"] == [0, 1]
+        @test cfsd["claims"]["dominated_by"] == [[2, 1]]
+        txt_ssd = sprint(io -> export_stochastic_dominance_certificate(io, sd_prob;
+                                                                       order=2))
+        cssd = JSON.parse(txt_ssd)
+        @test cssd["order"] == 2 && cssd["claims"]["undominated"] == [0]
+        @test length(cssd["claims"]["dominated_by"]) == 2
+        # Info-gap certificate (interior and full-horizon cases)
+        ig_prob = DecisionProblem(PayoffTable([:act, :safe], [:lo, :hi],
+                                              [10//1 0; 6//1 6//1]), [4 // 5, 1 // 5])
+        txt_ig = sprint(export_info_gap_certificate, ig_prob, :act, 5 // 1)
+        cig = JSON.parse(txt_ig)
+        @test cig["schema"] == INFO_GAP_CERTIFICATE_SCHEMA == "info-gap-certificate/1"
+        @test parse_rational(cig["horizon"]) == 3 // 10
+        @test parse_rational(cig["threshold"]) == 10 // 1
+        @test rational_vector(cig["shift"]) == [3 // 10, 0 // 1]
+        txt_ig1 = sprint(export_info_gap_certificate, ig_prob, :safe, 5 // 1)
+        cig1 = JSON.parse(txt_ig1)
+        @test parse_rational(cig1["horizon"]) == 1 // 1
+        @test_throws WitnessError sprint(export_info_gap_certificate, ig_prob, :act, 9 // 1)
+        @test_throws InexactCertificateError sprint(export_info_gap_certificate, ig_prob,
+                                                    :act, 5.0)
+        mktempdir() do dir
+            p1 = export_redundant_generator_witness(joinpath(dir, "r.json"), aug, 3)
+            p2 = export_stochastic_dominance_certificate(joinpath(dir, "sd.json"), sd_prob;
+                                                         order=2)
+            p3 = export_info_gap_certificate(joinpath(dir, "ig.json"), ig_prob, :act,
+                                             5 // 1)
+            @test isfile(p1) && isfile(p2) && isfile(p3)
         end
     end
 end

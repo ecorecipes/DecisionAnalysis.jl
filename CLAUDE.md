@@ -55,7 +55,8 @@ have the same distribution in every network; the bridge checks it and never assu
   `EVPI = Σ_θ p(θ) max_a Q[a, θ] − V0`, `EVPPI = Σ_cells max_a Σ_{θ ∈ cell} p(θ) Q[a, θ] − V0`, and regret
   `R[a, θ] = max_a′ Q[a′, θ] − Q[a, θ]`. Change neither side alone.
 - **The schemas `decision-certificate/1`, `garbling-witness/1`, `e-admissible-witness/1`,
-  `not-e-admissible-witness/1` and `not-garbling-witness/1` and the fixture
+  `not-e-admissible-witness/1`, `not-garbling-witness/1`, `redundant-generator-witness/1`,
+  `stochastic-dominance-certificate/1` and `info-gap-certificate/1` and the fixture
   file `test/fixtures/worked_examples.json` are the same kind of contract.** The schemas are written down in
   `docs/src/certificates.md` and checked by `proofs/` (`lake exe check_certificate`). A witness is verified
   in exact arithmetic before it is written. A change of meaning needs a new schema string.
@@ -302,8 +303,9 @@ have the same distribution in every network; the bridge checks it and never assu
   plain text within 80 columns, Markdown or HTML, for `PayoffTable`, `RegretTable`, `DecisionResult` and
   `DecisionReport`.
 - `src/certificates.jl`: `export_decision_certificate`, `export_garbling_witness`,
-  `export_eadmissible_witness`, `export_not_eadmissible_witness`, `export_not_garbling_witness` and their
-  hand-written JSON encoder.
+  `export_eadmissible_witness`, `export_not_eadmissible_witness`, `export_not_garbling_witness`,
+  `export_redundant_generator_witness`, `export_stochastic_dominance_certificate`,
+  `export_info_gap_certificate` and their hand-written JSON encoder.
 - `proofs/`: the Lean 4 / Mathlib project `DecisionAnalysisProofs` and its `check_certificate` executable;
   see `proofs/README.md`.
 - `test/helpers.jl`: the fixture reader and the slow oracles; `test/test_*.jl`: the suite, seeded

@@ -138,6 +138,8 @@ function _typed_twin(data, ::Type{S}) where {S<:Real}
     for j in 1:n
         isfinite(data.x_lower[j]) && JuMP.set_lower_bound(x[j], S(data.x_lower[j]))
         isfinite(data.x_upper[j]) && JuMP.set_upper_bound(x[j], S(data.x_upper[j]))
+        JuMP.is_binary(data.variables[j]) && JuMP.set_binary(x[j])
+        JuMP.is_integer(data.variables[j]) && JuMP.set_integer(x[j])
     end
     A = Matrix(data.A)
     rows = Any[]
@@ -289,8 +291,13 @@ function solve_program(prog::DecisionProgram{T}; optimizer=nothing,
                        rounding_tol=_ROUNDING_TOLS) where {T}
     tols = _rounding_tols(rounding_tol)
     data = JuMP.lp_matrix_data(prog.model)
+    has_integrality = any(v -> JuMP.is_binary(v) || JuMP.is_integer(v), data.variables)
     rational = _is_exact(T)
     if optimizer === nothing
+        has_integrality &&
+            throw(ArgumentError("the built-in simplex solves linear programmes only; " *
+                                "pass a mixed-integer optimiser (e.g. HiGHS.Optimizer) " *
+                                "for binary/integer models"))
         status, x = _solve_internal(data)
         status === :optimal || return _failed(prog, status, :internal, rational)
         return _solved(prog, data, x, :internal, rational)

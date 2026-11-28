@@ -1,0 +1,9 @@
+{
+  "schema": "info-gap-certificate/1",
+  "states": ["low", "high"],
+  "payoff_row": ["10", "0"],
+  "prior": ["4/5", "1/5"],
+  "requirement": "5",
+  "horizon": "3/10",
+  "threshold": "10"
+}

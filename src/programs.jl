@@ -547,10 +547,12 @@ end
                      rounding_tol=(1e-8, 1e-10, 1e-12)) -> CredalSet
 
 Remove duplicate and redundant (non-extreme) generating points from `credal`, returning
-a minimal [`CredalSet`](@ref) with the exact same convex hull. Each candidate point is
-tested against the remaining points via [`generator_redundancy_model`](@ref) and
-[`solve_program`](@ref); a point is dropped only when a convex-combination witness is
-verified (`exact` for rational credal sets).
+a minimal [`CredalSet`](@ref) with the exact same convex hull (Lean
+`prune_redundant_preserves_hull`, `prune_redundant_lowerExpectedUtility`,
+`prune_redundant_upperExpectedUtility`, `prune_redundant_isEAdmissible`,
+`prune_redundant_isMaximal`). Each candidate point is tested against the remaining points
+via [`generator_redundancy_model`](@ref) and [`solve_program`](@ref); a point is dropped
+only when a convex-combination witness is verified (`exact` for rational credal sets).
 """
 function prune_generators(credal::CredalSet; optimizer=nothing,
                           rounding_tol=_ROUNDING_TOLS)

@@ -701,4 +701,259 @@ theorem isSSDUndominated_of_unique_bayes {u : A → Θ → K} {p : Θ → K}
   · have hmean : expectedUtility u p a ≤ expectedUtility u p b := mean_le_of_ssd hp1 hp1 hb.1
     linarith [huniq b hba]
 
+/-! ### Finite-support equivalence (backs `_fsd_check` / `_ssd_check` and decidable checkers) -/
+
+/-- FSD over all thresholds `t : K` is equivalent to checking only the finite support union
+`S = image x ∪ image y`. Backs `_fsd_check` in `src/deep_uncertainty.jl`. -/
+theorem fsd_iff_on_support [DecidableEq K] {x : Θ → K} {p : Θ → K} {y : Θ' → K} {q : Θ' → K} :
+    FSD x p y q ↔
+      ∀ t ∈ (Finset.univ.image x ∪ Finset.univ.image y), cdf x p t ≤ cdf y q t := by
+  let S : Finset K := Finset.univ.image x ∪ Finset.univ.image y
+  constructor
+  · intro h t _; exact h t
+  · intro h t
+    let L : Finset K := S.filter (· ≤ t)
+    by_cases hL : L.Nonempty
+    · let m := L.max' hL
+      have hmL : m ∈ L := Finset.max'_mem L hL
+      have hmS : m ∈ S := (Finset.mem_filter.mp hmL).1
+      have hmt : m ≤ t := (Finset.mem_filter.mp hmL).2
+      have hx : cdf x p t = cdf x p m := by
+        unfold cdf
+        refine Finset.sum_congr rfl fun θ _ => ?_
+        have hmem : x θ ∈ S := Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ))
+        have hiff : x θ ≤ t ↔ x θ ≤ m :=
+          ⟨fun hle => Finset.le_max' L (x θ) (Finset.mem_filter.mpr ⟨hmem, hle⟩),
+           fun hle => hle.trans hmt⟩
+        simp [hiff]
+      have hy : cdf y q t = cdf y q m := by
+        unfold cdf
+        refine Finset.sum_congr rfl fun θ' _ => ?_
+        have hmem : y θ' ∈ S := Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ'))
+        have hiff : y θ' ≤ t ↔ y θ' ≤ m :=
+          ⟨fun hle => Finset.le_max' L (y θ') (Finset.mem_filter.mpr ⟨hmem, hle⟩),
+           fun hle => hle.trans hmt⟩
+        simp [hiff]
+      rw [hx, hy]
+      exact h m hmS
+    · have hEmpty : ∀ a ∈ S, ¬ a ≤ t := fun a ha hle =>
+        hL ⟨a, Finset.mem_filter.mpr ⟨ha, hle⟩⟩
+      have hx0 : cdf x p t = 0 := Finset.sum_eq_zero fun θ _ => by
+        have hmem : x θ ∈ S := Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ))
+        simp [hEmpty (x θ) hmem]
+      have hy0 : cdf y q t = 0 := Finset.sum_eq_zero fun θ' _ => by
+        have hmem : y θ' ∈ S := Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ'))
+        simp [hEmpty (y θ') hmem]
+      rw [hx0, hy0]
+
+/-- Strict FSD is equivalent to weak FSD on the finite support union plus one strict inequality
+there. -/
+theorem strictFSD_iff_on_support [DecidableEq K] {x : Θ → K} {p : Θ → K} {y : Θ' → K}
+    {q : Θ' → K} :
+    StrictFSD x p y q ↔
+      (∀ t ∈ (Finset.univ.image x ∪ Finset.univ.image y), cdf x p t ≤ cdf y q t) ∧
+      (∃ t ∈ (Finset.univ.image x ∪ Finset.univ.image y), cdf x p t < cdf y q t) := by
+  let S : Finset K := Finset.univ.image x ∪ Finset.univ.image y
+  constructor
+  · rintro ⟨hfsd, t, hlt⟩
+    refine ⟨fsd_iff_on_support.mp hfsd, ?_⟩
+    let L : Finset K := S.filter (· ≤ t)
+    by_cases hL : L.Nonempty
+    · let m := L.max' hL
+      have hmL : m ∈ L := Finset.max'_mem L hL
+      have hmS : m ∈ S := (Finset.mem_filter.mp hmL).1
+      have hmt : m ≤ t := (Finset.mem_filter.mp hmL).2
+      have hx : cdf x p t = cdf x p m := by
+        unfold cdf
+        refine Finset.sum_congr rfl fun θ _ => ?_
+        have hmem : x θ ∈ S := Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ))
+        have hiff : x θ ≤ t ↔ x θ ≤ m :=
+          ⟨fun hle => Finset.le_max' L (x θ) (Finset.mem_filter.mpr ⟨hmem, hle⟩),
+           fun hle => hle.trans hmt⟩
+        simp [hiff]
+      have hy : cdf y q t = cdf y q m := by
+        unfold cdf
+        refine Finset.sum_congr rfl fun θ' _ => ?_
+        have hmem : y θ' ∈ S := Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ'))
+        have hiff : y θ' ≤ t ↔ y θ' ≤ m :=
+          ⟨fun hle => Finset.le_max' L (y θ') (Finset.mem_filter.mpr ⟨hmem, hle⟩),
+           fun hle => hle.trans hmt⟩
+        simp [hiff]
+      exact ⟨m, hmS, by rwa [← hx, ← hy]⟩
+    · have hEmpty : ∀ a ∈ S, ¬ a ≤ t := fun a ha hle =>
+        hL ⟨a, Finset.mem_filter.mpr ⟨ha, hle⟩⟩
+      have hx0 : cdf x p t = 0 := Finset.sum_eq_zero fun θ _ => by
+        have hmem : x θ ∈ S := Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ))
+        simp [hEmpty (x θ) hmem]
+      have hy0 : cdf y q t = 0 := Finset.sum_eq_zero fun θ' _ => by
+        have hmem : y θ' ∈ S := Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ'))
+        simp [hEmpty (y θ') hmem]
+      rw [hx0, hy0] at hlt
+      exact absurd hlt (lt_irrefl 0)
+  · rintro ⟨hle, t, _, hlt⟩
+    exact ⟨fsd_iff_on_support.mpr hle, t, hlt⟩
+
+private theorem integratedCdf_linear_between {x : Θ → K} {p : Θ → K} {l u z : K}
+    (hlz : l ≤ z) (hzu : z < u) (hno : ∀ θ, x θ ≤ l ∨ u ≤ x θ) :
+    integratedCdf x p z =
+      (1 - (z - l) / (u - l)) * integratedCdf x p l +
+        ((z - l) / (u - l)) * integratedCdf x p u := by
+  have hul : u - l ≠ 0 := (sub_pos.mpr (lt_of_le_of_lt hlz hzu)).ne'
+  unfold integratedCdf
+  rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun θ _ => ?_
+  rcases hno θ with hle | hge
+  · rw [max_eq_right (sub_nonneg.mpr (hle.trans hlz)),
+      max_eq_right (sub_nonneg.mpr hle),
+      max_eq_right (sub_nonneg.mpr (hle.trans (hlz.trans hzu.le)))]
+    field_simp [hul]
+    ring
+  · rw [max_eq_left (sub_nonpos.mpr (hzu.le.trans hge)),
+      max_eq_left (sub_nonpos.mpr ((hlz.trans hzu.le).trans hge)),
+      max_eq_left (sub_nonpos.mpr hge)]
+    ring
+
+private theorem integratedCdf_shift_above {x : Θ → K} {p : Θ → K} (hp1 : NormalisedPrior p)
+    {m z : K} (hmz : m ≤ z) (hall : ∀ θ, x θ ≤ m) :
+    integratedCdf x p z = integratedCdf x p m + (z - m) := by
+  unfold integratedCdf
+  have hz : ∀ θ, p θ * max 0 (z - x θ) = p θ * max 0 (m - x θ) + p θ * (z - m) := by
+    intro θ
+    rw [max_eq_right (sub_nonneg.mpr ((hall θ).trans hmz)),
+      max_eq_right (sub_nonneg.mpr (hall θ))]
+    ring
+  rw [Finset.sum_congr rfl fun θ _ => hz θ, Finset.sum_add_distrib, ← Finset.sum_mul, hp1, one_mul]
+
+/-- SSD over all thresholds `z : K` is equivalent to checking only the finite support union
+`S = image x ∪ image y` (for normalised lotteries). Backs `_ssd_check` in
+`src/deep_uncertainty.jl`. -/
+theorem ssd_iff_on_support [DecidableEq K] {x : Θ → K} {p : Θ → K} {y : Θ' → K} {q : Θ' → K}
+    (hp1 : NormalisedPrior p) (hq1 : NormalisedPrior q) :
+    SSD x p y q ↔
+      ∀ z ∈ (Finset.univ.image x ∪ Finset.univ.image y),
+        integratedCdf x p z ≤ integratedCdf y q z := by
+  let S : Finset K := Finset.univ.image x ∪ Finset.univ.image y
+  constructor
+  · intro h z _; exact h z
+  · intro h z
+    let L : Finset K := S.filter (· ≤ z)
+    let U : Finset K := S.filter (z < ·)
+    by_cases hL : L.Nonempty
+    · let l := L.max' hL
+      have hlL : l ∈ L := Finset.max'_mem L hL
+      have hlS : l ∈ S := (Finset.mem_filter.mp hlL).1
+      have hlz : l ≤ z := (Finset.mem_filter.mp hlL).2
+      by_cases hU : U.Nonempty
+      · let u := U.min' hU
+        have huU : u ∈ U := Finset.min'_mem U hU
+        have huS : u ∈ S := (Finset.mem_filter.mp huU).1
+        have hzu : z < u := (Finset.mem_filter.mp huU).2
+        have hnoS : ∀ a ∈ S, a ≤ l ∨ u ≤ a := by
+          intro a ha
+          rcases le_or_gt a z with hle | hgt
+          · exact Or.inl (Finset.le_max' L a (Finset.mem_filter.mpr ⟨ha, hle⟩))
+          · exact Or.inr (Finset.min'_le U a (Finset.mem_filter.mpr ⟨ha, hgt⟩))
+        have hxlin := integratedCdf_linear_between (p := p) hlz hzu fun θ =>
+          hnoS (x θ) (Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ)))
+        have hylin := integratedCdf_linear_between (p := q) hlz hzu fun θ' =>
+          hnoS (y θ') (Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ')))
+        have hul_pos : 0 < u - l := sub_pos.mpr (lt_of_le_of_lt hlz hzu)
+        have ht0 : 0 ≤ (z - l) / (u - l) := div_nonneg (sub_nonneg.mpr hlz) hul_pos.le
+        have ht1 : (z - l) / (u - l) ≤ 1 := (div_le_one hul_pos).mpr (by linarith)
+        rw [hxlin, hylin]
+        exact add_le_add
+          (mul_le_mul_of_nonneg_left (h l hlS) (sub_nonneg.mpr ht1))
+          (mul_le_mul_of_nonneg_left (h u huS) ht0)
+      · have hallS : ∀ a ∈ S, a ≤ l := by
+          intro a ha
+          have hle : a ≤ z := by
+            by_contra hgt
+            exact hU ⟨a, Finset.mem_filter.mpr ⟨ha, lt_of_not_ge hgt⟩⟩
+          exact Finset.le_max' L a (Finset.mem_filter.mpr ⟨ha, hle⟩)
+        have hxs := integratedCdf_shift_above hp1 hlz fun θ =>
+          hallS (x θ) (Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ)))
+        have hys := integratedCdf_shift_above hq1 hlz fun θ' =>
+          hallS (y θ') (Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ')))
+        rw [hxs, hys]
+        linarith [h l hlS]
+    · have hallGt : ∀ a ∈ S, z ≤ a := fun a ha =>
+        le_of_lt (lt_of_not_ge fun hle => hL ⟨a, Finset.mem_filter.mpr ⟨ha, hle⟩⟩)
+      have hx0 : integratedCdf x p z = 0 := Finset.sum_eq_zero fun θ _ => by
+        have hle : z ≤ x θ :=
+          hallGt (x θ) (Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ)))
+        rw [max_eq_left (sub_nonpos.mpr hle), mul_zero]
+      have hy0 : integratedCdf y q z = 0 := Finset.sum_eq_zero fun θ' _ => by
+        have hle : z ≤ y θ' :=
+          hallGt (y θ') (Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ')))
+        rw [max_eq_left (sub_nonpos.mpr hle), mul_zero]
+      rw [hx0, hy0]
+
+/-- Strict SSD is equivalent to weak SSD on the finite support union plus one strict inequality
+there (for normalised lotteries). -/
+theorem strictSSD_iff_on_support [DecidableEq K] {x : Θ → K} {p : Θ → K} {y : Θ' → K}
+    {q : Θ' → K} (hp1 : NormalisedPrior p) (hq1 : NormalisedPrior q) :
+    StrictSSD x p y q ↔
+      (∀ z ∈ (Finset.univ.image x ∪ Finset.univ.image y),
+        integratedCdf x p z ≤ integratedCdf y q z) ∧
+      (∃ z ∈ (Finset.univ.image x ∪ Finset.univ.image y),
+        integratedCdf x p z < integratedCdf y q z) := by
+  let S : Finset K := Finset.univ.image x ∪ Finset.univ.image y
+  constructor
+  · rintro ⟨hssd, z, hlt⟩
+    have hleS := (ssd_iff_on_support hp1 hq1).mp hssd
+    refine ⟨hleS, ?_⟩
+    let L : Finset K := S.filter (· ≤ z)
+    let U : Finset K := S.filter (z < ·)
+    by_cases hL : L.Nonempty
+    · let l := L.max' hL
+      have hlL : l ∈ L := Finset.max'_mem L hL
+      have hlS : l ∈ S := (Finset.mem_filter.mp hlL).1
+      have hlz : l ≤ z := (Finset.mem_filter.mp hlL).2
+      by_cases hU : U.Nonempty
+      · let u := U.min' hU
+        have huU : u ∈ U := Finset.min'_mem U hU
+        have huS : u ∈ S := (Finset.mem_filter.mp huU).1
+        have hzu : z < u := (Finset.mem_filter.mp huU).2
+        have hnoS : ∀ a ∈ S, a ≤ l ∨ u ≤ a := by
+          intro a ha
+          rcases le_or_gt a z with hle | hgt
+          · exact Or.inl (Finset.le_max' L a (Finset.mem_filter.mpr ⟨ha, hle⟩))
+          · exact Or.inr (Finset.min'_le U a (Finset.mem_filter.mpr ⟨ha, hgt⟩))
+        have hxlin := integratedCdf_linear_between (p := p) hlz hzu fun θ =>
+          hnoS (x θ) (Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ)))
+        have hylin := integratedCdf_linear_between (p := q) hlz hzu fun θ' =>
+          hnoS (y θ') (Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ')))
+        rw [hxlin, hylin] at hlt
+        rcases eq_or_lt_of_le (hleS l hlS) with heql | hltl
+        · rcases eq_or_lt_of_le (hleS u huS) with hequ | hltu
+          · rw [heql, hequ] at hlt; exact absurd hlt (lt_irrefl _)
+          · exact ⟨u, huS, hltu⟩
+        · exact ⟨l, hlS, hltl⟩
+      · have hallS : ∀ a ∈ S, a ≤ l := by
+          intro a ha
+          have hle : a ≤ z := by
+            by_contra hgt
+            exact hU ⟨a, Finset.mem_filter.mpr ⟨ha, lt_of_not_ge hgt⟩⟩
+          exact Finset.le_max' L a (Finset.mem_filter.mpr ⟨ha, hle⟩)
+        have hxs := integratedCdf_shift_above hp1 hlz fun θ =>
+          hallS (x θ) (Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ)))
+        have hys := integratedCdf_shift_above hq1 hlz fun θ' =>
+          hallS (y θ') (Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ')))
+        rw [hxs, hys] at hlt
+        exact ⟨l, hlS, by linarith⟩
+    · have hallGt : ∀ a ∈ S, z ≤ a := fun a ha =>
+        le_of_lt (lt_of_not_ge fun hle => hL ⟨a, Finset.mem_filter.mpr ⟨ha, hle⟩⟩)
+      have hx0 : integratedCdf x p z = 0 := Finset.sum_eq_zero fun θ _ => by
+        have hle : z ≤ x θ :=
+          hallGt (x θ) (Finset.mem_union_left _ (Finset.mem_image_of_mem x (Finset.mem_univ θ)))
+        rw [max_eq_left (sub_nonpos.mpr hle), mul_zero]
+      have hy0 : integratedCdf y q z = 0 := Finset.sum_eq_zero fun θ' _ => by
+        have hle : z ≤ y θ' :=
+          hallGt (y θ') (Finset.mem_union_right _ (Finset.mem_image_of_mem y (Finset.mem_univ θ')))
+        rw [max_eq_left (sub_nonpos.mpr hle), mul_zero]
+      rw [hx0, hy0] at hlt
+      exact absurd hlt (lt_irrefl 0)
+  · rintro ⟨hle, z, _, hlt⟩
+    exact ⟨(ssd_iff_on_support hp1 hq1).mpr hle, z, hlt⟩
+
 end DecisionAnalysisProofs

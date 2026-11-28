@@ -1,0 +1,12 @@
+{
+  "schema": "stochastic-dominance-certificate/1",
+  "actions": ["safe", "risky", "dominated"],
+  "states": ["low", "high"],
+  "payoff": [["2", "2"], ["0", "4"], ["0", "3"]],
+  "prior": ["1/2", "1/2"],
+  "order": 2,
+  "claims": {
+    "undominated": [0],
+    "dominated_by": [[1, 0], [2, 0]]
+  }
+}
