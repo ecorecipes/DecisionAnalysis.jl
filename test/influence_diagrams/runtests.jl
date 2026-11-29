@@ -38,6 +38,11 @@ end
           nothing
     # The bridge must not bring Catlab in.
     @test !any(id -> id.name == "Catlab", keys(Base.loaded_modules))
+    # Shared EcologicalInterfaces utility hierarchy (Q17): identical bindings, zero clash.
+    @test DecisionAnalysis.AbstractUtility === InfluenceDiagrams.AbstractUtility
+    @test DecisionAnalysis.FunctionUtility === InfluenceDiagrams.FunctionUtility
+    @test DecisionAnalysis.AbstractUtility === AbstractUtility
+    @test DecisionAnalysis.FunctionUtility === FunctionUtility
 
     @testset "the umbrella problem (Shachter 1986)" begin
         m = ID.umbrella_model()

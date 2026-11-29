@@ -19,21 +19,24 @@ crn_correlation
 ## Adapter verbs
 
 ```@docs
-with_parameters
-apply_action
-simulate
-outcome
-parameter_draws
-draw_weights
+EcologicalInterfaces.with_parameters
+EcologicalInterfaces.apply_action
+EcologicalInterfaces.simulate
+EcologicalInterfaces.outcome
+EcologicalInterfaces.parameter_draws
+EcologicalInterfaces.draw_weights
+EcologicalInterfaces.AbstractEcologicalAction
+EcologicalInterfaces.NoIntervention
+EcologicalInterfaces.no_intervention
 ```
 
 ## Utilities
 
 ```@docs
-AbstractUtility
+EcologicalInterfaces.AbstractUtility
 IndividualsUtility
 InfectionUtility
-FunctionUtility
+EcologicalInterfaces.FunctionUtility
 payoff_table
 ```
 
@@ -61,6 +64,7 @@ StrongOakley
 Sadatsafavi
 SplineRegression
 GAMRegression
+BARTRegression
 GaussianProcessRegression
 fitted_conditional_means
 ```

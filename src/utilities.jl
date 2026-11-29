@@ -1,20 +1,7 @@
 # Utilities on outcome tables: counts of individuals, never money. A utility maps the
 # named outcomes of one run to a number; `payoff_table` averages it inside each cell.
-
-"""
-    AbstractUtility
-
-Supertype of the utilities that [`payoff_table`](@ref) applies to an
-[`OutcomeTable`](@ref). The count utilities [`IndividualsUtility`](@ref) and
-[`InfectionUtility`](@ref) are linear, so their expected utility is an expected number
-of individuals. The risk-attitude utilities [`LinearUtility`](@ref),
-[`ExponentialUtility`](@ref) and [`PowerUtility`](@ref) act on one named outcome, and
-[`AdditiveUtility`](@ref) and [`MultiplicativeUtility`](@ref) combine several
-attributes; [`FunctionUtility`](@ref) wraps any function. A utility is callable on the
-named outcomes of one run: `u((; uninfected=40, infected=3))`. Outcomes are counts of
-individuals of the focal species; there are no monetary costs.
-"""
-abstract type AbstractUtility end
+# `AbstractUtility` and `FunctionUtility` are owned by `EcologicalInterfaces` and
+# re-exported here so `DecisionAnalysis` and `InfluenceDiagrams` share one hierarchy.
 
 """
     IndividualsUtility(name)
@@ -72,24 +59,6 @@ function InfectionUtility(; uninfected=:uninfected, infected=:infected, weight::
     return InfectionUtility(Symbol(uninfected), Symbol(infected), weight)
 end
 
-"""
-    FunctionUtility(f; name=:utility)
-
-A utility given by a function of the named outcomes of one run:
-`f(o::NamedTuple) -> Real`, for example
-`FunctionUtility(o -> o.survivors / o.initial)` for the surviving fraction. Passing a
-plain function to [`payoff_table`](@ref) wraps it in this type. Keep the result in
-units of individuals (or a fraction of them); the package has no monetary costs.
-"""
-struct FunctionUtility{F} <: AbstractUtility
-    f::F
-    name::Symbol
-end
-function FunctionUtility(f; name::Union{Symbol,AbstractString}=:utility)
-    return FunctionUtility(f,
-                           Symbol(name))
-end
-
 # A linear utility as `outcome name => coefficient` terms, counts being nonnegative.
 _terms(u::IndividualsUtility) = [u.name => 1]
 _terms(u::InfectionUtility) = [u.uninfected => 1, u.infected => -u.weight]
@@ -113,7 +82,6 @@ function (u::Union{IndividualsUtility,InfectionUtility})(o::NamedTuple)
         return coefficient * v
     end
 end
-(u::FunctionUtility)(o::NamedTuple) = u.f(o)
 
 # The same utility applied to tables of counts: the implementation behind
 # `individuals_payoff` and `infection_payoff` on payoff tables.

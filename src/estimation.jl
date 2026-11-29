@@ -456,7 +456,8 @@ in turn is given zero weight in the fit, and its payoffs' differences from the a
 action are predicted from the rest.
 
 `methods` is a named collection or a list of regressions ([`SplineRegression`](@ref),
-[`MARSRegression`](@ref), [`GaussianProcessRegression`](@ref), [`GAMRegression`](@ref))
+[`MARSRegression`](@ref), [`GaussianProcessRegression`](@ref), [`GAMRegression`](@ref),
+[`BARTRegression`](@ref))
 or [`StrongOakley`](@ref). The result is `(; methods, best)`: one row per method,
 `(; name, method, cv_error, cv_r_squared, value, standard_error, above_sample_evpi)`,
 where `cv_error` is the weighted mean squared prediction error, `cv_r_squared` its

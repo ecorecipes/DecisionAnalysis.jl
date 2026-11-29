@@ -16,9 +16,10 @@ Loaded when both `DecisionAnalysis` and `SciMLBase` are loaded.
 """
 module DecisionAnalysisSciMLBaseExt
 
-using DecisionAnalysis: DecisionAnalysis
+using DecisionAnalysis: DecisionAnalysis, NoIntervention
 using Random: AbstractRNG
 using SciMLBase: SciMLBase
+using Statistics: mean
 
 function _merge_params(p::NamedTuple, nt::NamedTuple)
     fields = keys(p)
@@ -85,14 +86,20 @@ function DecisionAnalysis.with_parameters(prob::SciMLBase.AbstractSciMLProblem, 
     return SciMLBase.remake(prob; u0=new_u0, tspan=new_tspan, p=new_p)
 end
 
+function DecisionAnalysis.apply_action(prob::SciMLBase.AbstractSciMLProblem,
+                                       ::NoIntervention)
+    return prob
+end
+
 function DecisionAnalysis.apply_action(prob::SciMLBase.AbstractSciMLProblem, action)
     (action === nothing || action == (;)) && return prob
     action isa Function && return action(prob)
     action isa NamedTuple ||
-        throw(ArgumentError("an action for a SciML problem is `nothing`, `(;)`, a function " *
-                            "`prob -> prob′`, or a NamedTuple with any of (:p, :u0, :tspan, :kwargs); " *
+        throw(ArgumentError("an action for a SciML problem is `nothing`, `(;)`, " *
+                            "`no_intervention`, a function `prob -> prob′`, or a " *
+                            "NamedTuple with any of (:p, :u0, :tspan, :callback, :kwargs); " *
                             "got $(typeof(action))"))
-    allowed = (:p, :u0, :tspan, :kwargs)
+    allowed = (:p, :u0, :tspan, :callback, :kwargs)
     for k in keys(action)
         k in allowed ||
             throw(ArgumentError("unknown field :$k in SciML action; expected a subset of $allowed"))
@@ -106,12 +113,27 @@ function DecisionAnalysis.apply_action(prob::SciMLBase.AbstractSciMLProblem, act
     end
     new_u0 = haskey(action, :u0) ? action.u0 : prob.u0
     new_tspan = haskey(action, :tspan) ? action.tspan : prob.tspan
-    extra = haskey(action, :kwargs) ? pairs(action.kwargs) : pairs((;))
-    return SciMLBase.remake(prob; u0=new_u0, tspan=new_tspan, p=new_p, extra...)
+    extra_nt = haskey(action, :kwargs) ? NamedTuple(action.kwargs) : (;)
+    if haskey(action, :callback)
+        cbs = Any[]
+        existing_cb = hasproperty(prob, :kwargs) ? get(prob.kwargs, :callback, nothing) :
+                      nothing
+        existing_cb === nothing || push!(cbs, existing_cb)
+        kw_cb = get(extra_nt, :callback, nothing)
+        kw_cb === nothing || push!(cbs, kw_cb)
+        action.callback === nothing || push!(cbs, action.callback)
+        if !isempty(cbs)
+            merged_cb = length(cbs) == 1 ? first(cbs) : SciMLBase.CallbackSet(cbs...)
+            extra_nt = merge(extra_nt, (; callback=merged_cb))
+        end
+    end
+    return SciMLBase.remake(prob; u0=new_u0, tspan=new_tspan, p=new_p, pairs(extra_nt)...)
 end
 
 function _is_stochastic_sciml(prob::SciMLBase.AbstractSciMLProblem)
-    return prob isa SciMLBase.AbstractSDEProblem || prob isa SciMLBase.AbstractJumpProblem
+    return prob isa SciMLBase.AbstractSDEProblem ||
+           prob isa SciMLBase.AbstractJumpProblem ||
+           hasproperty(prob, :seed)
 end
 
 function DecisionAnalysis.simulate(prob::SciMLBase.AbstractSciMLProblem; rng::AbstractRNG)
@@ -132,8 +154,13 @@ function DecisionAnalysis.outcome(sol::SciMLBase.AbstractSciMLSolution)
         names = (ntuple(i -> Symbol(:u, i), n)..., :total)
         vals = (ntuple(i -> float(u_end[i]), n)..., float(sum(u_end)))
         return NamedTuple{names}(vals)
+    elseif u_end isa AbstractArray{<:Real}
+        isempty(u_end) &&
+            throw(ArgumentError("default SciML outcome cannot summarise an empty array final state"))
+        return (; total=float(sum(u_end)), mean=float(mean(u_end)),
+                min=float(minimum(u_end)), max=float(maximum(u_end)))
     else
-        throw(ArgumentError("default SciML outcome expects a real scalar or real vector final state, " *
+        throw(ArgumentError("default SciML outcome expects a real scalar, vector, or array final state, " *
                             "got $(typeof(u_end)); define a custom `DecisionAnalysis.outcome` method"))
     end
 end

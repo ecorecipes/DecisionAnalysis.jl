@@ -56,13 +56,18 @@ Finite problems are exact; sample-based results are estimates of the same quanti
 The package depends
 on JuMP for stating linear programmes (and on no solver), and never on Catlab, GATlab
 or ACSets. FiniteKernels is optional: when it is loaded, a [`FiniteBelief`](@ref) can be
-built from one of its states and an [`Experiment`](@ref) from one of its kernels. GAM.jl is an optional regression
-backend through a weak-dependency extension ([`GAMRegression`](@ref)). It
+built from one of its states and an [`Experiment`](@ref) from one of its kernels. GAM.jl
+and BayesianAdditiveRegressionTrees.jl are optional regression backends through
+weak-dependency extensions ([`GAMRegression`](@ref), [`BARTRegression`](@ref)). It
 defines none of `compose`, `otimes`, `id`, `mcopy`, `delete`, `braid`, `dom`, `codom`,
 and exports no `regret` or `regrets`.
 """
 module DecisionAnalysis
 
+import EcologicalInterfaces: with_parameters, apply_action, simulate, outcome,
+                             parameter_draws, draw_weights, AbstractUtility,
+                             FunctionUtility, AbstractEcologicalAction, NoIntervention,
+                             no_intervention
 using JuMP: JuMP
 using LinearAlgebra: ColumnNorm, Diagonal, I, LAPACK, Symmetric, cholesky, cholesky!, dot,
                      eigen, issuccess, logdet, mul!, qr, tr
@@ -86,6 +91,7 @@ export AbstractBelief, PointBelief, FiniteBelief, SampleBelief, CredalSet, Scena
 export OutcomeTable, outcomes, outcome_names, replicate_counts, run_counts, failed_runs,
        combine_actions,
        with_parameters, apply_action, simulate, outcome, parameter_draws, draw_weights,
+       AbstractEcologicalAction, NoIntervention, no_intervention,
        AbstractUtility, IndividualsUtility, InfectionUtility, FunctionUtility,
        payoff_table, single_replicate, crn_correlation, LinearUtility,
        ExponentialUtility, PowerUtility, AdditiveUtility, MultiplicativeUtility,
@@ -122,7 +128,7 @@ export act_now_value, value_with_information, evpi, evppi, hypothesis_partition,
        value_of_waiting, adaptive_management
 # Sample-based value of information
 export VOIEstimate, AbstractVOIMethod, AbstractRegression, SampleAverage, Grouping,
-       StrongOakley, Sadatsafavi, SplineRegression, GAMRegression,
+       StrongOakley, Sadatsafavi, SplineRegression, GAMRegression, BARTRegression,
        GaussianProcessRegression, MARSRegression,
        fitted_conditional_means, SummaryStatistics, ImportanceSampling,
        importance_loglikelihoods, GaussianApproximation, variance_components,

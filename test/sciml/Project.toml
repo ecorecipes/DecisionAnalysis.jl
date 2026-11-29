@@ -5,6 +5,7 @@
 #   julia --project=test/sciml test/sciml/runtests.jl
 [deps]
 DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
 OrdinaryDiffEqTsit5 = "b1df2697-797e-41e3-8120-5422d3b24e4a"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
@@ -12,6 +13,7 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
 DecisionAnalysis = {path = "../.."}
+EcologicalInterfaces = {url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
 
 [compat]
 OrdinaryDiffEqTsit5 = "2"

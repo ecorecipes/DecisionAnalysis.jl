@@ -107,7 +107,7 @@ Supertype of the methods that estimate a value of information from a
 [`SampleBelief`](@ref): [`SampleAverage`](@ref), [`Grouping`](@ref),
 [`StrongOakley`](@ref), [`Sadatsafavi`](@ref) and the regressions
 ([`AbstractRegression`](@ref): [`SplineRegression`](@ref), [`GAMRegression`](@ref),
-[`GaussianProcessRegression`](@ref), [`MARSRegression`](@ref)).
+[`BARTRegression`](@ref), [`GaussianProcessRegression`](@ref), [`MARSRegression`](@ref)).
 """
 abstract type AbstractVOIMethod end
 
@@ -118,6 +118,7 @@ Supertype of the regression methods, which estimate the conditional mean of ever
 action's payoff given some columns (parameters or summary statistics) by regressing
 the payoffs on them: [`SplineRegression`](@ref) (built in),
 [`GAMRegression`](@ref) (extension, needs GAM.jl),
+[`BARTRegression`](@ref) (extension, needs BayesianAdditiveRegressionTrees.jl),
 [`GaussianProcessRegression`](@ref) (built in, for five or more columns) and
 [`MARSRegression`](@ref) (built in, adaptive regression splines). A regression smooths over the
 simulation noise of the cells, so it is the estimator to use when cells are noisy.
@@ -351,6 +352,49 @@ struct GAMRegression <: AbstractRegression
         eff_shape = eff_backend === :scam && shape === nothing ? :mpi : shape
         return new(Int(k), tensor, eff_smoothing, eff_backend, interaction, discrete,
                    eff_shape)
+    end
+end
+
+"""
+    BARTRegression(; ntrees=50, nburn=200, nsave=200, nthin=1, nchains=1, k=2.0, seed=1)
+
+Regression by Bayesian additive regression trees (BART), fitted by
+`BayesianAdditiveRegressionTrees.jl`
+(`github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl`): a nonparametric sum-of-trees
+ensemble capturing nonlinearities and high-order interactions automatically, handling both
+numeric and categorical columns.
+
+As in [`GAMRegression`](@ref), the first feasible action is fitted as it is and every
+subsequent action through its difference from the first; fitted rows are re-centred on
+training weight so the weighted mean of each fitted row matches that of the payoffs.
+When run through [`evpi`](@ref), [`evppi`](@ref), or [`evsi`](@ref), `VOIEstimate.details`
+additionally records `ntrees`, `nburn`, `nsave`, `nchains`, `mean_sigma`, `mean_leaves`,
+and `variable_inclusion`.
+
+The method lives in a weak-dependency extension: load `BayesianAdditiveRegressionTrees`
+before using it, otherwise [`MissingExtensionError`](@ref) is thrown.
+"""
+struct BARTRegression <: AbstractRegression
+    ntrees::Int
+    nburn::Int
+    nsave::Int
+    nthin::Int
+    nchains::Int
+    k::Float64
+    seed::Int
+    function BARTRegression(; ntrees::Integer=50, nburn::Integer=200, nsave::Integer=200,
+                            nthin::Integer=1, nchains::Integer=1, k::Real=2.0,
+                            seed::Integer=1)
+        ntrees >= 1 || throw(ArgumentError("ntrees must be at least 1, got $ntrees"))
+        nburn >= 0 || throw(ArgumentError("nburn must be nonnegative, got $nburn"))
+        nsave >= 1 || throw(ArgumentError("nsave must be at least 1, got $nsave"))
+        nthin >= 1 || throw(ArgumentError("nthin must be at least 1, got $nthin"))
+        nchains >= 1 || throw(ArgumentError("nchains must be at least 1, got $nchains"))
+        (isfinite(k) && k > 0) ||
+            throw(ArgumentError("k must be positive and finite, got $k"))
+        seed >= 0 || throw(ArgumentError("seed must be nonnegative, got $seed"))
+        return new(Int(ntrees), Int(nburn), Int(nsave), Int(nthin), Int(nchains),
+                   Float64(k), Int(seed))
     end
 end
 
@@ -760,6 +804,10 @@ function fitted_conditional_means(method::GAMRegression, columns, Q, w)
     return throw(MissingExtensionError(:GAMRegression, :GAM))
 end
 
+function fitted_conditional_means(method::BARTRegression, columns, Q, w)
+    return throw(MissingExtensionError(:BARTRegression, :BayesianAdditiveRegressionTrees))
+end
+
 function _fit(method::AbstractRegression, columns::NamedTuple, Q, w)
     G = fitted_conditional_means(method, columns, Q, w)
     residual = sum(Float64(w[i]) * (Float64(Q[a, i]) - G[a, i])^2
@@ -899,7 +947,8 @@ with its standard error and biases kept apart ([`VOIEstimate`](@ref)).
   common random numbers**, where the noise is shared between actions; pass the
   achieved correlation, [`crn_correlation`](@ref)`(outcomes, utility)`.
 - A regression ([`SplineRegression`](@ref), [`GAMRegression`](@ref),
-  [`MARSRegression`](@ref), or [`GaussianProcessRegression`](@ref) when the draws
+  [`BARTRegression`](@ref), [`MARSRegression`](@ref), or
+  [`GaussianProcessRegression`](@ref) when the draws
   carry many parameters): the
   **all-parameter regression estimate**. Each action's payoff is regressed on all the
   parameters of the draws and the fitted values replace the noisy cells, so the
@@ -1060,6 +1109,7 @@ error and biases ([`VOIEstimate`](@ref)). Methods:
 | [`Sadatsafavi`](@ref) | one numeric | best one or two cut points |
 | [`SplineRegression`](@ref) | up to about four | additive regression spline, built in |
 | [`GAMRegression`](@ref) | up to about four | penalised smooths, needs GAM.jl |
+| [`BARTRegression`](@ref) | any number, numeric or categorical | Bayesian additive regression trees, needs BayesianAdditiveRegressionTrees.jl |
 | [`GaussianProcessRegression`](@ref) | five or more | Gaussian process, built in |
 | [`MARSRegression`](@ref) | any number, numeric | adaptive regression splines, built in |
 
