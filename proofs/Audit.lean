@@ -331,3 +331,19 @@ import DecisionAnalysisProofs
 #print axioms DecisionAnalysisProofs.Certificate.RawRedundantGenerator.accepts_sound
 #print axioms DecisionAnalysisProofs.Certificate.RawStochasticDominance.accepts_sound
 #print axioms DecisionAnalysisProofs.Certificate.RawInfoGap.accepts_sound
+
+-- Phase 5: total variation event-maximum characterisation and T13b ex ante commitment.
+#print axioms DecisionAnalysisProofs.totalVariation_triangle
+#print axioms DecisionAnalysisProofs.totalVariation_eq_pos_eventMass_sub
+#print axioms DecisionAnalysisProofs.abs_eventMass_sub_le_totalVariation
+#print axioms DecisionAnalysisProofs.exists_event_eq_totalVariation
+#print axioms DecisionAnalysisProofs.totalVariation_eq_maxOver_event
+#print axioms DecisionAnalysisProofs.stochasticKernel_constPolicy
+#print axioms DecisionAnalysisProofs.randomisedPolicyPayoff_constPolicy
+#print axioms DecisionAnalysisProofs.randomisedPolicyExpected_constPolicy
+#print axioms DecisionAnalysisProofs.randomisedPolicyPayoff_garble
+#print axioms DecisionAnalysisProofs.randomisedPolicyExpected_garble
+#print axioms DecisionAnalysisProofs.randomisedPolicyLowerValue_garble
+#print axioms DecisionAnalysisProofs.exists_lifted_policy_eq_of_garbling
+#print axioms DecisionAnalysisProofs.exists_committed_policy_ge_actNow
+#print axioms DecisionAnalysisProofs.dilation_committed_ge_actNow

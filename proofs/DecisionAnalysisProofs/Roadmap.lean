@@ -9,28 +9,33 @@ part of the default target.
 
 ## Julia behaviour that is tested or documented but not backed by a theorem
 
-* **`total_variation` as a maximum over events**: the docstring's
-  `TV(p, q) = max_A |p(A) − q(A)|` is not proved (only the half-ℓ¹ definition is used).
 * **Attainment in the linear programmes.** `deficiency` and the upper end of `robust_evpi`
   are optima of programmes. The Lean statements are about feasible points
   (`IsDeficientWithin`) and about an optimum that is assumed to exist
   (`evpiEnvelope_optimum`); that the minimum or maximum is attained is not proved, and the
   simplex of `src/lp.jl` is not modelled.
-* **S1a, the converse of the deficiency bound**: a value gap of at most `B δ` in every
-  problem implies deficiency at most `δ`. Not proved. It would make `deficiency` certifiable
-  from below by a decision problem, as `"not-garbling-witness/1"` certifies `δ > 0`.
 * **T11, total variation under composition** (sup-TV is subadditive along composites and
-  tensors): not proved, deliberately. The package has no function that takes a diagram of
-  kernels with per-kernel errors; the statement would back nothing until one exists.
-* **T13b** (commitment to a randomised rule restores monotonicity under Γ-maximin): not
-  attempted; its statement has not been checked against a source.
-* **`robust_evsi` in general.** `dilation_robust_evsi_negative` proves the test instance.
+  tensors) and **S1a** (the converse of the deficiency bound and `"deficiency-witness/1"`
+  checker): proved downstream in `CategoricalDecisionAnalysisProofs`
+  (`Finite/KernelFidelity.lean`, `Finite/InformationOrder.lean`, `Certificate/Deficiency.lean`),
+  where the diagram/pipeline and witness exporter live.
+* **Uncommitted `robust_evsi` in general.** `dilation_robust_evsi_negative` (T13) proves the
+  test instance, and `Finite/Commitment.lean` (T13b) proves that ex ante commitment to a
+  randomised decision rule restores Blackwell monotonicity and nonnegative EVSI under
+  Γ-maximin (`randomisedPolicyLowerValue_garble`, `exists_lifted_policy_eq_of_garbling`,
+  `exists_committed_policy_ge_actNow`, `dilation_committed_ge_actNow`).
   `updatedLowerUtility` agrees with Julia only when every prior gives every signal positive
   probability; the case in which Julia drops priors is not modelled, and neither are
   `AlphaMaxmin` or `UpperExpectation`.
-* `decide(...; atol, rtol)` with nonzero tolerances, `Satisfice`, `ParetoFront`, `Hurwicz`,
-  `CVaR` (beyond its Rockafellar–Uryasev SSD monotonicity in `Finite/StochasticDominance.lean`),
-  `enbs`, `prim_boxes`, and CRRA (`PowerUtility`) bisection tolerances have no Lean counterpart.
+* `decide(...; atol, rtol)` with nonzero tolerances, `Satisfice`, `ParetoFront` (Pareto-front
+  composition S3 is proved downstream in `CategoricalDecisionAnalysisProofs/Finite/ParetoComposition.lean`),
+  `Hurwicz`, `CVaR` (beyond its Rockafellar–Uryasev SSD monotonicity in
+  `Finite/StochasticDominance.lean`), `enbs`, `prim_boxes`, and CRRA (`PowerUtility`)
+  bisection tolerances have no Lean counterpart.
+
+(Previously listed here and now proved: `total_variation` triangle inequality and event-maximum
+characterisation `TV(p, q) = max_A |p(A) − q(A)|` in `Finite/TotalVariationEvents.lean`;
+T13b committed Γ-maximin monotonicity in `Finite/Commitment.lean`.)
 
 ## Where the Julia text and the theorems differ
 
@@ -84,10 +89,10 @@ Each line names a proved result and the Julia function or check it motivates.
   to certify that it is not E-admissible; the pure dominating action is the witness. **Done
   in Julia**: `decide(problem, EAdmissible())` solves no programme for such an action and
   names the dominating action in `details.dominated_by`.
-* `evpi_bias_sign_indefinite`, `sum_mul_expectedUtility_meanTable_le` (T16): **to do in
-  Julia**: correct the docstring of `evpi`; if a selection-bias note is added to
-  `DecisionReport`, attach it to the reported best value and the chosen action, not to EVPI or
-  EVSI.
+* `evpi_bias_sign_indefinite`, `sum_mul_expectedUtility_meanTable_le` (T16): **done in
+  Julia**: the docstring of `evpi` (`src/voi.jl`), `payoff_table` (`src/payoff.jl`), and
+  `DecisionReport` (`src/report.jl`) attach the upward-bias warning to the act-now and
+  perfect-information terms and note that EVPI's bias sign is indefinite.
 * `IsBayes.decision_loss_le`, `IsDeficientWithin.valueWithInformation_le`: **done in
   Julia**: `largest_action_range` (for `decision_loss_bound`, which also takes a table or a
   problem) and `largest_regret` (for the deficiency bound, `deficiency_value_bound`) return

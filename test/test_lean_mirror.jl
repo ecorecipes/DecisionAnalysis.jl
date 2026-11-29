@@ -326,4 +326,42 @@ first_index(result) = findfirst(==(first_choice(result)), result.actions)
             @test res.active == res_v.active
         end
     end
+
+    @testset "TotalVariationEvents & Commitment (T13b) mirrors" begin
+        # Mirrors `TotalVariationEvents.lean` (`totalVariation_triangle`,
+        # `totalVariation_eq_maxOver_event`) and `Commitment.lean`
+        # (`randomisedPolicyLowerValue_garble`, `exists_committed_policy_ge_actNow`).
+        rng = Random.Xoshiro(20261212)
+        for _ in 1:25
+            n = rand(rng, 2:5)
+            p = probabilities(random_belief(rng, n; T=BigRat))
+            q = probabilities(random_belief(rng, n; T=BigRat))
+            r = probabilities(random_belief(rng, n; T=BigRat))
+            # Triangle inequality
+            @test total_variation(p, r) <= total_variation(p, q) + total_variation(q, r)
+            # Event-maximum characterisation TV(p, q) = max_A |p(A) - q(A)|
+            max_ev = maximum(abs(sum((p[i] - q[i])
+                                     for i in 1:n if ((mask >> (i - 1)) & 1) == 1;
+                                     init=BigRat(0))) for mask in 0:((1 << n) - 1))
+            @test total_variation(p, q) == max_ev
+        end
+        # T13b: lifting a randomised policy along a garbling preserves Γ-maximin value
+        for _ in 1:15
+            m, n, nz, nzp = 3, 3, 3, 2
+            Q = BigRat.(rand(rng, -4:6, m, n))
+            cred = random_credal_set(rng, n, 3; T=BigRat)
+            L = random_stochastic(rng, BigRat, nz, n)
+            G = random_stochastic(rng, BigRat, nzp, nz)
+            πp = random_stochastic(rng, BigRat, m, nzp)   # π′[a, z′]
+            e = Experiment(L)
+            ep = garble(e, G)
+            π_lifted = πp * G                             # lifted policy π[a, z]
+            lower_val(exp, pol) = minimum(sum(pk[θ] * exp.likelihood[z, θ] * pol[a, z] *
+                                              Q[a, θ]
+                                              for θ in 1:n, z in axes(exp.likelihood, 1),
+                                                  a in 1:m)
+                                          for pk in extreme_points(cred))
+            @test lower_val(e, π_lifted) == lower_val(ep, πp)
+        end
+    end
 end

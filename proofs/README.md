@@ -52,11 +52,11 @@ certificate checker instantiate the same definitions at `K = ℚ`. There is no s
 | `bayes_invert` | `signalProbability`, `posterior` | normalised when `P(z) ≠ 0` (`posterior_normalised`), nonnegative, marginals sum to one, posteriors average to the prior |
 | `garble`, `is_garbling_of`, `garbling_result` (programme: `garbling_model`) | `garble`, `IsGarblingOf` | `garble` is `Kernel.comp` of FiniteKernels (`garble_eq_comp`); preorder (`IsGarblingOf.refl`, `.trans`) |
 | `decide(p, GammaMaximin())`, `EAdmissible()` (programme: `eadmissibility_model`), `Maximal()`, `IntervalDominance()` | `IsGammaMaximin`, `IsEAdmissible` (over the convex hull), `IsMaximal`, `IsIntervalUndominated`, `IsMixedDominated` | inclusions below; a maximal action is not strictly beaten by one rival at every prior of the hull (`IsMaximal.not_dominated_on_hull`); an action is not E-admissible iff a mixed action strictly beats it at every extreme point (`not_isEAdmissible_iff_isMixedDominated`, T12b) |
-| `total_variation`, `decision_loss_bound(B, ε)` | `totalVariation` (half the ℓ¹ distance) | each action's expected utility moves by at most `B · TV` (`abs_expectedUtility_sub_le`); a Bayes action under `q` loses at most `2 · B · TV(p, q)` under `p` (`IsBayes.decision_loss_le`, T10), `+ ε′` for an `ε′`-optimal choice (`decision_loss_le`); the constant 2 is attained (`decision_loss_bound_tight`); `0 ≤ TV ≤ 1` |
+| `total_variation`, `decision_loss_bound(B, ε)` | `totalVariation` (half the ℓ¹ distance), `eventMass` | triangle inequality (`totalVariation_triangle`), event-maximum characterisation `TV(p, q) = max_A |p(A) − q(A)|` (`abs_eventMass_sub_le_totalVariation`, `exists_event_eq_totalVariation`, `totalVariation_eq_maxOver_event`); each action's expected utility moves by at most `B · TV` (`abs_expectedUtility_sub_le`); a Bayes action under `q` loses at most `2 · B · TV(p, q)` under `p` (`IsBayes.decision_loss_le`, T10), `+ ε′` for an `ε′`-optimal choice (`decision_loss_le`); the constant 2 is attained (`decision_loss_bound_tight`); `0 ≤ TV ≤ 1` |
 | `deficiency(e, e′)` (programme: `deficiency_model`) | `IsDeficientWithin e e' δ` (a feasible point of the programme with objective `δ`) | value(e′) ≤ value(e) + `B · δ` for every probability prior (`IsDeficientWithin.valueWithInformation_le`, T6a); `δ = 0` iff garbling (`isDeficientWithin_zero_iff`) |
 | `is_garbling_of`, `garbling_result`: the answer "no" | `IsGarblingOf` | Blackwell's converse: not a garbling iff some decision problem values `e′` strictly higher (`not_isGarblingOf_iff_exists_separating`, `isGarblingOf_iff_forall_valueWithInformation_le`, S1) |
 | `robust_evpi`: `lower`, `upper` (programme: `evpi_envelope_model`) | `mixture`, `EvpiEnvelopeFeasible`, `evpiEnvelopeObjective` | EVPI is concave in the prior (`sum_mul_evpi_le_evpi_mixture`); its minimum over the hull is at a generating point (`minOver_evpi_le_evpi_mixture`); an optimum of the programme is the EVPI at `Σ λ_k p_k` and the largest over the hull (`evpiEnvelope_optimum`); the maximum need not be at a generating point (`evpi_max_not_at_generating_point`) (T15) |
-| `robust_evsi` under `GammaMaximin` | `updatedLowerUtility`, `strategyPayoff`, `strategyLowerValue` | the dilation instance: `act_now = 1/10`, `informed = 0`, each member's EVSI `11/10` (`dilation_robust_evsi_negative`, T13) |
+| `robust_evsi` under `GammaMaximin` (without vs. with ex ante commitment) | `updatedLowerUtility`, `strategyPayoff`, `strategyLowerValue`, `randomisedPolicyLowerValue` | without commitment, the dilation instance has `act_now = 1/10`, `informed = 0`, each member's EVSI `11/10` (`dilation_robust_evsi_negative`, T13); **with ex ante commitment to a randomised decision rule (T13b)**, Blackwell monotonicity and nonnegative EVSI are restored (`randomisedPolicyLowerValue_garble`, `exists_lifted_policy_eq_of_garbling`, `exists_committed_policy_ge_actNow`, `dilation_committed_ge_actNow`) |
 | a payoff table estimated from simulator replicates (docstring of `evpi`) | `meanTable` | reported act-now, perfect and informed values are biased upwards (`actNowValue_meanTable_le`, `perfectValue_meanTable_le`, `valueWithInformation_meanTable_le`); the chosen action disappoints on average (`sum_mul_expectedUtility_meanTable_le`); the bias of EVPI has no sign (`evpi_bias_sign_indefinite`) (T16) |
 | `fsd_dominates`, `ssd_dominates`, `StochasticDominance` (`src/deep_uncertainty.jl`) | `FSD`, `StrictFSD`, `SSD`, `StrictSSD`, `IsFSDUndominated`, `IsSSDUndominated` | FSD implies expected utility for every monotone utility (`expected_le_of_fsd`) and implies SSD (`ssd_of_fsd`, `strictSSD_of_strictFSD`); SSD implies every non-decreasing concave utility (`expected_le_of_ssd`) and every Rockafellar–Uryasev CVaR objective (`cvarObj_le_of_ssd`); SSD-undominated ⊆ FSD-undominated and both efficient sets are nonempty (`exists_isFSDUndominated`, `exists_isSSDUndominated`, `isSSDUndominated_of_unique_bayes`) |
 | `info_gap_robustness`, `info_gap_opportuneness` (`src/deep_uncertainty.jl`) | `InTVBall`, `GuaranteedAt`, `AchievableAt`, `ShiftFeasible` | robustness antitone and opportuneness monotone in horizon `α`; exact boundary characterisations at `α = 0` and `α = 1`; exact reduction of total-variation ball drops/gains to feasible mass shifts (`tvBall_drop_le`, `exists_tvBall_attaining_shift`, `tvBall_gain_le`, `exists_tvBall_attaining_gain_shift`); global optimality of greedy threshold-saturating shifts (`greedy_drop_shift_optimal`, `greedy_gain_shift_optimal`) |
@@ -97,8 +97,10 @@ certificate checker instantiate the same definitions at `K = ℚ`. There is no s
 | `test_certificates.jl`: exported claims recomputed | `Certificate.check_sound`, `Certificate.certificate_spec` |
 
 Tested or documented in Julia but **not** proved here: that the programmes of `deficiency`
-and `robust_evpi` attain their optima, the identity `TV = max_A |p(A) − q(A)|`, and
-`robust_evsi` beyond the test instance; see `Roadmap.lean`. The linear programmes themselves
+and `robust_evpi` attain their optima, and uncommitted `robust_evsi` beyond the test
+instance (committed Γ-maximin monotonicity is proved in `Finite/Commitment.lean` and the
+event-maximum characterisation of `total_variation` in `Finite/TotalVariationEvents.lean`);
+see `Roadmap.lean`. The linear programmes themselves
 (`eadmissibility_model`, `garbling_model`, `deficiency_model`, `evpi_envelope_model`, solved
 by the built-in simplex or by a JuMP optimiser) are not modelled as algorithms: whatever
 solver produced it, a witness is checked exactly in Julia and then by the checkers below,
@@ -164,12 +166,14 @@ were written by the Julia package itself, and those for the two proposed schemas
 | `Finite/MinimaxRegretIIA.lean` | T8 |
 | `Finite/Examples.lean` | T9 |
 | `Finite/Fidelity.lean` | T10: `totalVariation`, the `2Bε` bound and its tightness |
+| `Finite/TotalVariationEvents.lean` | Triangle inequality and event-maximum characterisation `TV(p, q) = max_A |p(A) − q(A)|` |
 | `Finite/Deficiency.lean` | T6a: deficiency bounds the value gap by `B δ` |
 | `Finite/SelectionBias.lean` | T16: bias from maximising estimated payoffs |
 | `Finite/Envelope.lean` | T15: the EVPI envelope and the programme of `evpi_envelope_model` |
 | `Finite/Farkas.lean` | Farkas' lemma and Ville's alternative over an ordered field |
 | `Finite/Alternative.lean` | T12b and S1: completeness of the "no" certificates |
 | `Finite/Dilation.lean` | T13: the negative robust EVSI of the Julia test |
+| `Finite/Commitment.lean` | T13b: ex ante commitment to a randomised decision rule restores Blackwell monotonicity and nonnegative EVSI under Γ-maximin |
 | `Finite/SurveyOrAct.lean` | The arithmetic of `survey_or_act`: the survey-first threshold and the stopping test of the policy search |
 | `Finite/Waiting.lean` | The value of waiting to learn (`value_of_waiting`): its split into information and delay, and the bound by the EVSI of acting now |
 | `Finite/Adaptive.lean` | Sequential adaptive management (`adaptive_management`): the recursion is the best policy, and no learning ≤ passive ≤ active ≤ perfect information |

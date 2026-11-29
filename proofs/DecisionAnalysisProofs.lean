@@ -11,12 +11,14 @@ import DecisionAnalysisProofs.Finite.Selection
 import DecisionAnalysisProofs.Finite.MinimaxRegretIIA
 import DecisionAnalysisProofs.Finite.Examples
 import DecisionAnalysisProofs.Finite.Fidelity
+import DecisionAnalysisProofs.Finite.TotalVariationEvents
 import DecisionAnalysisProofs.Finite.Deficiency
 import DecisionAnalysisProofs.Finite.SelectionBias
 import DecisionAnalysisProofs.Finite.Envelope
 import DecisionAnalysisProofs.Finite.Farkas
 import DecisionAnalysisProofs.Finite.Alternative
 import DecisionAnalysisProofs.Finite.Dilation
+import DecisionAnalysisProofs.Finite.Commitment
 import DecisionAnalysisProofs.Finite.SurveyOrAct
 import DecisionAnalysisProofs.Finite.Waiting
 import DecisionAnalysisProofs.Finite.Adaptive
