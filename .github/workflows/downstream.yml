@@ -122,6 +122,7 @@ jobs:
               PackageSpec(name="StableRNGs"),
               PackageSpec(name="ForwardDiff"),
               PackageSpec(name="OrdinaryDiffEq"),
+              PackageSpec(url="https://github.com/ecorecipes/EcologicalInterfaces.jl"),
               PackageSpec(url="https://github.com/ecorecipes/GAM.jl"),
               PackageSpec(url="https://github.com/ecorecipes/DynamicalResilience.jl"),
               PackageSpec(url="https://github.com/ecorecipes/ResilienceCore.jl"),
