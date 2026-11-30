@@ -53,14 +53,11 @@ folded together. [`policy_regions`](@ref), [`weight_sweep`](@ref) and
 [`rank_reversals`](@ref) show how the choice moves with a weight.
 
 Finite problems are exact; sample-based results are estimates of the same quantities.
-The package depends
-on JuMP for stating linear programmes (and on no solver), and never on Catlab, GATlab
-or ACSets. FiniteKernels is optional: when it is loaded, a [`FiniteBelief`](@ref) can be
-built from one of its states and an [`Experiment`](@ref) from one of its kernels. GAM.jl
-and BayesianAdditiveRegressionTrees.jl are optional regression backends through
-weak-dependency extensions ([`GAMRegression`](@ref), [`BARTRegression`](@ref)). It
-defines none of `compose`, `otimes`, `id`, `mcopy`, `delete`, `braid`, `dom`, `codom`,
-and exports no `regret` or `regrets`.
+The package depends on JuMP for stating linear programmes (and on no solver).
+FiniteKernels is optional: when it is loaded, a [`FiniteBelief`](@ref) can be built from
+one of its states and an [`Experiment`](@ref) from one of its kernels. GAM.jl and
+BayesianAdditiveRegressionTrees.jl are optional regression backends through
+weak-dependency extensions ([`GAMRegression`](@ref), [`BARTRegression`](@ref)).
 """
 module DecisionAnalysis
 
