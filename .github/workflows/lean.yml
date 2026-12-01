@@ -46,6 +46,9 @@ jobs:
         run: |
           python3 scripts/audit.py --self-test
           make audit
+      - name: SA-PASS semantic alignment shadows
+        working-directory: DecisionAnalysis.jl/proofs
+        run: make shadows
       - name: Certificate fixtures
         working-directory: DecisionAnalysis.jl/proofs
         run: make check-fixtures

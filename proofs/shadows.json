@@ -1,0 +1,79 @@
+{
+  "schema": "shadowbench-sa-pass/1",
+  "reference": "https://arxiv.org/html/2608.29270v1",
+  "library": "DecisionAnalysisProofs",
+  "claims": [
+    {
+      "id": "da.voi-regret-affine",
+      "module": "VOIRegretAndAffine",
+      "shadows": 4,
+      "informal_claim": "Minimum expected regret equals EVPI and expected-regret minimisers coincide with Bayes actions; 0 <= EVSI, EVPPI <= EVPI with refinement monotonicity and zero-EVSI characterisation; joint-form and posterior-form valueWithInformation coincide; positive affine rescaling preserves Bayes/MinimaxRegret choices and scales VOI linearly, whereas MinimaxRegret violates IIA."
+    },
+    {
+      "id": "da.blackwell-garbling",
+      "module": "BlackwellGarbling",
+      "shadows": 4,
+      "informal_claim": "Blackwell garbling is a preorder matching FiniteKernels.Kernel.comp; an experiment is a garbling of another if and only if it has weakly lower value of information across all finite decision problems (proved via Farkas' lemma and Ville's alternative), with full separating-witness completeness."
+    },
+    {
+      "id": "da.tv-fidelity-deficiency",
+      "module": "FidelityAndDeficiency",
+      "shadows": 4,
+      "informal_claim": "Total variation is a metric bounded by 1 on probability vectors and equals the maximum event probability difference; deciding under a wrong belief loses at most 2 B TV(p, q) (with exact tightness witness at B = 1, TV = 1/4); Le Cam deficiency is zero iff exact garbling and bounds value gaps by B delta."
+    },
+    {
+      "id": "da.credal-rules-duality",
+      "module": "CredalRulesAndDuality",
+      "shadows": 4,
+      "informal_claim": "Credal rules satisfy member-Bayes <= E-admissible <= maximal <= interval-undominated and Gamma-maximin <= maximal; non-E-admissibility is equivalent to strict mixed dominance; EVPI is concave in the prior so its hull minimum lies at a generator while its hull maximum is characterised by the EVPI-envelope LP and can lie strictly in the interior."
+    },
+    {
+      "id": "da.dilation-and-commitment",
+      "module": "DilationAndCommitment",
+      "shadows": 3,
+      "informal_claim": "Under Gamma-maximin, uncommitted posterior updating suffers dilation and negative robust EVSI (0 < 1/10 despite per-prior EVSI 11/10), whereas ex ante commitment to randomised policies restores Blackwell garbling monotonicity, guarantees nonnegative value, and strictly beats uncommitted updating on the dilation instance."
+    },
+    {
+      "id": "da.stochastic-dominance",
+      "module": "StochasticDominance",
+      "shadows": 4,
+      "informal_claim": "FSD and SSD form preorders with strict partial order counterparts and FSD -> SSD; FSD implies higher expected utility for all monotone utilities while SSD implies higher mean, higher Rockafellar-Uryasev CVaR at every level, and higher expected utility for all monotone concave utilities; efficient sets satisfy SSD <= FSD and are nonempty; checking dominance reduces exactly to the finite support union."
+    },
+    {
+      "id": "da.info-gap-robustness",
+      "module": "InfoGapRobustness",
+      "shadows": 4,
+      "informal_claim": "Total-variation info-gap robustness is antitone and opportuneness is monotone in horizon alpha with exact alpha = 0 and alpha = 1 characterisations; worst-case payoff drop and best-case gain over the TV ball reduce exactly to feasible mass shifts, for which greedy threshold-saturating shifts are globally optimal."
+    },
+    {
+      "id": "da.ce-voi-smooth-ambiguity",
+      "module": "CertaintyEquivalentAndSmoothAmbiguity",
+      "shadows": 4,
+      "informal_claim": "Linear certainty-equivalent VOI equals plain VOI; CARA certainty equivalents satisfy shift-invariant log-sum-exp, translation equivariance, monotonicity, risk aversion, concavity, and Howard's (1966) closed-form buying-price theorem; KMM smooth ambiguity sits between lower expectation and mixture expectation and is monotone, translation-equivariant, and concave."
+    },
+    {
+      "id": "da.implementation-model-pruning",
+      "module": "ImplementationModelAndPruning",
+      "shadows": 4,
+      "informal_claim": "EVPIM is nonnegative, vanishes on Bayes support, upper-bounds EVSIM, and combines additively with EVSI; ensemble and pairwise EVMI are nonnegative with exact zero characterisations; pruning redundant credal generators leaves the hull, lower/upper expectations, E-admissibility, and maximality unchanged; constrained policy LP satisfies weak duality."
+    },
+    {
+      "id": "da.bias-survey-waiting",
+      "module": "SelectionBiasSurveyAndWaiting",
+      "shadows": 3,
+      "informal_claim": "Maximising estimated payoff tables biases act-now and informed values upwards and causes post-decision disappointment while leaving EVPI bias sign indefinite; surveying beats acting now per unit cost iff M < d C (1 - p) with Dinkelbach's stopping test; value of waiting equals delayed EVSI minus delay cost, is bounded by timeless EVSI under decay, and can be negative."
+    },
+    {
+      "id": "da.adaptive-pomdp-vectors",
+      "module": "AdaptiveManagementAndVectors",
+      "shadows": 4,
+      "informal_claim": "Fixed-state and time-varying moving-state adaptive management satisfy no-learning <= passive <= active <= perfect with policy attainment and stationary reduction; belief value functions are positively homogeneous of degree 1 justifying memoised normalisation; dynamic value is the maximum of finitely many alpha-vectors and is sublinear in belief weights."
+    },
+    {
+      "id": "da.certificate-soundness",
+      "module": "CertificateSoundness",
+      "shadows": 4,
+      "informal_claim": "All 8 rational certificate and witness checkers (decision, garbling, E-admissible, not-E-admissible, not-garbling, redundant-generator, stochastic-dominance, info-gap) are sound against verified library definitions, and the flood, epidemic, and equipment worked examples match exact rational ground truth."
+    }
+  ]
+}

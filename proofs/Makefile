@@ -1,4 +1,4 @@
-.PHONY: build cache audit roadmap check-fixtures mdgen clean
+.PHONY: build cache audit shadows roadmap check-fixtures mdgen clean
 
 LIB := DecisionAnalysisProofs
 
@@ -16,6 +16,11 @@ audit:
 	@lake env lean Audit.lean > .lake/audit.log 2>&1 || { cat .lake/audit.log; exit 1; }
 	@cat .lake/audit.log
 	python3 scripts/audit.py .lake/audit.log
+
+# Build and verify ShadowBench SA-PASS semantic-alignment shadow modules.
+shadows:
+	lake build Shadows --wfail
+	python3 scripts/check_shadows.py
 
 # Build the remaining-work module (prose only; no declarations)
 roadmap:

@@ -67,6 +67,8 @@ checker on exact problems and by the shared fixtures; no theorem says that the J
 executes these definitions.
 -/
 
+set_option autoImplicit false
+
 namespace DecisionAnalysisProofs
 
 /-- Smoke theorem so that the axiom audit always has a first line. -/

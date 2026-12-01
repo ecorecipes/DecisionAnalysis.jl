@@ -40,6 +40,8 @@ conjuncts of `Certificate.CoreMatches` and `Certificate.InfoMatches`.
 import DecisionAnalysisProofs.Certificate.Track3
 import Lean.Data.Json.Parser
 
+set_option autoImplicit false
+
 open Lean DecisionAnalysisProofs DecisionAnalysisProofs.Certificate
 
 def verdict (b : Bool) : String := if b then "ok" else "FAIL"

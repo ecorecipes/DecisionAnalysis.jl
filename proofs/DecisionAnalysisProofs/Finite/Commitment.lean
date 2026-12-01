@@ -160,4 +160,16 @@ theorem dilation_committed_ge_actNow :
     intro θ
     fin_cases θ <;> norm_num [Fin.sum_univ_two, dilationE])
 
+/-- Strict separation on the dilation instance: there exists a committed stochastic policy whose
+ex ante Γ-maximin value strictly exceeds the uncommitted posterior-updating strategy value (`0`). -/
+theorem dilation_committed_strictly_beats_uncommitted :
+    ∃ π : Fin 2 → Fin 3 → ℚ, StochasticKernel π ∧
+      strategyLowerValue dilationU dilationP dilationE (fun _ => 2) <
+        randomisedPolicyLowerValue dilationU dilationP dilationE π := by
+  obtain ⟨π, hπ, hge⟩ := dilation_committed_ge_actNow
+  refine ⟨π, hπ, ?_⟩
+  have h1 := dilation_robust_evsi_negative.1
+  have h4 := dilation_robust_evsi_negative.2.2.2.1
+  linarith
+
 end DecisionAnalysisProofs

@@ -179,13 +179,13 @@ instance (r : RawStochasticDominance) : Decidable r.Accepts := by
 /-- The stochastic-dominance checker run by `lake exe check_certificate`. -/
 def checkStochasticDominance (r : RawStochasticDominance) : Bool := decide r.Accepts
 
-/-- **Soundness of `"stochastic-dominance-certificate/1"`.** If accepted, `undominated` lists
-exactly the FSD-undominated (`order = 1`) or SSD-undominated (`order = 2`) actions over all
-thresholds `t : ℚ`, and every omitted action has a verified strictly dominating witness in
-`dominatedBy`. -/
+/-- **Soundness of `"stochastic-dominance-certificate/1"`.** If accepted, `order` is `1` or `2`,
+the prior is a probability vector, `undominated` lists exactly the FSD-undominated (`order = 1`)
+or SSD-undominated (`order = 2`) actions over all thresholds `t : ℚ`, and every omitted action
+has a verified strictly dominating witness in `dominatedBy`. -/
 theorem RawStochasticDominance.accepts_sound {r : RawStochasticDominance}
     (h : checkStochasticDominance r = true) :
-    NonnegPrior r.p ∧ NormalisedPrior r.p ∧
+    (r.order = 1 ∨ r.order = 2) ∧ NonnegPrior r.p ∧ NormalisedPrior r.p ∧
       (r.order = 1 →
         (∀ a : Fin r.payoff.length, a.1 ∈ r.undominated ↔ IsFSDUndominated r.u r.p a) ∧
         (∀ a : Fin r.payoff.length, ¬ IsFSDUndominated r.u r.p a →
@@ -197,8 +197,8 @@ theorem RawStochasticDominance.accepts_sound {r : RawStochasticDominance}
           ∃ p ∈ r.dominatedBy, p.1 = a.1 ∧
             ∃ hb : p.2 < r.payoff.length, StrictSSD (r.u ⟨p.2, hb⟩) r.p (r.u a) r.p)) := by
   have h' : r.Accepts := of_decide_eq_true h
-  obtain ⟨-, -, -, -, hp0, hp1, hund, hdom⟩ := h'
-  refine ⟨hp0, hp1, ?_, ?_⟩
+  obtain ⟨-, -, -, hord, hp0, hp1, hund, hdom⟩ := h'
+  refine ⟨hord, hp0, hp1, ?_, ?_⟩
   · intro ho1
     have hiff : ∀ b a, r.domDec b a ↔ StrictFSD (r.u b) r.p (r.u a) r.p := fun b a => by
       simp [RawStochasticDominance.domDec, ho1, strictFSDDec, strictFSD_iff_on_support]
@@ -273,17 +273,19 @@ instance (r : RawInfoGap) : Decidable r.Accepts := by
 /-- The info-gap checker run by `lake exe check_certificate`. -/
 def checkInfoGap (r : RawInfoGap) : Bool := decide r.Accepts
 
-/-- **Soundness of `"info-gap-certificate/1"`.** If accepted, every belief in the
-total-variation ball of radius `horizon` around `prior` achieves expected payoff at least
-`requirement` (`GuaranteedAt`). Moreover, whenever the greedy drop hits `requirement` with
-equality, there exists a belief in the ball attaining `requirement` (the horizon is tight). -/
+/-- **Soundness of `"info-gap-certificate/1"`.** If accepted, the horizon lies in `[0, 1]`, the
+nominal prior is a probability vector, every belief in the total-variation ball of radius
+`horizon` around `prior` achieves expected payoff at least `requirement` (`GuaranteedAt`), and
+whenever the greedy drop hits `requirement` with equality, there exists a belief in the ball
+attaining `requirement` (the horizon is tight). -/
 theorem RawInfoGap.accepts_sound {r : RawInfoGap} (h : checkInfoGap r = true) :
-    GuaranteedAt r.q r.p₀ r.requirement r.horizon ∧
+    0 ≤ r.horizon ∧ r.horizon ≤ 1 ∧ NonnegPrior r.p₀ ∧ NormalisedPrior r.p₀ ∧
+      GuaranteedAt r.q r.p₀ r.requirement r.horizon ∧
       (∑ θ, r.p₀ θ * r.q θ - ∑ θ, r.δ θ * (r.q θ - minOver r.q) = r.requirement →
         ∃ p, InTVBall r.p₀ r.horizon p ∧ ∑ θ, p θ * r.q θ = r.requirement) := by
   have h' : r.Accepts := of_decide_eq_true h
-  obtain ⟨-, -, -, -, -, hp0, hp1, hδ, ht, hhigh, hlow, hslack, hreq⟩ := h'
-  refine ⟨guaranteedAt_of_greedy_drop r.q hp0 hp1 ht hhigh hlow hslack hreq, ?_⟩
+  obtain ⟨-, -, -, hh0, hh1, hp0, hp1, hδ, ht, hhigh, hlow, hslack, hreq⟩ := h'
+  refine ⟨hh0, hh1, hp0, hp1, guaranteedAt_of_greedy_drop r.q hp0 hp1 ht hhigh hlow hslack hreq, ?_⟩
   intro htight
   obtain ⟨p, hp, hdrop⟩ := exists_tvBall_attaining_shift r.q hp1 hδ
   refine ⟨p, hp, ?_⟩
