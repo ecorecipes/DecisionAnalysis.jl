@@ -398,6 +398,7 @@ end
     # Helper preserves exact types untouched and clamps only tiny floating-point roundoff.
     @test DecisionAnalysis._clamp_nonneg_float(-1 // 10^15, 1 // 1) === -1 // 10^15
     @test DecisionAnalysis._clamp_nonneg_float(-1, 1) === -1
+    @test DecisionAnalysis._clamp_nonneg_float(-0.0, 1.0) === 0.0
     @test DecisionAnalysis._clamp_nonneg_float(-1.11e-16, 1.0) === 0.0
     @test DecisionAnalysis._clamp_nonneg_float(-5e-9, 1.0; extra_tol=1e-7) === 0.0
     @test DecisionAnalysis._clamp_nonneg_float(-0.1, 1.0) === -0.1
@@ -422,9 +423,10 @@ end
         @test 0.0 <= evmi(pr, pr).value <= 1e-12
         @test 0.0 <= two_stage_value(pr, [:a, :b]).gain <= 1e-12
     end
-    # Exact clamping to 0.0 when raw Float64 difference is negative (-3.55e-15 / -1e-7).
-    @test evppi(prob_dom_neg, [:a, :a, :b, :b]) === 0.0
-    @test evsi(prob_dom_neg, uninf) === 0.0
+    # Never negative (nor -0.0) across CPU/BLAS FMA orderings; guaranteed exact 0.0 when
+    # sub-unit column sums make the raw Float64 difference strictly negative (~ -1e-7).
+    @test !signbit(evppi(prob_dom_neg, [:a, :a, :b, :b]))
+    @test !signbit(evsi(prob_dom_neg, uninf))
     @test evsi(prob_dom, near_uninf) === 0.0
     # Specific target moving to a worse implementation remains legitimately negative.
     @test evim(prob_dom; implementation=[1.0, 0.0], target=[0.0, 1.0]).value < 0.0

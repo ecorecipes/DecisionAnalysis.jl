@@ -21,7 +21,7 @@ function _clamp_nonneg_float(val, scale; extra_tol=0.0)
     if val isa AbstractFloat
         tol = max(64 * eps(typeof(val)), 1e-12, extra_tol) *
               max(one(val), abs(float(scale)))
-        if val < zero(val) && -tol <= val
+        if (val < zero(val) && -tol <= val) || (iszero(val) && signbit(val))
             return zero(val)
         end
     end
