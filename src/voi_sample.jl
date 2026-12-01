@@ -452,7 +452,11 @@ end
 function _voi_from_fit(G::AbstractMatrix, Q::AbstractMatrix, w::AbstractVector)
     v0, a = _act_now(Q, w)
     best = [maximum(view(G, :, i)) for i in axes(G, 2)]
-    return dot(w, best) - v0, v0, a
+    informed = dot(w, best)
+    raw = informed - v0
+    val = _is_exact(typeof(raw)) ? raw :
+          _clamp_nonneg_float(raw, max(abs(informed), abs(v0), maximum(abs, Q)))
+    return val, v0, a
 end
 
 # Per-draw policy gains: the payoff of the action the fit prefers at each draw minus
@@ -900,7 +904,11 @@ function _estimate(quantity::Symbol, method::AbstractVOIMethod, columns::NamedTu
             return first(_voi_from_fit(Gb, Qb, wb))
         end
     end
-    sample_evpi = dot(w, [maximum(view(Q, :, i)) for i in axes(Q, 2)]) - v0
+    sample_informed = dot(w, [maximum(view(Q, :, i)) for i in axes(Q, 2)])
+    raw_sample_evpi = sample_informed - v0
+    sample_evpi = _is_exact(typeof(raw_sample_evpi)) ? raw_sample_evpi :
+                  _clamp_nonneg_float(raw_sample_evpi,
+                                      max(abs(sample_informed), abs(v0), maximum(abs, Q)))
     above = _above_sample_evpi(value, sample_evpi, se, v0)
     above &&
         @warn "The $quantity estimate by $(_method_name(method)), $(_cell(value)), is " *
@@ -1190,9 +1198,10 @@ function two_stage_value(problem::DecisionProblem, first_stage::AbstractVector, 
     best_i = argmax(vals)
     val = vals[best_i]
     tol = _tolerance(vals, 0, _default_rtol(Float64))
+    gain = _clamp_nonneg_float(val - act_now, max(abs(val), abs(act_now)))
     return (; value=val, standard_error=ses[best_i], first_stages=stages, values=vals,
             standard_errors=ses, chosen=stages[vals .>= val - tol], act_now,
-            gain=val - act_now, method=first(ests).estimate.method)
+            gain, method=first(ests).estimate.method)
 end
 
 # EVSI
@@ -1617,7 +1626,11 @@ function evsi(problem::DecisionProblem, study::GaussianApproximation; bootstrap:
     centre = G_base * wf
     dev = G_base .- centre
     R = Qf .- G_base
-    sample_evpi = dot(w, [maximum(view(Q, :, i)) for i in axes(Q, 2)]) - v0
+    sample_informed = dot(w, [maximum(view(Q, :, i)) for i in axes(Q, 2)])
+    raw_sample_evpi = sample_informed - v0
+    sample_evpi = _is_exact(typeof(raw_sample_evpi)) ? raw_sample_evpi :
+                  _clamp_nonneg_float(raw_sample_evpi,
+                                      max(abs(sample_informed), abs(v0), maximum(abs, Q)))
     ess_w = Float64(effective_sample_size(w))
     rng = Xoshiro(seed)
     act_bias = _act_now_bias(Q, w, rng)

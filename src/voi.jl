@@ -14,6 +14,20 @@
 # The joint form has no division, so a signal of probability zero contributes zero and
 # needs no special case.
 
+# Clamp tiny floating-point roundoff below zero on single-prior quantities that are
+# theoretically nonnegative. Exact (Integer / Rational) values pass through untouched.
+function _clamp_nonneg_float(val, scale; extra_tol=0.0)
+    _is_exact(typeof(val)) && return val
+    if val isa AbstractFloat
+        tol = max(64 * eps(typeof(val)), 1e-12, extra_tol) *
+              max(one(val), abs(float(scale)))
+        if val < zero(val) && -tol <= val
+            return zero(val)
+        end
+    end
+    return val
+end
+
 # The rows of the feasible actions of a matrix with one row for each action: the
 # matrix itself, uncopied, when every action is feasible. Callers only read it.
 function _feasible_rows(problem::DecisionProblem, M::AbstractMatrix)
@@ -81,7 +95,12 @@ julia> evsi(p, Experiment([4//5 1//5; 1//5 4//5]))
 ```
 """
 function evsi(problem::DecisionProblem, experiment::Experiment)
-    return value_with_information(problem, experiment) - act_now_value(problem)
+    informed = value_with_information(problem, experiment)
+    v0 = act_now_value(problem)
+    val = informed - v0
+    _is_exact(typeof(val)) && return val
+    scale = max(abs(informed), abs(v0), maximum(abs, _feasible_Q(problem)))
+    return _clamp_nonneg_float(val, scale; extra_tol=1e-7)
 end
 
 """
@@ -166,7 +185,12 @@ function evpi(problem::DecisionProblem)
     p = _prior(problem, :evpi)
     Q = _feasible_Q(problem)
     best = [maximum(view(Q, :, j)) for j in axes(Q, 2)]
-    return dot(p, best) - maximum(Q * p)
+    informed = dot(p, best)
+    v0 = maximum(Q * p)
+    val = informed - v0
+    _is_exact(typeof(val)) && return val
+    scale = max(abs(informed), abs(v0), maximum(abs, Q))
+    return _clamp_nonneg_float(val, scale)
 end
 
 # The columns of each cell of a partition of the states, cells in order of first
@@ -215,7 +239,11 @@ function evppi(problem::DecisionProblem, partition::AbstractVector)
     Q = _feasible_Q(problem)
     informed = sum(cols -> maximum(view(Q, :, cols) * view(p, cols)),
                    _cell_columns(partition))
-    return informed - maximum(Q * p)
+    v0 = maximum(Q * p)
+    val = informed - v0
+    _is_exact(typeof(val)) && return val
+    scale = max(abs(informed), abs(v0), maximum(abs, Q))
+    return _clamp_nonneg_float(val, scale)
 end
 
 """
@@ -319,8 +347,13 @@ function two_stage_value(problem::DecisionProblem, first_stage::AbstractVector;
     value = maximum(values)
     tol = _tolerance(values, 0, _default_rtol(eltype(values)))
     act_now = maximum(_feasible_Q(problem) * p)
+    raw_gain = value - act_now
+    gain = _is_exact(typeof(raw_gain)) ? raw_gain :
+           _clamp_nonneg_float(raw_gain,
+                               max(abs(value), abs(act_now),
+                                   maximum(abs, _feasible_Q(problem))))
     return (; value, first_stages=stages, values,
-            chosen=stages[values .>= value - tol], act_now, gain=value - act_now)
+            chosen=stages[values .>= value - tol], act_now, gain)
 end
 
 # Helper to parse an implementation probability distribution over feasible actions.
@@ -375,7 +408,10 @@ function evim(problem::DecisionProblem; implementation, target=nothing)
     current_value = dot(π0, eu)
     if target === nothing
         opt_value = maximum(eu)
-        return (; value=opt_value - current_value, current_value, target_value=opt_value,
+        raw = opt_value - current_value
+        val = _is_exact(typeof(raw)) ? raw :
+              _clamp_nonneg_float(raw, max(abs(opt_value), abs(current_value)))
+        return (; value=val, current_value, target_value=opt_value,
                 implementation=π0)
     end
     π1 = _implementation_weights(problem, target, "target")
@@ -438,7 +474,10 @@ function evmi(problems::AbstractVector{<:DecisionProblem},
                         end
                         for c in E_cols]
     v_informed = dot(w, model_vals)
-    return (; value=v_informed - v_avg, act_now_value=v_avg, informed_value=v_informed,
+    raw = v_informed - v_avg
+    val = _is_exact(typeof(raw)) ? raw :
+          _clamp_nonneg_float(raw, max(abs(v_informed), abs(v_avg), maximum(abs, E)))
+    return (; value=val, act_now_value=v_avg, informed_value=v_informed,
             model_values=model_vals, chosen_without, chosen_per_model, weights=w)
 end
 function evmi(approximate::DecisionProblem, truth::DecisionProblem)
@@ -453,7 +492,10 @@ function evmi(approximate::DecisionProblem, truth::DecisionProblem)
     a_approx = findfirst(>=(maximum(eu_approx) - t_a), eu_approx)
     best_truth = maximum(eu_truth)
     chosen_truth = actions[findall(>=(best_truth - t_t), eu_truth)]
-    return (; value=best_truth - eu_truth[a_approx],
+    raw = best_truth - eu_truth[a_approx]
+    val = _is_exact(typeof(raw)) ? raw :
+          _clamp_nonneg_float(raw, max(abs(best_truth), abs(eu_truth[a_approx])))
+    return (; value=val,
             approximate_action=actions[a_approx], truth_actions=chosen_truth,
             value_under_approximate_choice=eu_truth[a_approx], optimal_value=best_truth)
 end
@@ -597,7 +639,14 @@ function robust_evpi(problem::DecisionProblem; rule::AbstractRule=GammaMaximin()
     informed = only(_aggregate(agg, permutedims(best), v))
     E = _expectations(Q, v.priors)
     perfect = [dot(q, best) for q in v.priors]
-    members = [perfect[k] - maximum(view(E, :, k)) for k in eachindex(perfect)]
+    max_Q = maximum(abs, Q)
+    members = [begin
+                   ek = maximum(view(E, :, k))
+                   raw = perfect[k] - ek
+                   _is_exact(typeof(raw)) ? raw :
+                   _clamp_nonneg_float(raw, max(abs(perfect[k]), abs(ek), max_Q))
+               end
+               for k in eachindex(perfect)]
     act_now, informed, least = promote(act_now, informed, minimum(members))
     most, λ = _evpi_upper(E, perfect; optimizer, rounding_tol)
     lower, upper = promote(least, most)
@@ -653,8 +702,16 @@ function robust_evsi(problem::DecisionProblem, experiment::Experiment;
     end
     informed = only(_aggregate(agg, permutedims(w), v))
     E = _expectations(Q, v.priors)
-    members = [sum(maximum(Q * (q .* view(L, z, :))) for z in axes(L, 1)) -
-               maximum(view(E, :, k)) for (k, q) in enumerate(v.priors)]
+    max_Q = maximum(abs, Q)
+    members = [begin
+                   inf_k = sum(maximum(Q * (q .* view(L, z, :))) for z in axes(L, 1))
+                   ek = maximum(view(E, :, k))
+                   raw = inf_k - ek
+                   _is_exact(typeof(raw)) ? raw :
+                   _clamp_nonneg_float(raw, max(abs(inf_k), abs(ek), max_Q);
+                                       extra_tol=1e-7)
+               end
+               for (k, q) in enumerate(v.priors)]
     act_now, informed, m = promote(act_now, informed, first(members))
     return RobustVOI(:evsi, rule, act_now, informed, informed - act_now,
                      collect(typeof(m), members), nothing, nothing, nothing)

@@ -114,8 +114,8 @@ export AbstractTransform, IdentityTransform, RegretTransform, RelativeRegretTran
        info_gap_opportuneness, prim_boxes, DecisionResult, first_choice, decide
 # Experiments
 export Experiment, signal_labels, random_experiment, gaussian_experiment,
-       BayesianInversion, bayes_invert, garble, is_garbling_of, garbling_result,
-       GarblingResult, deficiency
+       BayesianInversion, bayes_invert, garble, is_garbling, is_garbling_of,
+       garbling_witness, garbling_result, GarblingResult, deficiency
 # Value of information
 export act_now_value, value_with_information, evpi, evppi, hypothesis_partition,
        two_stage_value, evsi, enbs, ce_evpi, ce_evppi, ce_evsi, evim, evmi,

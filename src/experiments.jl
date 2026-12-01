@@ -516,6 +516,9 @@ Whether `e′` is a garbling of `e`, that is, whether `e′` is less informative
 in Blackwell's order. Returns a witness: a column-stochastic matrix `G` with
 `G[z′, z] = P(z′ | z)` and `G * L_e = L_e′`, or `nothing` when there is none.
 
+For a `Bool` predicate see [`is_garbling`](@ref); [`garbling_witness`](@ref) is a
+clearer alias for this function.
+
 For `Rational` likelihoods the default `atol` is zero, the test is the feasibility
 programme of [`garbling_model`](@ref), and the answer is exact, with a witness whose
 product reproduces `L_e′` entry for entry. For floating-point likelihoods the test is
@@ -530,4 +533,40 @@ function is_garbling_of(e′::Experiment, e::Experiment;
                         atol::Real=_default_atol(promote_type(eltype(e), eltype(e′))),
                         optimizer=nothing, rounding_tol=_ROUNDING_TOLS)
     return garbling_result(e′, e; atol, optimizer, rounding_tol, separating=false).witness
+end
+
+"""
+    garbling_witness(e′::Experiment, e::Experiment; atol, optimizer=nothing,
+                     rounding_tol=(1e-8, 1e-10, 1e-12)) -> Union{Matrix,Nothing}
+
+Return a column-stochastic garbling matrix `G` with `G[z′, z] = P(z′ | z)` and
+`G * L_e = L_e′` when `e′` is a garbling of `e`, or `nothing` when there is none.
+
+This is an alias for [`is_garbling_of`](@ref). For a `Bool` predicate see
+[`is_garbling`](@ref); for exactness metadata and a separating decision problem when the
+answer is negative, see [`garbling_result`](@ref).
+"""
+function garbling_witness(e′::Experiment, e::Experiment;
+                          atol::Real=_default_atol(promote_type(eltype(e), eltype(e′))),
+                          optimizer=nothing, rounding_tol=_ROUNDING_TOLS)
+    return is_garbling_of(e′, e; atol, optimizer, rounding_tol)
+end
+
+"""
+    is_garbling(e′::Experiment, e::Experiment; atol, optimizer=nothing,
+                rounding_tol=(1e-8, 1e-10, 1e-12)) -> Bool
+
+Whether `e′` is a garbling of `e` (that is, `e′ ⪯ e` in Blackwell's information
+preorder: `e′` is `e` followed by a noisy channel, so `e′` tells no more than `e`).
+
+This is `garbling_result(e′, e; ..., separating=false).is_garbling`. To obtain the
+garbling matrix witness `G`, see [`garbling_witness`](@ref) (or
+[`is_garbling_of`](@ref)); for exactness metadata and a separating decision problem when
+the answer is `false`, see [`garbling_result`](@ref).
+"""
+function is_garbling(e′::Experiment, e::Experiment;
+                     atol::Real=_default_atol(promote_type(eltype(e), eltype(e′))),
+                     optimizer=nothing, rounding_tol=_ROUNDING_TOLS)::Bool
+    return garbling_result(e′, e; atol, optimizer, rounding_tol,
+                           separating=false).is_garbling
 end

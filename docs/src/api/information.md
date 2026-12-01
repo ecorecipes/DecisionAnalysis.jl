@@ -12,7 +12,9 @@ gaussian_experiment
 bayes_invert
 BayesianInversion
 garble
+is_garbling
 is_garbling_of
+garbling_witness
 garbling_result
 GarblingResult
 deficiency

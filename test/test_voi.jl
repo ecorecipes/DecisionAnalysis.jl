@@ -393,3 +393,90 @@ end
         @test evppi(problem, fill(:all, n)) == 0
     end
 end
+
+@testset "Float64 single-prior VOI negative-zero clamping" begin
+    # Helper preserves exact types untouched and clamps only tiny floating-point roundoff.
+    @test DecisionAnalysis._clamp_nonneg_float(-1 // 10^15, 1 // 1) === -1 // 10^15
+    @test DecisionAnalysis._clamp_nonneg_float(-1, 1) === -1
+    @test DecisionAnalysis._clamp_nonneg_float(-1.11e-16, 1.0) === 0.0
+    @test DecisionAnalysis._clamp_nonneg_float(-5e-9, 1.0; extra_tol=1e-7) === 0.0
+    @test DecisionAnalysis._clamp_nonneg_float(-0.1, 1.0) === -0.1
+
+    # Dominant action & uninformative channels in Float64 never yield negative zero/roundoff.
+    Q_dom = [10.3 20.7 30.1 40.9; 1.0 2.0 3.0 4.0]
+    Q_dom_neg = [-10.3 -20.7 -30.1 -40.9; -100.0 -200.0 -300.0 -400.0]
+    p_f = [0.1, 0.2, 0.3, 0.4]
+    prob_dom = DecisionProblem(PayoffTable(Q_dom), p_f)
+    prob_dom_neg = DecisionProblem(PayoffTable(Q_dom_neg), p_f)
+    uninf = Experiment([0.1 0.1 0.1 0.1; 0.2 0.2 0.2 0.2; 0.7 0.7 0.7 0.7])
+    # Slightly sub-unit column sums within Experiment's Float64 atol = 1e-8.
+    near_uninf = Experiment([(0.5 - 3e-9) (0.5 - 3e-9) 0.5 0.5;
+                             0.5 0.5 (0.5 - 3e-9) (0.5 - 3e-9)])
+    for pr in (prob_dom, prob_dom_neg)
+        @test 0.0 <= evpi(pr) <= 1e-12
+        @test 0.0 <= evppi(pr, [:a, :a, :b, :b]) <= 1e-12
+        @test 0.0 <= evsi(pr, uninf) <= 1e-12
+        @test 0.0 <= evsi(pr, near_uninf) <= 1e-7
+        @test 0.0 <= evim(pr; implementation=[1.0, 0.0]).value <= 1e-12
+        @test 0.0 <= evmi([pr, pr], [0.3, 0.7]).value <= 1e-12
+        @test 0.0 <= evmi(pr, pr).value <= 1e-12
+        @test 0.0 <= two_stage_value(pr, [:a, :b]).gain <= 1e-12
+    end
+    # Exact clamping to 0.0 when raw Float64 difference is negative (-3.55e-15 / -1e-7).
+    @test evppi(prob_dom_neg, [:a, :a, :b, :b]) === 0.0
+    @test evsi(prob_dom_neg, uninf) === 0.0
+    @test evsi(prob_dom, near_uninf) === 0.0
+    # Specific target moving to a worse implementation remains legitimately negative.
+    @test evim(prob_dom; implementation=[1.0, 0.0], target=[0.0, 1.0]).value < 0.0
+
+    # Randomized Float64 stress check across dominant actions and uninformative experiments.
+    rng = Random.Xoshiro(20261215)
+    for _ in 1:50
+        n = rand(rng, 2:8)
+        raw_p = rand(rng, n)
+        pf = raw_p ./ sum(raw_p)
+        row1 = 100.0 .* randn(rng, n)
+        row2 = row1 .- (1.0 .+ rand(rng, n))
+        pr = DecisionProblem(PayoffTable(vcat(row1', row2')), pf)
+        nz = rand(rng, 2:6)
+        col = rand(rng, nz)
+        col ./= sum(col)
+        e_uninf = Experiment(repeat(col, 1, n))
+        @test evpi(pr) >= 0.0
+        @test evppi(pr, rand(rng, 1:2, n)) >= 0.0
+        @test evsi(pr, e_uninf) >= 0.0
+        @test two_stage_value(pr, [:a, :b]).gain >= 0.0
+    end
+
+    # Sample-based VOI: SampleAverage, Grouping, _voi_from_fit, sample_evpi never < 0.
+    sb = SampleBelief((; g=[:a, :a, :b, :b]); weights=p_f)
+    prob_sb = DecisionProblem(PayoffTable(Q_dom), sb)
+    est_sa = evpi(prob_sb, SampleAverage())
+    est_gr = evppi(prob_sb, :g, Grouping())
+    @test est_sa.value >= 0.0
+    @test est_sa.details.sample_evpi >= 0.0
+    @test est_gr.value >= 0.0
+    @test est_gr.details.sample_evpi >= 0.0
+    @test two_stage_value(prob_sb, [:a, :b], :g, Grouping()).gain >= 0.0
+
+    # Credal members are clamped nonnegative, while robust_evsi.value dilation stays negative!
+    cred_dom = CredalSet([p_f, [0.4, 0.3, 0.2, 0.1]])
+    p_cred_dom = DecisionProblem(PayoffTable(Q_dom), cred_dom)
+    @test all(>=(0.0), robust_evpi(p_cred_dom).members)
+    @test all(>=(0.0), robust_evsi(p_cred_dom, near_uninf).members)
+
+    states = [:x0y0, :x1y0, :x0y1, :x1y1]
+    payoff_dil = PayoffTable([:bet_one, :bet_zero, :abstain], states,
+                             [-1.0 1.2 -1.0 1.2; 1.2 -1.0 1.2 -1.0; 0.0 0.0 0.0 0.0])
+    cred_dil = CredalSet(states, [[0.5, 0.5, 0.0, 0.0], [0.0, 0.0, 0.5, 0.5]])
+    sig_dil = Experiment([1.0 0.0 0.0 1.0; 0.0 1.0 1.0 0.0]; signals=[:same, :different])
+    rv_dil = robust_evsi(DecisionProblem(payoff_dil, cred_dil), sig_dil)
+    @test rv_dil.value < 0.0
+    @test rv_dil.value ≈ -0.1
+
+    # Exact Rational paths remain Rational and exact.
+    prob_rat = DecisionProblem(PayoffTable([10//1 20//1; 1//1 2//1]), [3 // 5, 2 // 5])
+    @test evpi(prob_rat) === 0 // 1
+    @test evppi(prob_rat, [:a, :b]) === 0 // 1
+    @test evsi(prob_rat, Experiment([1//2 1//2; 1//2 1//2])) === 0 // 1
+end

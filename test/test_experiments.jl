@@ -109,6 +109,19 @@
         @test deficiency(g, gauge) > 0
         @test is_garbling_of(gauge, gauge) !== nothing
 
+        # Bool predicate `is_garbling` and explicit alias `garbling_witness`.
+        @test is_garbling(g, gauge) === true
+        @test is_garbling(gauge, g) === false
+        @test is_garbling(gauge, gauge) === true
+        @test garbling_witness(g, gauge) == is_garbling_of(g, gauge)
+        @test garbling_witness(gauge, g) === nothing
+        fgauge = Experiment(Float64.(gauge.likelihood))
+        fg_float = Experiment(Float64.(g.likelihood))
+        @test is_garbling(fg_float, fgauge) === true
+        @test is_garbling(fgauge, fg_float) === false
+        @test garbling_witness(fg_float, fgauge) == is_garbling_of(fg_float, fgauge)
+        @test garbling_witness(fgauge, fg_float) === nothing
+
         # Two experiments built to be incomparable: one separates the first state from
         # the rest, the other the last state from the rest.
         first_state = Experiment([1 0 0; 0 1 1])
