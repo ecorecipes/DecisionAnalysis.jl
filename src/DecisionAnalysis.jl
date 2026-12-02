@@ -62,12 +62,12 @@ weak-dependency extensions ([`GAMRegression`](@ref), [`BARTRegression`](@ref)).
 module DecisionAnalysis
 
 import EcologicalInterfaces: with_parameters, apply_action, simulate, outcome,
-                             parameter_draws, draw_weights, AbstractUtility,
-                             FunctionUtility, AbstractEcologicalAction, NoIntervention,
-                             no_intervention
+    parameter_draws, draw_weights, AbstractUtility,
+    FunctionUtility, AbstractEcologicalAction, NoIntervention,
+    no_intervention
 using JuMP: JuMP
 using LinearAlgebra: ColumnNorm, Diagonal, I, LAPACK, Symmetric, cholesky, cholesky!, dot,
-                     eigen, issuccess, logdet, mul!, qr, tr
+    eigen, issuccess, logdet, mul!, qr, tr
 using Random: AbstractRNG, Xoshiro, randn!
 using SpecialFunctions: erfc, loggamma
 using Statistics: mean
@@ -76,89 +76,89 @@ using Tables: Tables
 
 # Exceptions (ADR 0013)
 export DecisionAnalysisError, InvalidBeliefError, InvalidPayoffError,
-       InvalidExperimentError, LabelMismatchError, BeliefFormError,
-       NoFeasibleActionError, InvalidBaselineError, MissingBaselineError,
-       InexactCertificateError, WitnessError, LinearProgramError,
-       ExactVerificationError, InvalidOutcomeError, MissingExtensionError
+    InvalidExperimentError, LabelMismatchError, BeliefFormError,
+    NoFeasibleActionError, InvalidBaselineError, MissingBaselineError,
+    InexactCertificateError, WitnessError, LinearProgramError,
+    ExactVerificationError, InvalidOutcomeError, MissingExtensionError
 # Beliefs
 export AbstractBelief, PointBelief, FiniteBelief, SampleBelief, CredalSet, ScenarioSet,
-       state_labels, probabilities, extreme_points, random_belief, random_credal_set,
-       effective_sample_size
+    state_labels, probabilities, extreme_points, random_belief, random_credal_set,
+    effective_sample_size
 # Outcome tables, adapter verbs and utilities
 export OutcomeTable, outcomes, outcome_names, replicate_counts, run_counts, failed_runs,
-       combine_actions,
-       with_parameters, apply_action, simulate, outcome, parameter_draws, draw_weights,
-       AbstractEcologicalAction, NoIntervention, no_intervention,
-       AbstractUtility, IndividualsUtility, InfectionUtility, FunctionUtility,
-       payoff_table, single_replicate, crn_correlation, LinearUtility,
-       ExponentialUtility, PowerUtility, AdditiveUtility, MultiplicativeUtility,
-       inverse_utility, certainty_equivalent, risk_premium
+    combine_actions,
+    with_parameters, apply_action, simulate, outcome, parameter_draws, draw_weights,
+    AbstractEcologicalAction, NoIntervention, no_intervention,
+    AbstractUtility, IndividualsUtility, InfectionUtility, FunctionUtility,
+    payoff_table, single_replicate, crn_correlation, LinearUtility,
+    ExponentialUtility, PowerUtility, AdditiveUtility, MultiplicativeUtility,
+    inverse_utility, certainty_equivalent, risk_premium
 # Payoff tables and problems
 export PayoffTable, action_labels, random_payoff_table, combine_payoffs,
-       individuals_payoff, infection_payoff, DecisionProblem,
-       feasible_actions, feasible_payoff, restrict_scenarios, gain_over_baseline,
-       expected_gain_over_baseline
+    individuals_payoff, infection_payoff, DecisionProblem,
+    feasible_actions, feasible_payoff, restrict_scenarios, gain_over_baseline,
+    expected_gain_over_baseline
 # Aggregators
 export AbstractAggregator, Expectation, WorstCase, BestCase, Hurwicz, Laplace,
-       LowerExpectation, UpperExpectation, AlphaMaxmin, SmoothAmbiguity, CVaR, Quantile,
-       aggregate
+    LowerExpectation, UpperExpectation, AlphaMaxmin, SmoothAmbiguity, CVaR, Quantile,
+    aggregate
 # Regret (never a bare `regret` or `regrets`)
 export RegretTable, regret_table, relative_regret_table, expected_regret, max_regret
 # Rules
 export AbstractTransform, IdentityTransform, RegretTransform, RelativeRegretTransform,
-       RobustnessMetric, robustness, maximin_metric, maximax_metric, hurwicz_metric,
-       laplace_metric, minimax_regret_metric, AbstractSelector, Optimize, Threshold,
-       AbstractRule, DecisionRule, MaxExpectedUtility, Maximin, Maximax, MinimaxRegret,
-       GammaMaximin, Satisfice, EAdmissible, Maximal, IntervalDominance, ParetoFront,
-       StochasticDominance, fsd_dominates, ssd_dominates, info_gap_robustness,
-       info_gap_opportuneness, prim_boxes, DecisionResult, first_choice, decide
+    RobustnessMetric, robustness, maximin_metric, maximax_metric, hurwicz_metric,
+    laplace_metric, minimax_regret_metric, AbstractSelector, Optimize, Threshold,
+    AbstractRule, DecisionRule, MaxExpectedUtility, Maximin, Maximax, MinimaxRegret,
+    GammaMaximin, Satisfice, EAdmissible, Maximal, IntervalDominance, ParetoFront,
+    StochasticDominance, fsd_dominates, ssd_dominates, info_gap_robustness,
+    info_gap_opportuneness, prim_boxes, DecisionResult, first_choice, decide
 # Experiments
 export Experiment, signal_labels, random_experiment, gaussian_experiment,
-       BayesianInversion, bayes_invert, garble, is_garbling, is_garbling_of,
-       garbling_witness, garbling_result, GarblingResult, deficiency
+    BayesianInversion, bayes_invert, garble, is_garbling, is_garbling_of,
+    garbling_witness, garbling_result, GarblingResult, deficiency
 # Value of information
 export act_now_value, value_with_information, evpi, evppi, hypothesis_partition,
-       two_stage_value, evsi, enbs, ce_evpi, ce_evppi, ce_evsi, evim, evmi,
-       information_can_change_decision, RobustVOI,
-       robust_evpi, robust_evsi, voi_profile, expected_variance_reduction,
-       optimal_design, normal_form, survey_or_act, select_under_budget,
-       value_of_waiting, adaptive_management
+    two_stage_value, evsi, enbs, ce_evpi, ce_evppi, ce_evsi, evim, evmi,
+    information_can_change_decision, RobustVOI,
+    robust_evpi, robust_evsi, voi_profile, expected_variance_reduction,
+    optimal_design, normal_form, survey_or_act, select_under_budget,
+    value_of_waiting, adaptive_management
 # Sample-based value of information
 export VOIEstimate, AbstractVOIMethod, AbstractRegression, SampleAverage, Grouping,
-       StrongOakley, Sadatsafavi, SplineRegression, GAMRegression, BARTRegression,
-       GaussianProcessRegression, MARSRegression,
-       fitted_conditional_means, SummaryStatistics, ImportanceSampling,
-       importance_loglikelihoods, GaussianApproximation, variance_components,
-       evppi_nested, MultilevelMC, MomentMatching, AbstractStudyDesign, BinomialStudy,
-       TwoArmBinomialStudy, NormalStudy, CountStudy, OccupancyStudy,
-       CaptureRecaptureStudy, MvNormalStudy, simulate_study, study_loglikelihood,
-       study_posterior, variance_reduction_table, equivalent_binomial_sample_size,
-       population_value, enbs_curve, optimal_sample_size, regression_check,
-       compare_regressions, ScenarioAxis, decision_axis, uncertainty_axis, ScenarioDesign,
-       design_class, scenarios, design_actions, design_draws, design_belief,
-       fractional_design, factor_effects, scenario_forecast, decision_robustness,
-       expected_utility_estimates, expected_gain_estimates, conditional_problem,
-       probability_optimal
+    StrongOakley, Sadatsafavi, SplineRegression, GAMRegression, BARTRegression,
+    GaussianProcessRegression, MARSRegression,
+    fitted_conditional_means, SummaryStatistics, ImportanceSampling,
+    importance_loglikelihoods, GaussianApproximation, variance_components,
+    evppi_nested, MultilevelMC, MomentMatching, AbstractStudyDesign, BinomialStudy,
+    TwoArmBinomialStudy, NormalStudy, CountStudy, OccupancyStudy,
+    CaptureRecaptureStudy, MvNormalStudy, simulate_study, study_loglikelihood,
+    study_posterior, variance_reduction_table, equivalent_binomial_sample_size,
+    population_value, enbs_curve, optimal_sample_size, regression_check,
+    compare_regressions, ScenarioAxis, decision_axis, uncertainty_axis, ScenarioDesign,
+    design_class, scenarios, design_actions, design_draws, design_belief,
+    fractional_design, factor_effects, scenario_forecast, decision_robustness,
+    expected_utility_estimates, expected_gain_estimates, conditional_problem,
+    probability_optimal
 # Sensitivity
 export policy_regions, one_way_thresholds, two_way_policy_regions, decision_curve,
-       weight_sweep, rank_reversals
+    weight_sweep, rank_reversals
 # Linear programmes as JuMP models
 export DecisionProgram, ProgramSolution, solve_program, eadmissibility_model,
-       garbling_model, deficiency_model, evpi_envelope_model, mixed_dominance_model,
-       separating_payoff_model, budget_selection_model, constrained_policy_model,
-       generator_redundancy_model, prune_generators
+    garbling_model, deficiency_model, evpi_envelope_model, mixed_dominance_model,
+    separating_payoff_model, budget_selection_model, constrained_policy_model,
+    generator_redundancy_model, prune_generators
 # Fidelity
 export total_variation, decision_loss_bound, payoff_range, largest_action_range,
-       largest_regret, deficiency_value_bound
+    largest_regret, deficiency_value_bound
 # Reports and certificates
 export DecisionReport, CERTIFICATE_SCHEMA, export_decision_certificate,
-       GARBLING_WITNESS_SCHEMA, export_garbling_witness, EADMISSIBLE_WITNESS_SCHEMA,
-       export_eadmissible_witness, NOT_EADMISSIBLE_WITNESS_SCHEMA,
-       export_not_eadmissible_witness, NOT_GARBLING_WITNESS_SCHEMA,
-       export_not_garbling_witness, REDUNDANT_GENERATOR_WITNESS_SCHEMA,
-       export_redundant_generator_witness, STOCHASTIC_DOMINANCE_SCHEMA,
-       export_stochastic_dominance_certificate, INFO_GAP_CERTIFICATE_SCHEMA,
-       export_info_gap_certificate
+    GARBLING_WITNESS_SCHEMA, export_garbling_witness, EADMISSIBLE_WITNESS_SCHEMA,
+    export_eadmissible_witness, NOT_EADMISSIBLE_WITNESS_SCHEMA,
+    export_not_eadmissible_witness, NOT_GARBLING_WITNESS_SCHEMA,
+    export_not_garbling_witness, REDUNDANT_GENERATOR_WITNESS_SCHEMA,
+    export_redundant_generator_witness, STOCHASTIC_DOMINANCE_SCHEMA,
+    export_stochastic_dominance_certificate, INFO_GAP_CERTIFICATE_SCHEMA,
+    export_info_gap_certificate
 
 include("errors.jl")
 include("lp.jl")

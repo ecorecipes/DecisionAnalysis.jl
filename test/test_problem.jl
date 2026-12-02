@@ -17,15 +17,15 @@
         @test copied.Q[1, 1] == 1.0
         @test eltype(PayoffTable(BigRat.(Q))) == BigRat
         se = fill(0.1, 3, 4)
-        @test PayoffTable(Q; standard_errors=se).standard_errors == se
+        @test PayoffTable(Q; standard_errors = se).standard_errors == se
         @test t.standard_errors === nothing
         @test_throws InvalidPayoffError PayoffTable([:a], [:s, :t], Q)
         @test_throws InvalidPayoffError PayoffTable([:a, :a, :b], [:p, :q, :r, :s], Q)
         @test_throws InvalidPayoffError PayoffTable([1.0 Inf; 0.0 1.0])
         @test_throws InvalidPayoffError PayoffTable([1.0 NaN; 0.0 1.0])
         @test_throws InvalidPayoffError PayoffTable(zeros(0, 2))
-        @test_throws InvalidPayoffError PayoffTable(Q; standard_errors=fill(0.1, 2, 2))
-        @test_throws InvalidPayoffError PayoffTable(Q; standard_errors=fill(-0.1, 3, 4))
+        @test_throws InvalidPayoffError PayoffTable(Q; standard_errors = fill(0.1, 2, 2))
+        @test_throws InvalidPayoffError PayoffTable(Q; standard_errors = fill(-0.1, 3, 4))
     end
 
     @testset "DecisionProblem" begin
@@ -45,29 +45,39 @@
         p = [1 // 2, 3 // 10, 3 // 20, 1 // 20]
         full = DecisionProblem(t, p)
         for filter in
-            ([true, false, true], [:nothing, :relocate], ["nothing", "relocate"],
-             a -> a != :levee)
-            restricted = DecisionProblem(t, p; feasible=filter)
+            (
+                [true, false, true], [:nothing, :relocate], ["nothing", "relocate"],
+                a -> a != :levee,
+            )
+            restricted = DecisionProblem(t, p; feasible = filter)
             @test feasible_actions(restricted) == [:nothing, :relocate]
             @test feasible_payoff(restricted).Q == Q[[1, 3], :]
             # The filtered problem equals the problem built from the smaller table.
-            small = DecisionProblem(PayoffTable([:nothing, :relocate], t.states,
-                                                Q[[1, 3], :]), p)
+            small = DecisionProblem(
+                PayoffTable(
+                    [:nothing, :relocate], t.states,
+                    Q[[1, 3], :]
+                ), p
+            )
             @test aggregate(Expectation(), restricted) == aggregate(Expectation(), small)
             @test regret_table(restricted) == regret_table(small)
             @test max_regret(restricted) == max_regret(small)
             @test evpi(restricted) == evpi(small)
             @test decide(restricted, MinimaxRegret()).chosen ==
-                  decide(small, MinimaxRegret()).chosen
+                decide(small, MinimaxRegret()).chosen
         end
         # Dropping an action changes regret: a different answer from the full problem.
-        @test regret_table(DecisionProblem(t, p; feasible=[:nothing, :relocate])) !=
-              regret_table(full)[[1, 3], :]
-        @test_throws NoFeasibleActionError DecisionProblem(t, p;
-                                                           feasible=[false, false,
-                                                                     false])
-        @test_throws ArgumentError DecisionProblem(t, p; feasible=[:swim])
-        @test_throws ArgumentError DecisionProblem(t, p; feasible=[true, false])
+        @test regret_table(DecisionProblem(t, p; feasible = [:nothing, :relocate])) !=
+            regret_table(full)[[1, 3], :]
+        @test_throws NoFeasibleActionError DecisionProblem(
+            t, p;
+            feasible = [
+                false, false,
+                false,
+            ]
+        )
+        @test_throws ArgumentError DecisionProblem(t, p; feasible = [:swim])
+        @test_throws ArgumentError DecisionProblem(t, p; feasible = [true, false])
     end
 
     @testset "restrict_scenarios" begin
@@ -79,36 +89,46 @@
         c = CredalSet(t.states, [p, [7 // 20, 3 // 10, 1 // 4, 1 // 10]])
         rc = restrict_scenarios(DecisionProblem(t, c), [:low, :extreme])
         @test extreme_points(rc.belief) == [[10 // 11, 1 // 11], [7 // 9, 2 // 9]]
-        rs = restrict_scenarios(DecisionProblem(t, ScenarioSet([:low, :high])),
-                                [:high, :extreme])
+        rs = restrict_scenarios(
+            DecisionProblem(t, ScenarioSet([:low, :high])),
+            [:high, :extreme]
+        )
         @test state_labels(rs.belief) == [:high]
         @test restrict_scenarios(DecisionProblem(t, PointBelief(:high)), [:high]).belief ==
-              PointBelief(:high)
-        @test_throws ArgumentError restrict_scenarios(DecisionProblem(t,
-                                                                      PointBelief(:high)),
-                                                      [:low])
+            PointBelief(:high)
+        @test_throws ArgumentError restrict_scenarios(
+            DecisionProblem(
+                t,
+                PointBelief(:high)
+            ),
+            [:low]
+        )
         @test_throws ArgumentError restrict_scenarios(DecisionProblem(t, p), [:tsunami])
         @test_throws ArgumentError restrict_scenarios(DecisionProblem(t, p), Symbol[])
         zero_mass = DecisionProblem(t, [1 // 1, 0 // 1, 0 // 1, 0 // 1])
         @test_throws ArgumentError restrict_scenarios(zero_mass, [:high])
-        @test_throws ArgumentError restrict_scenarios(DecisionProblem(t,
-                                                                      ScenarioSet([:low])),
-                                                      [:high])
+        @test_throws ArgumentError restrict_scenarios(
+            DecisionProblem(
+                t,
+                ScenarioSet([:low])
+            ),
+            [:high]
+        )
     end
 
     @testset "random tables" begin
-        a = random_payoff_table(Random.Xoshiro(7), 3, 4; T=BigRat)
-        @test a == random_payoff_table(Random.Xoshiro(7), 3, 4; T=BigRat)
+        a = random_payoff_table(Random.Xoshiro(7), 3, 4; T = BigRat)
+        @test a == random_payoff_table(Random.Xoshiro(7), 3, 4; T = BigRat)
         @test size(random_payoff_table(Random.Xoshiro(7), 2, 5)) == (2, 5)
     end
 end
 
 @testset "problems are compared by value" begin
     table = PayoffTable([:a, :b], [:x, :y], [1 0; 0 1])
-    make() = DecisionProblem(table, [1 // 2, 1 // 2]; baseline=:a)
+    make() = DecisionProblem(table, [1 // 2, 1 // 2]; baseline = :a)
     @test make() == make() && hash(make()) == hash(make())
-    @test make() != DecisionProblem(table, [1 // 3, 2 // 3]; baseline=:a)
+    @test make() != DecisionProblem(table, [1 // 3, 2 // 3]; baseline = :a)
     @test make() != DecisionProblem(table, [1 // 2, 1 // 2])
-    @test make() != DecisionProblem(table, [1 // 2, 1 // 2]; baseline=:a, feasible=[:a])
+    @test make() != DecisionProblem(table, [1 // 2, 1 // 2]; baseline = :a, feasible = [:a])
     @test length(unique([make(), make()])) == 1
 end

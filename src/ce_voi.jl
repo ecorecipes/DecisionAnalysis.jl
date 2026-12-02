@@ -5,14 +5,20 @@
 # log-space; for CRRA (`PowerUtility`) it solves Howard's (1966) buying-price equation
 # `V_info(v*) = V_0` by monotone bisection alongside reporting `ce_gain`.
 
-const _CESingleUtility = Union{IndividualsUtility,LinearUtility,ExponentialUtility,
-                               PowerUtility}
+const _CESingleUtility = Union{
+    IndividualsUtility, LinearUtility, ExponentialUtility,
+    PowerUtility,
+}
 
 function _check_ce_utility(u::AbstractUtility)
     u isa _CESingleUtility ||
-        throw(ArgumentError("certainty-equivalent VOI requires a single-attribute utility " *
-                            "(IndividualsUtility, LinearUtility, ExponentialUtility or " *
-                            "PowerUtility), got $(nameof(typeof(u)))"))
+        throw(
+        ArgumentError(
+            "certainty-equivalent VOI requires a single-attribute utility " *
+                "(IndividualsUtility, LinearUtility, ExponentialUtility or " *
+                "PowerUtility), got $(nameof(typeof(u)))"
+        )
+    )
     return u
 end
 
@@ -26,21 +32,27 @@ function _ce_apply(::IndividualsUtility, x::Real)
 end
 
 # Shift-invariant log-sum-exp certainty equivalent for a list of (outcome, weight) pairs.
-function _ce_exp_informed_finite(u::ExponentialUtility, X::AbstractMatrix,
-                                 p::AbstractVector,
-                                 group_weights::Vector{Vector{Float64}})
+function _ce_exp_informed_finite(
+        u::ExponentialUtility, X::AbstractMatrix,
+        p::AbstractVector,
+        group_weights::Vector{Vector{Float64}}
+    )
     r = u.risk_aversion
     σ = _direction(u)
     na, ns = size(X)
     if iszero(r)
         v0 = maximum(sum(Float64(p[j]) * Float64(σ * X[a, j]) for j in 1:ns) for a in 1:na)
-        v_inf = sum(maximum(sum(gw[j] * Float64(σ * X[a, j]) for j in 1:ns) for a in 1:na)
-                    for gw in group_weights)
+        v_inf = sum(
+            maximum(sum(gw[j] * Float64(σ * X[a, j]) for j in 1:ns) for a in 1:na)
+                for gw in group_weights
+        )
         ce0 = σ * v0
         ce_inf = σ * v_inf
-        return (; value=v_inf - v0, ce_gain=v_inf - v0, act_now_ce=ce0,
-                informed_ce=ce_inf, act_now_utility=Float64(_value(u, ce0)),
-                informed_utility=Float64(_value(u, ce_inf)), domain_limited=false)
+        return (;
+            value = v_inf - v0, ce_gain = v_inf - v0, act_now_ce = ce0,
+            informed_ce = ce_inf, act_now_utility = Float64(_value(u, ce0)),
+            informed_utility = Float64(_value(u, ce_inf)), domain_limited = false,
+        )
     end
     α = -r * σ
     pf = Float64.(p)
@@ -73,15 +85,19 @@ function _ce_exp_informed_finite(u::ExponentialUtility, X::AbstractMatrix,
     end
     ce_inf = _exp_certainty_equivalent(u, xs_inf, ws_inf)
     gain = max(0.0, σ * (ce_inf - ce0))
-    return (; value=gain, ce_gain=gain, act_now_ce=ce0, informed_ce=ce_inf,
-            act_now_utility=Float64(_value(u, ce0)),
-            informed_utility=Float64(_value(u, ce_inf)), domain_limited=false)
+    return (;
+        value = gain, ce_gain = gain, act_now_ce = ce0, informed_ce = ce_inf,
+        act_now_utility = Float64(_value(u, ce0)),
+        informed_utility = Float64(_value(u, ce_inf)), domain_limited = false,
+    )
 end
 
 # Evaluate informed expected utility under `PowerUtility` when deducting `v` from every
 # outcome, returning `-Inf` if no action remains in domain at some positive-weight group.
-function _power_informed_at(u::PowerUtility, X::AbstractMatrix,
-                            group_weights::Vector{Vector{Float64}}, v::Float64)
+function _power_informed_at(
+        u::PowerUtility, X::AbstractMatrix,
+        group_weights::Vector{Vector{Float64}}, v::Float64
+    )
     ρ = u.risk_aversion
     na, ns = size(X)
     total = 0.0
@@ -130,14 +146,16 @@ function _power_max_deduction(X::AbstractMatrix, group_weights::Vector{Vector{Fl
     return max(0.0, vmax)
 end
 
-function _solve_power_buying_price(eval_v, v0::Float64, v_info0::Float64, vmax::Float64,
-                                   ρ::Float64)
-    if v_info0 <= v0 + 1e-14 * max(1.0, abs(v0))
+function _solve_power_buying_price(
+        eval_v, v0::Float64, v_info0::Float64, vmax::Float64,
+        ρ::Float64
+    )
+    if v_info0 <= v0 + 1.0e-14 * max(1.0, abs(v0))
         return 0.0, false
     end
     if ρ < 1.0
         v_at_max = eval_v(vmax)
-        if v_at_max > v0 + 1e-13 * max(1.0, abs(v0))
+        if v_at_max > v0 + 1.0e-13 * max(1.0, abs(v0))
             return nothing, true
         end
         lo, hi = 0.0, vmax
@@ -148,7 +166,7 @@ function _solve_power_buying_price(eval_v, v0::Float64, v_info0::Float64, vmax::
             else
                 hi = mid
             end
-            hi - lo <= 1e-13 * max(1.0, hi) && break
+            hi - lo <= 1.0e-13 * max(1.0, hi) && break
         end
         return 0.5 * (lo + hi), false
     end
@@ -156,7 +174,7 @@ function _solve_power_buying_price(eval_v, v0::Float64, v_info0::Float64, vmax::
     lo = 0.0
     hi = vmax
     # Step slightly inside vmax until finite and <= v0.
-    gap = max(eps(vmax), 1e-15 * max(1.0, vmax))
+    gap = max(eps(vmax), 1.0e-15 * max(1.0, vmax))
     while hi > 0.0 && eval_v(max(0.0, vmax - gap)) > v0
         gap *= 0.5
         gap == 0.0 && break
@@ -172,13 +190,15 @@ function _solve_power_buying_price(eval_v, v0::Float64, v_info0::Float64, vmax::
         else
             hi = mid
         end
-        hi - lo <= 1e-13 * max(1.0, hi) && break
+        hi - lo <= 1.0e-13 * max(1.0, hi) && break
     end
     return 0.5 * (lo + hi), false
 end
 
-function _ce_voi_power_finite(X::AbstractMatrix, p::AbstractVector, u::PowerUtility,
-                              group_weights)
+function _ce_voi_power_finite(
+        X::AbstractMatrix, p::AbstractVector, u::PowerUtility,
+        group_weights
+    )
     na, ns = size(X)
     pf = Float64.(p)
     gwf = [Float64.(gw) for gw in group_weights]
@@ -191,14 +211,18 @@ function _ce_voi_power_finite(X::AbstractMatrix, p::AbstractVector, u::PowerUtil
     vmax = _power_max_deduction(X, gwf)
     eval_v(v) = _power_informed_at(u, X, gwf, v)
     bp, limited = _solve_power_buying_price(eval_v, v0, v_inf0, vmax, u.risk_aversion)
-    return (; value=bp, ce_gain, act_now_ce=ce0, informed_ce=ce_inf, act_now_utility=v0,
-            informed_utility=v_inf0, domain_limited=limited)
+    return (;
+        value = bp, ce_gain, act_now_ce = ce0, informed_ce = ce_inf, act_now_utility = v0,
+        informed_utility = v_inf0, domain_limited = limited,
+    )
 end
 
-function _ce_voi_finite(X::AbstractMatrix, p::AbstractVector, u::_CESingleUtility,
-                        group_weights)
+function _ce_voi_finite(
+        X::AbstractMatrix, p::AbstractVector, u::_CESingleUtility,
+        group_weights
+    )
     na, ns = size(X)
-    if u isa Union{IndividualsUtility,LinearUtility}
+    if u isa Union{IndividualsUtility, LinearUtility}
         # Validate domain and compute exact expected utilities and certainty equivalents.
         U = [_ce_apply(u, X[a, j]) for a in 1:na, j in 1:ns]
         v0 = maximum(U * p)
@@ -207,8 +231,10 @@ function _ce_voi_finite(X::AbstractMatrix, p::AbstractVector, u::_CESingleUtilit
         ce_inf = inverse_utility(u, v_inf)
         σ = _direction(u)
         gain = σ * (ce_inf - ce0)
-        return (; value=gain, ce_gain=gain, act_now_ce=ce0, informed_ce=ce_inf,
-                act_now_utility=v0, informed_utility=v_inf, domain_limited=false)
+        return (;
+            value = gain, ce_gain = gain, act_now_ce = ce0, informed_ce = ce_inf,
+            act_now_utility = v0, informed_utility = v_inf, domain_limited = false,
+        )
     elseif u isa ExponentialUtility
         gwf = [Float64.(gw) for gw in group_weights]
         return _ce_exp_informed_finite(u, X, p, gwf)
@@ -220,28 +246,36 @@ end
 function _perfect_groups(p::AbstractVector)
     T = eltype(p)
     ns = length(p)
-    return [begin
-                v = zeros(T, ns)
-                v[j] = p[j]
-                v
-            end
-            for j in 1:ns]
+    return [
+        begin
+            v = zeros(T, ns)
+            v[j] = p[j]
+            v
+        end
+            for j in 1:ns
+    ]
 end
 
 function _partition_groups(p::AbstractVector, partition::AbstractVector)
     T = eltype(p)
     ns = length(p)
     length(partition) == ns ||
-        throw(ArgumentError("the partition has $(length(partition)) entries for the " *
-                            "$ns states of the payoff table"))
-    return [begin
-                v = zeros(T, ns)
-                for j in cols
-                    v[j] = p[j]
-                end
-                v
+        throw(
+        ArgumentError(
+            "the partition has $(length(partition)) entries for the " *
+                "$ns states of the payoff table"
+        )
+    )
+    return [
+        begin
+            v = zeros(T, ns)
+            for j in cols
+                v[j] = p[j]
             end
-            for cols in _cell_columns(partition)]
+            v
+        end
+            for cols in _cell_columns(partition)
+    ]
 end
 
 function _experiment_groups(p::AbstractVector, experiment::Experiment)
@@ -264,16 +298,22 @@ function _outcome_table_ce_slices(t::OutcomeTable, u::_CESingleUtility)
             ok[a, d, r] && push!(xs, Float64(t.values[a, d, r, k]))
         end
         isempty(xs) &&
-            throw(InvalidOutcomeError("action $(t.actions[a]) at draw $(t.draws[d]) has " *
-                                      "no usable run"))
+            throw(
+            InvalidOutcomeError(
+                "action $(t.actions[a]) at draw $(t.draws[d]) has " *
+                    "no usable run"
+            )
+        )
         cells[a, d] = xs
     end
     return cells, SampleBelief(t).weights
 end
 
-function _ce_exp_informed_outcomes(u::ExponentialUtility, cells::Matrix{Vector{Float64}},
-                                   p::AbstractVector,
-                                   group_weights::Vector{Vector{Float64}})
+function _ce_exp_informed_outcomes(
+        u::ExponentialUtility, cells::Matrix{Vector{Float64}},
+        p::AbstractVector,
+        group_weights::Vector{Vector{Float64}}
+    )
     r = u.risk_aversion
     σ = _direction(u)
     na, nd = size(cells)
@@ -332,13 +372,17 @@ function _ce_exp_informed_outcomes(u::ExponentialUtility, cells::Matrix{Vector{F
     end
     ce_inf = _exp_certainty_equivalent(u, xs_inf, ws_inf)
     gain = max(0.0, σ * (ce_inf - ce0))
-    return (; value=gain, ce_gain=gain, act_now_ce=ce0, informed_ce=ce_inf,
-            act_now_utility=Float64(_value(u, ce0)),
-            informed_utility=Float64(_value(u, ce_inf)), domain_limited=false)
+    return (;
+        value = gain, ce_gain = gain, act_now_ce = ce0, informed_ce = ce_inf,
+        act_now_utility = Float64(_value(u, ce0)),
+        informed_utility = Float64(_value(u, ce_inf)), domain_limited = false,
+    )
 end
 
-function _power_outcomes_at(u::PowerUtility, cells::Matrix{Vector{Float64}},
-                            group_weights::Vector{Vector{Float64}}, v::Float64)
+function _power_outcomes_at(
+        u::PowerUtility, cells::Matrix{Vector{Float64}},
+        group_weights::Vector{Vector{Float64}}, v::Float64
+    )
     ρ = u.risk_aversion
     na, nd = size(cells)
     total = 0.0
@@ -372,7 +416,7 @@ function _power_outcomes_at(u::PowerUtility, cells::Matrix{Vector{Float64}},
 end
 
 function _ce_voi_outcomes(t::OutcomeTable, u::_CESingleUtility, group_weights)
-    if u isa Union{IndividualsUtility,LinearUtility}
+    if u isa Union{IndividualsUtility, LinearUtility}
         # Exact linear utility commutes with replicate averaging.
         pt = payoff_table(t, IndividualsUtility(u.name))
         p = SampleBelief(t).weights
@@ -386,9 +430,11 @@ function _ce_voi_outcomes(t::OutcomeTable, u::_CESingleUtility, group_weights)
     # PowerUtility: apply u to every run before averaging over replicates.
     na, nd = size(cells)
     pf = Float64.(p)
-    U = [sum(_value(u, x) for x in cells[a, d]) / length(cells[a, d])
-         for a in 1:na,
-             d in 1:nd]
+    U = [
+        sum(_value(u, x) for x in cells[a, d]) / length(cells[a, d])
+            for a in 1:na,
+            d in 1:nd
+    ]
     v0 = maximum(U * pf)
     v_inf0 = sum(maximum(U * gw) for gw in gwf)
     ce0 = inverse_utility(u, v0)
@@ -413,8 +459,10 @@ function _ce_voi_outcomes(t::OutcomeTable, u::_CESingleUtility, group_weights)
     vmax = max(0.0, vmax)
     eval_v(v) = _power_outcomes_at(u, cells, gwf, v)
     bp, limited = _solve_power_buying_price(eval_v, v0, v_inf0, vmax, u.risk_aversion)
-    return (; value=bp, ce_gain, act_now_ce=ce0, informed_ce=ce_inf,
-            act_now_utility=v0, informed_utility=v_inf0, domain_limited=limited)
+    return (;
+        value = bp, ce_gain, act_now_ce = ce0, informed_ce = ce_inf,
+        act_now_utility = v0, informed_utility = v_inf0, domain_limited = limited,
+    )
 end
 
 """

@@ -81,8 +81,10 @@ struct LabelMismatchError <: DecisionAnalysisError
 end
 
 function Base.showerror(io::IO, e::LabelMismatchError)
-    return print(io, "LabelMismatchError: ", e.what, ": expected ", e.expected, ", got ",
-                 e.got)
+    return print(
+        io, "LabelMismatchError: ", e.what, ": expected ", e.expected, ", got ",
+        e.got
+    )
 end
 
 """
@@ -100,8 +102,10 @@ struct BeliefFormError <: DecisionAnalysisError
 end
 
 function Base.showerror(io::IO, e::BeliefFormError)
-    return print(io, "BeliefFormError: ", e.operation, " is not defined for a ", e.belief,
-                 ": ", e.msg)
+    return print(
+        io, "BeliefFormError: ", e.operation, " is not defined for a ", e.belief,
+        ": ", e.msg
+    )
 end
 
 """
@@ -129,8 +133,10 @@ struct InvalidBaselineError <: DecisionAnalysisError
 end
 
 function Base.showerror(io::IO, e::InvalidBaselineError)
-    return print(io, "InvalidBaselineError: the baseline ", e.baseline,
-                 " is not among the actions ", e.actions)
+    return print(
+        io, "InvalidBaselineError: the baseline ", e.baseline,
+        " is not among the actions ", e.actions
+    )
 end
 
 """
@@ -145,8 +151,10 @@ struct MissingBaselineError <: DecisionAnalysisError
 end
 
 function Base.showerror(io::IO, e::MissingBaselineError)
-    return print(io, "MissingBaselineError: ", e.operation, " needs a problem with a ",
-                 "baseline action; pass `baseline=` to DecisionProblem")
+    return print(
+        io, "MissingBaselineError: ", e.operation, " needs a problem with a ",
+        "baseline action; pass `baseline=` to DecisionProblem"
+    )
 end
 
 """
@@ -163,8 +171,10 @@ struct InexactCertificateError <: DecisionAnalysisError
 end
 
 function Base.showerror(io::IO, e::InexactCertificateError)
-    return print(io, "InexactCertificateError: the ", e.what, " has element type ",
-                 e.eltype, "; a certificate needs Rational or Integer entries")
+    return print(
+        io, "InexactCertificateError: the ", e.what, " has element type ",
+        e.eltype, "; a certificate needs Rational or Integer entries"
+    )
 end
 
 """
@@ -201,8 +211,10 @@ struct LinearProgramError <: DecisionAnalysisError
 end
 
 function Base.showerror(io::IO, e::LinearProgramError)
-    return print(io, "LinearProgramError: the ", e.problem, " programme was reported ",
-                 e.status, ", which its construction rules out")
+    return print(
+        io, "LinearProgramError: the ", e.problem, " programme was reported ",
+        e.status, ", which its construction rules out"
+    )
 end
 
 """
@@ -256,6 +268,8 @@ struct MissingExtensionError <: DecisionAnalysisError
 end
 
 function Base.showerror(io::IO, e::MissingExtensionError)
-    return print(io, "MissingExtensionError: ", e.method, " needs the package ", e.package,
-                 "; load it with `using ", e.package, "` first")
+    return print(
+        io, "MissingExtensionError: ", e.method, " needs the package ", e.package,
+        "; load it with `using ", e.package, "` first"
+    )
 end

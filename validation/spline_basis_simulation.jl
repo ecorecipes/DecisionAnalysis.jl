@@ -14,9 +14,9 @@ function fmeans(prob, θ)
             F[2, i] = 0.3 + sum(θ[i, :]) / sqrt(p)
         elseif prob == :nonlinear
             F[2, i] = 0.2 + sin(2θ[i, 1]) +
-                      sum(0.5 * (θ[i, j]^2 - 1) for j in 2:p; init=0.0)
+                sum(0.5 * (θ[i, j]^2 - 1) for j in 2:p; init = 0.0)
             F[3, i] = -0.2 + 1.2tanh(2(θ[i, 1] - 0.5)) +
-                      sum(0.4θ[i, j] for j in 2:p; init=0.0)
+                sum(0.4θ[i, j] for j in 2:p; init = 0.0)
         elseif prob == :weak
             F[2, i] = 0.1 + 0.3θ[i, 1]
             F[3, i] = -0.1
@@ -27,7 +27,7 @@ function fmeans(prob, θ)
     end
     return F
 end
-value(G) = mean(maximum(G; dims=1)) - maximum(mean(G; dims=2))
+value(G) = mean(maximum(G; dims = 1)) - maximum(mean(G; dims = 2))
 truth(prob, p) = value(fmeans(prob, randn(Xoshiro(7), 2_000_000, p)))
 # returns value, gcv, loo for each ladder entry
 function fits(θ, Q)
@@ -41,13 +41,15 @@ function fits(θ, Q)
             continue
         end
         A = cfg == (0, 0) ? ones(n, 1) :
-            DA._design(SplineRegression(; degree=cfg[1], knots=cfg[2]), cols,
-                       fill(1 / n, n))
+            DA._design(
+                SplineRegression(; degree = cfg[1], knots = cfg[2]), cols,
+                fill(1 / n, n)
+            )
         F = qr(A)
         Qt = Matrix(F.Q)[:, 1:size(A, 2)]
         fitted = Qt * (Qt' * D)
         R = D .- fitted
-        h = vec(sum(abs2, Qt; dims=2))
+        h = vec(sum(abs2, Qt; dims = 2))
         k = size(A, 2)
         G = vcat(zeros(1, n), permutedims(fitted))
         push!(out, (value(G), n * sum(abs2, R) / (n - k)^2, sum(abs2, R ./ (1 .- h))))
@@ -86,16 +88,20 @@ for prob in (:linear, :nonlinear, :weak, :null), s in (0.5, 2.0), p in (1, 2, 4)
         b = [mean(v[:, k]) - t for k in 1:6]
         e = [sqrt(mean((v[:, k] .- t) .^ 2)) for k in 1:6]
         tot[(prob, s, p, n)] = (b, e)
-        @printf("%-9s s=%.1f p=%d n=%4d [%.3f] %s | none chosen %.2f\n", prob, s, p, n, t,
-                join((@sprintf("%+.3f/%.3f", b[k], e[k]) for k in 1:6), "  "),
-                mean(chosen .== 1))
+        @printf(
+            "%-9s s=%.1f p=%d n=%4d [%.3f] %s | none chosen %.2f\n", prob, s, p, n, t,
+            join((@sprintf("%+.3f/%.3f", b[k], e[k]) for k in 1:6), "  "),
+            mean(chosen .== 1)
+        )
     end
 end
 println("\nmean rmse over noise levels and p, by problem and n: ", names)
 for prob in (:linear, :nonlinear, :weak, :null), n in ns
     m = [mean(tot[(prob, s, p, n)][2][k] for s in (0.5, 2.0), p in (1, 2, 4)) for k in 1:6]
     bb = [mean(tot[(prob, s, p, n)][1][k] for s in (0.5, 2.0), p in (1, 2, 4)) for k in 1:6]
-    @printf("%-9s n=%4d rmse %s | bias %s\n", prob, n,
-            join((@sprintf("%.3f", x) for x in m), " "),
-            join((@sprintf("%+.3f", x) for x in bb), " "))
+    @printf(
+        "%-9s n=%4d rmse %s | bias %s\n", prob, n,
+        join((@sprintf("%.3f", x) for x in m), " "),
+        join((@sprintf("%+.3f", x) for x in bb), " ")
+    )
 end

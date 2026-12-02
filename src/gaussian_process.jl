@@ -66,9 +66,11 @@ struct GaussianProcessRegression <: AbstractRegression
     seed::Int
     min_nugget::Float64
     min_length_scale::Float64
-    function GaussianProcessRegression(; max_points::Integer=1500,
-                                       hyper_points::Integer=500, seed::Integer=1,
-                                       min_nugget::Real=1e-8, min_length_scale::Real=1)
+    function GaussianProcessRegression(;
+            max_points::Integer = 1500,
+            hyper_points::Integer = 500, seed::Integer = 1,
+            min_nugget::Real = 1.0e-8, min_length_scale::Real = 1
+        )
         max_points >= 10 ||
             throw(ArgumentError("max_points must be at least 10, got $max_points"))
         hyper_points >= 10 ||
@@ -76,10 +78,16 @@ struct GaussianProcessRegression <: AbstractRegression
         min_nugget > 0 ||
             throw(ArgumentError("min_nugget must be positive, got $min_nugget"))
         min_length_scale > 0 ||
-            throw(ArgumentError("min_length_scale must be positive, got " *
-                                "$min_length_scale"))
-        return new(max_points, min(hyper_points, max_points), seed, Float64(min_nugget),
-                   Float64(min_length_scale))
+            throw(
+            ArgumentError(
+                "min_length_scale must be positive, got " *
+                    "$min_length_scale"
+            )
+        )
+        return new(
+            max_points, min(hyper_points, max_points), seed, Float64(min_nugget),
+            Float64(min_length_scale)
+        )
     end
 end
 
@@ -114,22 +122,24 @@ end
 function _gp_correlation(X::AbstractMatrix, Y::AbstractMatrix, δ::AbstractVector)
     Xs = X ./ δ'
     Ys = Y ./ δ'
-    D = sum(abs2, Xs; dims=2) .+ sum(abs2, Ys; dims=2)' .- 2 .* (Xs * Ys')
+    D = sum(abs2, Xs; dims = 2) .+ sum(abs2, Ys; dims = 2)' .- 2 .* (Xs * Ys')
     return exp.(.-max.(D, 0.0))
 end
 
 # The pieces of the fit at given hyperparameters: `nothing` when the covariance is not
 # numerically positive definite. `noise[i]` multiplies the nugget of point i.
-function _gp_pieces(X::AbstractMatrix, H::AbstractMatrix, y::AbstractVector,
-                    noise::AbstractVector, δ::AbstractVector, ν::Real)
+function _gp_pieces(
+        X::AbstractMatrix, H::AbstractMatrix, y::AbstractVector,
+        noise::AbstractVector, δ::AbstractVector, ν::Real
+    )
     A = _gp_correlation(X, X, δ)
     for i in axes(A, 1)
         A[i, i] += ν * noise[i]
     end
-    F = cholesky(Symmetric(A); check=false)
+    F = cholesky(Symmetric(A); check = false)
     issuccess(F) || return nothing
     AiH = F \ H
-    W = cholesky(Symmetric(H' * AiH); check=false)
+    W = cholesky(Symmetric(H' * AiH); check = false)
     issuccess(W) || return nothing
     β = W \ (AiH' * y)
     α = F \ (y .- H * β)
@@ -138,9 +148,11 @@ end
 
 # In-place squared-exponential correlation matrix between rows of `X` and itself, storing
 # the scaled inputs `X ./ δ'` in `Xs` and squared row norms in `norms`.
-function _gp_correlation_self!(C::Matrix{Float64}, Xs::Matrix{Float64},
-                               norms::Vector{Float64}, X::Matrix{Float64},
-                               δ::AbstractVector{Float64})
+function _gp_correlation_self!(
+        C::Matrix{Float64}, Xs::Matrix{Float64},
+        norms::Vector{Float64}, X::Matrix{Float64},
+        δ::AbstractVector{Float64}
+    )
     n, p = size(X)
     @inbounds for k in 1:p
         invδ = 1.0 / δ[k]
@@ -172,12 +184,14 @@ end
 # under flat priors, and its analytical gradient written into `g_out` (when non-nothing).
 # Returns `-Inf` when `θ` leaves `[lo, hi]` or the covariance is not numerically positive
 # definite.
-function _gp_ll_and_grad!(g_out::Union{Nothing,Vector{Float64}}, X::Matrix{Float64},
-                          H::Matrix{Float64}, y::Vector{Float64}, noise::Vector{Float64},
-                          θ::AbstractVector{Float64}, lo::Vector{Float64},
-                          hi::Vector{Float64}, C::Matrix{Float64}, A::Matrix{Float64},
-                          P::Matrix{Float64}, Xs::Matrix{Float64}, norms::Vector{Float64},
-                          MX::Matrix{Float64}, msum::Vector{Float64})
+function _gp_ll_and_grad!(
+        g_out::Union{Nothing, Vector{Float64}}, X::Matrix{Float64},
+        H::Matrix{Float64}, y::Vector{Float64}, noise::Vector{Float64},
+        θ::AbstractVector{Float64}, lo::Vector{Float64},
+        hi::Vector{Float64}, C::Matrix{Float64}, A::Matrix{Float64},
+        P::Matrix{Float64}, Xs::Matrix{Float64}, norms::Vector{Float64},
+        MX::Matrix{Float64}, msum::Vector{Float64}
+    )
     p = size(X, 2)
     n, q = size(H)
     n > q + 2 || return -Inf
@@ -194,10 +208,10 @@ function _gp_ll_and_grad!(g_out::Union{Nothing,Vector{Float64}}, X::Matrix{Float
     @inbounds for i in 1:n
         A[i, i] += ν * noise[i]
     end
-    F = cholesky!(Symmetric(A); check=false)
+    F = cholesky!(Symmetric(A); check = false)
     issuccess(F) || return -Inf
     AiH = F \ H
-    W = cholesky!(Symmetric(H' * AiH); check=false)
+    W = cholesky!(Symmetric(H' * AiH); check = false)
     issuccess(W) || return -Inf
     β = W \ (AiH' * y)
     r = y .- H * β
@@ -256,8 +270,10 @@ end
 
 # Box-constrained projected L-BFGS maximisation of `fg!(g, θ)` on `[lo, hi]`;
 # deterministic, using two-metric projection on the free coordinates.
-function _lbfgs_box(fg!, start::Vector{Float64}, lo::Vector{Float64}, hi::Vector{Float64};
-                    max_iter::Int=60, mem::Int=7, gtol::Float64=1e-5, ftol::Float64=1e-7)
+function _lbfgs_box(
+        fg!, start::Vector{Float64}, lo::Vector{Float64}, hi::Vector{Float64};
+        max_iter::Int = 60, mem::Int = 7, gtol::Float64 = 1.0e-5, ftol::Float64 = 1.0e-7
+    )
     d = length(start)
     x = clamp.(start, lo, hi)
     g_ll = zeros(Float64, d)
@@ -292,8 +308,8 @@ function _lbfgs_box(fg!, start::Vector{Float64}, lo::Vector{Float64}, hi::Vector
     for _ in 1:max_iter
         gnorm = 0.0
         @inbounds for i in 1:d
-            at_lo = x[i] <= lo[i] + 1e-12 && g[i] > 0.0
-            at_hi = x[i] >= hi[i] - 1e-12 && g[i] < 0.0
+            at_lo = x[i] <= lo[i] + 1.0e-12 && g[i] > 0.0
+            at_hi = x[i] >= hi[i] - 1.0e-12 && g[i] < 0.0
             if at_lo || at_hi
                 free[i] = false
                 g_proj[i] = 0.0
@@ -337,8 +353,8 @@ function _lbfgs_box(fg!, start::Vector{Float64}, lo::Vector{Float64}, hi::Vector
                 sy = dot(slast, ylast)
                 yy = dot(ylast, ylast)
             end
-            gamma = (sy > 0.0 && yy > 0.0) ? clamp(sy / yy, 1e-4, 1e4) :
-                    min(1.0, 1.0 / max(gnorm, 1.0))
+            gamma = (sy > 0.0 && yy > 0.0) ? clamp(sy / yy, 1.0e-4, 1.0e4) :
+                min(1.0, 1.0 / max(gnorm, 1.0))
             @inbounds for i in 1:d
                 dir[i] = free[i] ? gamma * q[i] : 0.0
             end
@@ -362,7 +378,7 @@ function _lbfgs_box(fg!, start::Vector{Float64}, lo::Vector{Float64}, hi::Vector
             gd = dot(g_proj, dir)
             dnorm2 = dot(dir, dir)
             gpnorm2 = dot(g_proj, g_proj)
-            if !(gd < -1e-12 * sqrt(gpnorm2 * dnorm2))
+            if !(gd < -1.0e-12 * sqrt(gpnorm2 * dnorm2))
                 empty!(S)
                 empty!(Y)
                 empty!(RHO)
@@ -398,7 +414,7 @@ function _lbfgs_box(fg!, start::Vector{Float64}, lo::Vector{Float64}, hi::Vector
                     copyto!(best_x, x_try)
                 end
                 f_try = -ll_try
-                if (slope < 0.0 && f_try <= f + 1e-4 * slope) || f_try < f
+                if (slope < 0.0 && f_try <= f + 1.0e-4 * slope) || f_try < f
                     f_new = f_try
                     @inbounds for i in 1:d
                         g_try[i] = -g_try_ll[i]
@@ -423,7 +439,7 @@ function _lbfgs_box(fg!, start::Vector{Float64}, lo::Vector{Float64}, hi::Vector
         yk = g_try .- g
         sy = dot(sk, yk)
         ss = dot(sk, sk)
-        if sy > 1e-12 * ss
+        if sy > 1.0e-12 * ss
             if length(S) == mem
                 popfirst!(S)
                 popfirst!(Y)
@@ -437,7 +453,7 @@ function _lbfgs_box(fg!, start::Vector{Float64}, lo::Vector{Float64}, hi::Vector
         copyto!(x, x_try)
         copyto!(g, g_try)
         f = f_new
-        if df <= ftol * max(1.0, abs(f)) && maximum(abs, sk) <= 1e-5
+        if df <= ftol * max(1.0, abs(f)) && maximum(abs, sk) <= 1.0e-5
             break
         end
     end
@@ -447,7 +463,7 @@ end
 # Median distance from a point to its nearest neighbour (standardised coordinates).
 function _gp_spacing(X::AbstractMatrix)
     n = size(X, 1)
-    D = sum(abs2, X; dims=2) .+ sum(abs2, X; dims=2)' .- 2 .* (X * X')
+    D = sum(abs2, X; dims = 2) .+ sum(abs2, X; dims = 2)' .- 2 .* (X * X')
     nearest = [sqrt(max(minimum(D[i, j] for j in 1:n if j != i), 0.0)) for i in 1:n]
     positive = sort!(filter(>(0), nearest))
     return isempty(positive) ? 1.0 : positive[(length(positive) + 1) ÷ 2]
@@ -457,8 +473,12 @@ end
 function _gp_inputs(columns::NamedTuple, w::AbstractVector)
     for (name, x) in pairs(columns)
         _is_numeric(x) ||
-            throw(ArgumentError("GaussianProcessRegression needs numeric columns; " *
-                                "$name is not. Use Grouping() for a discrete parameter."))
+            throw(
+            ArgumentError(
+                "GaussianProcessRegression needs numeric columns; " *
+                    "$name is not. Use Grouping() for a discrete parameter."
+            )
+        )
     end
     wf = Float64.(w)
     kept = Vector{Float64}[]
@@ -487,7 +507,7 @@ function _gp_full_rank_cols(Xf::AbstractMatrix{Float64})
             v .-= dot(b, v) .* b
         end
         rest = sqrt(dot(v, v))
-        if rest > 1e-8
+        if rest > 1.0e-8
             push!(basis, v ./ rest)
             push!(kept, j)
         end
@@ -495,8 +515,10 @@ function _gp_full_rank_cols(Xf::AbstractMatrix{Float64})
     return kept
 end
 
-function fitted_conditional_means(method::GaussianProcessRegression, columns::NamedTuple,
-                                  Q::AbstractMatrix, w::AbstractVector)
+function fitted_conditional_means(
+        method::GaussianProcessRegression, columns::NamedTuple,
+        Q::AbstractMatrix, w::AbstractVector
+    )
     X = _gp_inputs(columns, w)
     n, p = size(X)
     wf = Float64.(w)
@@ -507,10 +529,14 @@ function fitted_conditional_means(method::GaussianProcessRegression, columns::Na
     usable = findall(>(0), wf)
     rng = _SplitMix64(method.seed)
     fit = length(usable) <= method.max_points ? usable :
-          sort!(_shuffle!(rng, copy(usable))[1:(method.max_points)])
+        sort!(_shuffle!(rng, copy(usable))[1:(method.max_points)])
     length(fit) > p + 3 ||
-        throw(ArgumentError("a Gaussian process on $p columns needs more than " *
-                            "$(p + 3) draws of positive weight, got $(length(fit))"))
+        throw(
+        ArgumentError(
+            "a Gaussian process on $p columns needs more than " *
+                "$(p + 3) draws of positive weight, got $(length(fit))"
+        )
+    )
     Xf_raw = X[fit, :]
     kept = _gp_full_rank_cols(Xf_raw)
     isempty(kept) && return G
@@ -519,7 +545,7 @@ function fitted_conditional_means(method::GaussianProcessRegression, columns::Na
     p_use = length(kept)
     n_hyper = max(method.hyper_points, p_use + 4)
     hyper = length(fit) <= n_hyper ? collect(eachindex(fit)) :
-            sort!(_shuffle!(rng, collect(eachindex(fit)))[1:n_hyper])
+        sort!(_shuffle!(rng, collect(eachindex(fit)))[1:n_hyper])
     Hf = hcat(ones(length(fit)), Xf)
     # A draw's weight divides its noise variance (relative to the mean weight).
     noise = (sum(wf[fit]) / length(fit)) ./ wf[fit]
@@ -549,25 +575,27 @@ function fitted_conditional_means(method::GaussianProcessRegression, columns::Na
         centre = sum(raw) / length(raw)
         scale = sqrt(sum(abs2, raw .- centre) / length(raw))
         # A row that does not vary (the payoff of a reference action, say) is its mean.
-        scale > 1e-12 * max(1.0, abs(centre)) || continue
+        scale > 1.0e-12 * max(1.0, abs(centre)) || continue
         y = (raw .- centre) ./ scale
         yh = y[hyper]
-        eval_fg!(g_out, θ_in) = _gp_ll_and_grad!(g_out, Xh, Hh, yh, noise_h, θ_in, lo, hi,
-                                                 C_buf, A_buf, P_buf, Xs_buf, norms_buf,
-                                                 MX_buf, msum_buf)
+        eval_fg!(g_out, θ_in) = _gp_ll_and_grad!(
+            g_out, Xh, Hh, yh, noise_h, θ_in, lo, hi,
+            C_buf, A_buf, P_buf, Xs_buf, norms_buf,
+            MX_buf, msum_buf
+        )
         θ, _ = _lbfgs_box(eval_fg!, start, lo, hi)
         δ, ν = exp.(θ[1:p_use]), exp(θ[p_use + 1])
         pieces = _gp_pieces(Xf, Hf, y, noise, δ, ν)
         for _ in 1:24
             pieces !== nothing && break
-            ν = max(10ν, 1e-6)
+            ν = max(10ν, 1.0e-6)
             pieces = _gp_pieces(Xf, Hf, y, noise, δ, ν)
         end
         pieces === nothing && continue
         for block in Iterators.partition(1:n, 2000)
             Xb = X_use[block, :]
             fitted = pieces.β[1] .+ Xb * pieces.β[2:end] .+
-                     _gp_correlation(Xb, Xf, δ) * pieces.α
+                _gp_correlation(Xb, Xf, δ) * pieces.α
             G[a, block] .= centre .+ scale .* fitted
         end
         # The fitted means average to the row's mean, as every regression here does.

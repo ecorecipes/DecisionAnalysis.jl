@@ -9,7 +9,7 @@ const _ABSENT = "absent"
 # of its `n` entries among them.
 function _index_labels(col, n::Integer)
     labels = Symbol[]
-    seen = Dict{Symbol,Int}()
+    seen = Dict{Symbol, Int}()
     idx = Vector{Int}(undef, n)
     for i in 1:n
         l = _label(col[i])
@@ -79,56 +79,70 @@ julia> payoff_table(t, IndividualsUtility(:frogs)).Q
  13  23
 ```
 """
-struct OutcomeTable{T<:Real,C<:NamedTuple,W<:Real}
+struct OutcomeTable{T <: Real, C <: NamedTuple, W <: Real}
     draws::Vector{Symbol}
     actions::Vector{Symbol}
     outcomes::Vector{Symbol}
     replicates::Vector{Symbol}
-    values::Array{T,4}
-    status::Array{String,3}
+    values::Array{T, 4}
+    status::Array{String, 3}
     parameters::C
     weights::Vector{W}
-    function OutcomeTable(draws::Vector{Symbol}, actions::Vector{Symbol},
-                          outcomes::Vector{Symbol}, replicates::Vector{Symbol},
-                          values::Array{T,4}, status::Array{String,3}, parameters::C,
-                          weights::Vector{W}) where {T<:Real,C<:NamedTuple,W<:Real}
+    function OutcomeTable(
+            draws::Vector{Symbol}, actions::Vector{Symbol},
+            outcomes::Vector{Symbol}, replicates::Vector{Symbol},
+            values::Array{T, 4}, status::Array{String, 3}, parameters::C,
+            weights::Vector{W}
+        ) where {T <: Real, C <: NamedTuple, W <: Real}
         size(values) ==
-        (length(actions), length(draws), length(replicates), length(outcomes)) ||
-            throw(InvalidOutcomeError("the outcome array has size $(size(values)) for " *
-                                      "$(length(actions)) actions, $(length(draws)) " *
-                                      "draws, $(length(replicates)) replicates and " *
-                                      "$(length(outcomes)) outcomes"))
+            (length(actions), length(draws), length(replicates), length(outcomes)) ||
+            throw(
+            InvalidOutcomeError(
+                "the outcome array has size $(size(values)) for " *
+                    "$(length(actions)) actions, $(length(draws)) " *
+                    "draws, $(length(replicates)) replicates and " *
+                    "$(length(outcomes)) outcomes"
+            )
+        )
         size(status) == size(values)[1:3] ||
             throw(InvalidOutcomeError("the status array does not match the outcome array"))
-        for (what, labels) in (("draw", draws), ("action", actions),
-                               ("outcome", outcomes), ("replicate", replicates))
+        for (what, labels) in (
+                ("draw", draws), ("action", actions),
+                ("outcome", outcomes), ("replicate", replicates),
+            )
             isempty(labels) && throw(InvalidOutcomeError("the table has no $what"))
             allunique(labels) ||
                 throw(InvalidOutcomeError("the $what labels must be distinct"))
         end
         # Reuses the checks of a sample belief on the parameters and weights.
         SampleBelief(draws, parameters, weights)
-        return new{T,C,W}(draws, actions, outcomes, replicates, values, status, parameters,
-                          weights)
+        return new{T, C, W}(
+            draws, actions, outcomes, replicates, values, status, parameters,
+            weights
+        )
     end
 end
 
 _label(x) = Symbol(string(x))
 
-function OutcomeTable(runs; draw=:draw, action=:action, replicate=:replicate, outcomes,
-                      status=nothing, ok=(_OK,), parameters=nothing, key=draw,
-                      weights=nothing, actions=nothing)
+function OutcomeTable(
+        runs; draw = :draw, action = :action, replicate = :replicate, outcomes,
+        status = nothing, ok = (_OK,), parameters = nothing, key = draw,
+        weights = nothing, actions = nothing
+    )
     Tables.istable(runs) ||
         throw(ArgumentError("expected a Tables.jl table of runs, got $(typeof(runs))"))
     columns = Tables.columns(runs)
     available = collect(Symbol, Tables.columnnames(columns))
     names = _labels(outcomes)
     isempty(names) && throw(ArgumentError("name at least one outcome column"))
-    from_runs = parameters isa Union{Tuple,AbstractVector} &&
-                all(x -> x isa Union{Symbol,AbstractString}, parameters)
+    from_runs = parameters isa Union{Tuple, AbstractVector} &&
+        all(x -> x isa Union{Symbol, AbstractString}, parameters)
     carried = from_runs ? _labels(parameters) : Symbol[]
-    wanted = vcat(Symbol(draw), Symbol(action), Symbol(replicate), names, carried,
-                  status === nothing ? Symbol[] : [Symbol(status)])
+    wanted = vcat(
+        Symbol(draw), Symbol(action), Symbol(replicate), names, carried,
+        status === nothing ? Symbol[] : [Symbol(status)]
+    )
     for c in wanted
         c in available ||
             throw(ArgumentError("the table of runs has no column $c; columns: $available"))
@@ -137,7 +151,7 @@ function OutcomeTable(runs; draw=:draw, action=:action, replicate=:replicate, ou
     dcol, acol, rcol = column(draw), column(action), column(replicate)
     scol = status === nothing ? nothing : column(status)
     ocols = [column(c) for c in names]
-    okset = Set(string(x) for x in (ok isa Union{AbstractString,Symbol} ? (ok,) : ok))
+    okset = Set(string(x) for x in (ok isa Union{AbstractString, Symbol} ? (ok,) : ok))
     n = length(dcol)
     n >= 1 || throw(InvalidOutcomeError("the table of runs is empty"))
 
@@ -148,8 +162,12 @@ function OutcomeTable(runs; draw=:draw, action=:action, replicate=:replicate, ou
     if actions !== nothing
         order = _labels(actions)
         sort(order) == sort(alabels) ||
-            throw(ArgumentError("`actions` must list the actions of the runs, " *
-                                "$alabels, in the order wanted; got $order"))
+            throw(
+            ArgumentError(
+                "`actions` must list the actions of the runs, " *
+                    "$alabels, in the order wanted; got $order"
+            )
+        )
         perm = [findfirst(==(a), order) for a in alabels]
         ai = perm[ai]
         alabels = order
@@ -167,39 +185,63 @@ function OutcomeTable(runs; draw=:draw, action=:action, replicate=:replicate, ou
             col = column(c)
             for i in 1:n
                 isequal(col[i], col[first_row[di[i]]]) ||
-                    throw(InvalidOutcomeError("parameter column $c is not constant " *
-                                              "within draw $(dlabels[di[i]])"))
+                    throw(
+                    InvalidOutcomeError(
+                        "parameter column $c is not constant " *
+                            "within draw $(dlabels[di[i]])"
+                    )
+                )
             end
         end
-        pars = NamedTuple{Tuple(carried)}(Tuple([column(c)[i] for i in first_row]
-                                                for c in carried))
+        pars = NamedTuple{Tuple(carried)}(
+            Tuple(
+                [column(c)[i] for i in first_row]
+                    for c in carried
+            )
+        )
     elseif parameters !== nothing && !from_runs
         ptable = _column_table(parameters)
         haskey(ptable, Symbol(key)) ||
-            throw(ArgumentError("the parameter table has no column $key to identify " *
-                                "the draws; columns: $(collect(keys(ptable)))"))
+            throw(
+            ArgumentError(
+                "the parameter table has no column $key to identify " *
+                    "the draws; columns: $(collect(keys(ptable)))"
+            )
+        )
         plabels = _label.(ptable[Symbol(key)])
         allunique(plabels) ||
             throw(InvalidOutcomeError("the parameter table lists a draw twice"))
         missing_draws = setdiff(dlabels, plabels)
         isempty(missing_draws) ||
-            throw(InvalidOutcomeError("draws $(missing_draws) of the runs are not in the " *
-                                      "parameter table"))
+            throw(
+            InvalidOutcomeError(
+                "draws $(missing_draws) of the runs are not in the " *
+                    "parameter table"
+            )
+        )
         place = Dict(l => k for (k, l) in enumerate(plabels))
         di = getindex.(Ref(place), dlabels[di])
         dlabels = plabels
         pars = Base.structdiff(ptable, NamedTuple{(Symbol(key),)})
         if weights isa Symbol
             haskey(pars, weights) ||
-                throw(ArgumentError("the parameter table has no column $weights to " *
-                                    "use as weights"))
+                throw(
+                ArgumentError(
+                    "the parameter table has no column $weights to " *
+                        "use as weights"
+                )
+            )
             w = pars[weights]
             pars = Base.structdiff(pars, NamedTuple{(weights,)})
         end
     end
     w isa Symbol &&
-        throw(ArgumentError("`weights = :$w` names a column of a `parameters` table, " *
-                            "and none was given"))
+        throw(
+        ArgumentError(
+            "`weights = :$w` names a column of a `parameters` table, " *
+                "and none was given"
+        )
+    )
     nd = length(dlabels)
     wv = w === nothing ? fill(1 // nd, nd) : _normalise_weights(collect(w))
     length(wv) == nd || throw(ArgumentError("$(length(wv)) weights for $nd draws"))
@@ -212,9 +254,13 @@ function OutcomeTable(runs; draw=:draw, action=:action, replicate=:replicate, ou
     for i in 1:n
         a, d, r = ai[i], di[i], ri[i]
         state[a, d, r] == _ABSENT ||
-            throw(InvalidOutcomeError("the run of action $(alabels[a]), draw " *
-                                      "$(dlabels[d]), replicate $(rlabels[r]) appears " *
-                                      "more than once"))
+            throw(
+            InvalidOutcomeError(
+                "the run of action $(alabels[a]), draw " *
+                    "$(dlabels[d]), replicate $(rlabels[r]) appears " *
+                    "more than once"
+            )
+        )
         s = scol === nothing ? _OK : string(scol[i])
         if scol !== nothing && !(s in okset)
             state[a, d, r] = (s == _OK || s == _ABSENT) ? "failed:" * s : s
@@ -224,16 +270,24 @@ function OutcomeTable(runs; draw=:draw, action=:action, replicate=:replicate, ou
         for (k, col) in enumerate(ocols)
             v = col[i]
             (v isa Real && isfinite(v)) ||
-                throw(InvalidOutcomeError("outcome $(names[k]) of action " *
-                                          "$(alabels[a]), draw $(dlabels[d]), replicate " *
-                                          "$(rlabels[r]) is $(repr(v)), not a finite " *
-                                          "number, in a run whose status is acceptable"))
+                throw(
+                InvalidOutcomeError(
+                    "outcome $(names[k]) of action " *
+                        "$(alabels[a]), draw $(dlabels[d]), replicate " *
+                        "$(rlabels[r]) is $(repr(v)), not a finite " *
+                        "number, in a run whose status is acceptable"
+                )
+            )
             T = promote_type(T, typeof(v))
         end
         push!(ok_rows, i)
     end
-    T === Union{} && throw(InvalidOutcomeError("no run of the table has an acceptable " *
-                                               "status"))
+    T === Union{} && throw(
+        InvalidOutcomeError(
+            "no run of the table has an acceptable " *
+                "status"
+        )
+    )
     T === Bool && (T = Int)
     vals = zeros(T, na, nd, nr, no)
     for (k, col) in enumerate(ocols)
@@ -271,8 +325,10 @@ The number of usable runs in every cell, `[action, draw]`: the runs that are pre
 and whose status is acceptable. These are the runs that a payoff averages.
 """
 function replicate_counts(t::OutcomeTable)
-    return [count(==(_OK), view(t.status, a, d, :))
-            for a in eachindex(t.actions), d in eachindex(t.draws)]
+    return [
+        count(==(_OK), view(t.status, a, d, :))
+            for a in eachindex(t.actions), d in eachindex(t.draws)
+    ]
 end
 
 """
@@ -297,8 +353,10 @@ which there was no row.
 function run_counts(t::OutcomeTable)
     ok = count(==(_OK), t.status)
     absent = count(==(_ABSENT), t.status)
-    return (; runs=length(t.status) - absent, ok, failed=length(t.status) - absent - ok,
-            absent)
+    return (;
+        runs = length(t.status) - absent, ok, failed = length(t.status) - absent - ok,
+        absent,
+    )
 end
 
 """
@@ -308,11 +366,15 @@ The runs whose status was not acceptable, one `(; action, draw, replicate, statu
 per run, in table order.
 """
 function failed_runs(t::OutcomeTable)
-    return [(; action=t.actions[a], draw=t.draws[d], replicate=t.replicates[r],
-             status=t.status[a, d, r])
+    return [
+        (;
+            action = t.actions[a], draw = t.draws[d], replicate = t.replicates[r],
+            status = t.status[a, d, r],
+        )
             for a in eachindex(t.actions), d in eachindex(t.draws),
-                r in eachindex(t.replicates)
-            if t.status[a, d, r] != _OK && t.status[a, d, r] != _ABSENT]
+            r in eachindex(t.replicates)
+            if t.status[a, d, r] != _OK && t.status[a, d, r] != _ABSENT
+    ]
 end
 
 """
@@ -357,28 +419,44 @@ function combine_actions(first::OutcomeTable, rest::OutcomeTable...)
     T = eltype(first.values)
     for (k, t) in enumerate(rest)
         which = "table $(k + 1)"
-        d_map = Dict{Symbol,Int}(l => i for (i, l) in enumerate(t.draws))
+        d_map = Dict{Symbol, Int}(l => i for (i, l) in enumerate(t.draws))
         (length(t.draws) == nd && all(l -> haskey(d_map, l), first.draws)) ||
-            throw(ArgumentError("$which does not have the draws of the first: " *
-                                "$(symdiff(t.draws, first.draws)) are in one only"))
-        r_map = Dict{Symbol,Int}(l => i for (i, l) in enumerate(t.replicates))
+            throw(
+            ArgumentError(
+                "$which does not have the draws of the first: " *
+                    "$(symdiff(t.draws, first.draws)) are in one only"
+            )
+        )
+        r_map = Dict{Symbol, Int}(l => i for (i, l) in enumerate(t.replicates))
         (length(t.replicates) == nr && all(l -> haskey(r_map, l), first.replicates)) ||
-            throw(ArgumentError("$which does not have the replicates of the first " *
-                                "($(first.replicates)): it has $(t.replicates)"))
+            throw(
+            ArgumentError(
+                "$which does not have the replicates of the first " *
+                    "($(first.replicates)): it has $(t.replicates)"
+            )
+        )
         shared = [a for a in t.actions if a in seen_actions]
         isempty(shared) ||
-            throw(ArgumentError("$which repeats the actions $shared; drop them from " *
-                                "one table, since a run cannot be in the table twice"))
+            throw(
+            ArgumentError(
+                "$which repeats the actions $shared; drop them from " *
+                    "one table, since a run cannot be in the table twice"
+            )
+        )
         d = Int[d_map[l] for l in first.draws]
         r = Int[r_map[l] for l in first.replicates]
         t.weights[d] == first.weights ||
             throw(ArgumentError("$which gives the draws other weights than the first"))
         for name in intersect(keys(first.parameters), keys(t.parameters))
             isequal(t.parameters[name][d], first.parameters[name]) ||
-                throw(ArgumentError("$which has other values of the parameter $name " *
-                                    "than the first, so its draws are not the same"))
+                throw(
+                ArgumentError(
+                    "$which has other values of the parameter $name " *
+                        "than the first, so its draws are not the same"
+                )
+            )
         end
-        o_map = Dict{Symbol,Int}(l => i for (i, l) in enumerate(t.outcomes))
+        o_map = Dict{Symbol, Int}(l => i for (i, l) in enumerate(t.outcomes))
         d_perms[k] = d
         r_perms[k] = r
         o_perms[k] = Int[o_map[o] for o in names]
@@ -387,9 +465,9 @@ function combine_actions(first::OutcomeTable, rest::OutcomeTable...)
         union!(seen_actions, t.actions)
     end
     na_total = length(actions)
-    values = Array{T,4}(undef, na_total, nd, nr, no)
-    status = Array{String,3}(undef, na_total, nd, nr)
-    first_o_map = Dict{Symbol,Int}(l => i for (i, l) in enumerate(first.outcomes))
+    values = Array{T, 4}(undef, na_total, nd, nr, no)
+    status = Array{String, 3}(undef, na_total, nd, nr)
+    first_o_map = Dict{Symbol, Int}(l => i for (i, l) in enumerate(first.outcomes))
     first_o = Int[first_o_map[o] for o in names]
     na1 = length(first.actions)
     @inbounds for k in 1:no, r in 1:nr, d in 1:nd, a in 1:na1
@@ -408,16 +486,20 @@ function combine_actions(first::OutcomeTable, rest::OutcomeTable...)
         end
         offset += nat
     end
-    return OutcomeTable(copy(first.draws), actions, names, copy(first.replicates), values,
-                        status, first.parameters, copy(first.weights))
+    return OutcomeTable(
+        copy(first.draws), actions, names, copy(first.replicates), values,
+        status, first.parameters, copy(first.weights)
+    )
 end
 
 function Base.show(io::IO, t::OutcomeTable)
     c = run_counts(t)
-    return print(io, "OutcomeTable(", length(t.draws), " draws × ", length(t.actions),
-                 " actions × ", length(t.replicates), " replicates; outcomes ",
-                 join(t.outcomes, ", "), "; ", c.ok, " runs ok, ", c.failed, " failed, ",
-                 c.absent, " absent)")
+    return print(
+        io, "OutcomeTable(", length(t.draws), " draws × ", length(t.actions),
+        " actions × ", length(t.replicates), " replicates; outcomes ",
+        join(t.outcomes, ", "), "; ", c.ok, " runs ok, ", c.failed, " failed, ",
+        c.absent, " absent)"
+    )
 end
 
 # The driver
@@ -440,32 +522,44 @@ _seed_of_run(seed::Integer, ::Nothing, θ, d::Integer, r::Integer) = _run_seed(s
 function _seed_of_run(::Nothing, run_seed, θ, d::Integer, r::Integer)
     s = run_seed(θ, r)
     s isa Integer ||
-        throw(ArgumentError("`run_seed(θ, r)` must return an integer seed, got " *
-                            "$(typeof(s)) at draw $d, replicate $r"))
+        throw(
+        ArgumentError(
+            "`run_seed(θ, r)` must return an integer seed, got " *
+                "$(typeof(s)) at draw $d, replicate $r"
+        )
+    )
     return s
 end
 
 _named_actions(actions::NamedTuple) = [k => v for (k, v) in pairs(actions)]
 _named_actions(actions::AbstractDict) = [Symbol(k) => v for (k, v) in actions]
 function _named_actions(actions)
-    return [a isa Pair ? Symbol(first(a)) => last(a) : Symbol(string(a)) => a
-            for a in actions]
+    return [
+        a isa Pair ? Symbol(first(a)) => last(a) : Symbol(string(a)) => a
+            for a in actions
+    ]
 end
 
 _outcome_tuple(o::NamedTuple) = o
-_outcome_tuple(o::Real) = (; outcome=o)
+_outcome_tuple(o::Real) = (; outcome = o)
 function _outcome_tuple(o)
-    return throw(InvalidOutcomeError("`outcome` must return a named tuple of numbers, got " *
-                                     "$(typeof(o))"))
+    return throw(
+        InvalidOutcomeError(
+            "`outcome` must return a named tuple of numbers, got " *
+                "$(typeof(o))"
+        )
+    )
 end
 
 # Run one parameter draw across all actions and replicates, hoisting `with_parameters` per
 # draw and `apply_action` per (draw, action). Returns nothing; records any fatal error in
 # `fatal_errs[d]` (or rethrows immediately when `rethrow_fatal` is true).
-function _run_outcome_draw!(results::Array{Any,3}, state::Array{String,3},
-                            first_errs::Vector{Any}, fatal_errs::Vector{Any}, prob,
-                            named::Vector, row, seeds::Matrix, d::Int, replicates::Int,
-                            on_error::Symbol, rethrow_fatal::Bool)
+function _run_outcome_draw!(
+        results::Array{Any, 3}, state::Array{String, 3},
+        first_errs::Vector{Any}, fatal_errs::Vector{Any}, prob,
+        named::Vector, row, seeds::Matrix, d::Int, replicates::Int,
+        on_error::Symbol, rethrow_fatal::Bool
+    )
     na = length(named)
     p_d = try
         with_parameters(prob, row)
@@ -488,7 +582,7 @@ function _run_outcome_draw!(results::Array{Any,3}, state::Array{String,3},
             apply_action(p_d, act)
         catch err
             if err isa InterruptException || err isa InvalidOutcomeError ||
-               on_error === :throw
+                    on_error === :throw
                 rethrow_fatal && rethrow()
                 fatal_errs[d] = err
                 return nothing
@@ -506,7 +600,7 @@ function _run_outcome_draw!(results::Array{Any,3}, state::Array{String,3},
                 results[a, d, r] = _outcome_tuple(outcome(acted, simulate(acted; rng)))
             catch err
                 if err isa InterruptException || err isa InvalidOutcomeError ||
-                   on_error === :throw
+                        on_error === :throw
                     rethrow_fatal && rethrow()
                     fatal_errs[d] = err
                     return nothing
@@ -519,13 +613,17 @@ function _run_outcome_draw!(results::Array{Any,3}, state::Array{String,3},
     return nothing
 end
 
-function _run_outcomes_threaded!(results::Array{Any,3}, state::Array{String,3},
-                                 first_errs::Vector{Any}, fatal_errs::Vector{Any}, prob,
-                                 named::Vector, rows::Vector, seeds::Matrix, nd::Int,
-                                 replicates::Int, on_error::Symbol)
+function _run_outcomes_threaded!(
+        results::Array{Any, 3}, state::Array{String, 3},
+        first_errs::Vector{Any}, fatal_errs::Vector{Any}, prob,
+        named::Vector, rows::Vector, seeds::Matrix, nd::Int,
+        replicates::Int, on_error::Symbol
+    )
     Threads.@threads for d in 1:nd
-        _run_outcome_draw!(results, state, first_errs, fatal_errs, prob, named, rows[d],
-                           seeds, d, replicates, on_error, false)
+        _run_outcome_draw!(
+            results, state, first_errs, fatal_errs, prob, named, rows[d],
+            seeds, d, replicates, on_error, false
+        )
     end
     return nothing
 end
@@ -579,14 +677,20 @@ A run that throws is kept as a failed run with the status `error:<exception type
 message and stack trace: use it while writing an adapter or a menu of actions, when a
 failed run is a mistake to find and not an outcome of the model to count.
 """
-function outcomes(prob, actions, draws; replicates::Integer=1,
-                  seed::Union{Nothing,Integer}=nothing, run_seed=nothing,
-                  on_error::Symbol=:record, threaded::Bool=false)
+function outcomes(
+        prob, actions, draws; replicates::Integer = 1,
+        seed::Union{Nothing, Integer} = nothing, run_seed = nothing,
+        on_error::Symbol = :record, threaded::Bool = false
+    )
     seed === nothing && run_seed === nothing &&
         throw(ArgumentError("give `seed`: runs are reproducible only with a stated seed"))
     seed === nothing || run_seed === nothing ||
-        throw(ArgumentError("give `seed` or `run_seed`, not both: with `run_seed` the " *
-                            "seed of every run comes from the function"))
+        throw(
+        ArgumentError(
+            "give `seed` or `run_seed`, not both: with `run_seed` the " *
+                "seed of every run comes from the function"
+        )
+    )
     on_error in (:record, :throw) ||
         throw(ArgumentError("on_error must be :record or :throw, got :$on_error"))
     replicates >= 1 || throw(ArgumentError("replicates must be at least 1"))
@@ -605,18 +709,26 @@ function outcomes(prob, actions, draws; replicates::Integer=1,
     fatal_errs = Vector{Any}(fill(nothing, nd))
     seeds = [_seed_of_run(seed, run_seed, rows[d], d, r) for d in 1:nd, r in 1:nr]
     run_seed === nothing || allunique(seeds) ||
-        throw(ArgumentError("`run_seed` gave the same seed to two runs, whose outcomes " *
-                            "would be copies of each other and not replicates"))
+        throw(
+        ArgumentError(
+            "`run_seed` gave the same seed to two runs, whose outcomes " *
+                "would be copies of each other and not replicates"
+        )
+    )
     if threaded && nd > 1 && Threads.nthreads() > 1
-        _run_outcomes_threaded!(results, state, first_errs, fatal_errs, prob, named, rows,
-                                seeds, nd, nr, on_error)
+        _run_outcomes_threaded!(
+            results, state, first_errs, fatal_errs, prob, named, rows,
+            seeds, nd, nr, on_error
+        )
         for d in 1:nd
             fatal_errs[d] === nothing || throw(fatal_errs[d])
         end
     else
         for d in 1:nd
-            _run_outcome_draw!(results, state, first_errs, fatal_errs, prob, named, rows[d],
-                               seeds, d, nr, on_error, true)
+            _run_outcome_draw!(
+                results, state, first_errs, fatal_errs, prob, named, rows[d],
+                seeds, d, nr, on_error, true
+            )
         end
     end
     names = nothing
@@ -627,24 +739,36 @@ function outcomes(prob, actions, draws; replicates::Integer=1,
         if names === nothing
             names = keys(o)
         elseif keys(o) != names
-            throw(InvalidOutcomeError("`outcome` returned the names $(keys(o)) " *
-                                      "in one run and $names in another"))
+            throw(
+                InvalidOutcomeError(
+                    "`outcome` returned the names $(keys(o)) " *
+                        "in one run and $names in another"
+                )
+            )
         end
         for (k, v) in enumerate(values(o))
             (v isa Real && isfinite(v)) ||
-                throw(InvalidOutcomeError("outcome $(names[k]) of action " *
-                                          "$(labels[a]), draw " *
-                                          "$(belief.states[d]) is $(repr(v)), not " *
-                                          "a finite number"))
+                throw(
+                InvalidOutcomeError(
+                    "outcome $(names[k]) of action " *
+                        "$(labels[a]), draw " *
+                        "$(belief.states[d]) is $(repr(v)), not " *
+                        "a finite number"
+                )
+            )
             T = promote_type(T, typeof(v))
         end
     end
     if names === nothing
         first_error = findfirst(!isnothing, first_errs)
         err = first_error === nothing ? ErrorException("unknown error") :
-              first_errs[first_error]
-        throw(InvalidOutcomeError("every run failed; the first error was: " *
-                                  sprint(showerror, err)))
+            first_errs[first_error]
+        throw(
+            InvalidOutcomeError(
+                "every run failed; the first error was: " *
+                    sprint(showerror, err)
+            )
+        )
     end
     T === Bool && (T = Int)
     vals = zeros(T, na, nd, nr, length(names))
@@ -655,7 +779,9 @@ function outcomes(prob, actions, draws; replicates::Integer=1,
             vals[a, d, r, k] = vs[k]
         end
     end
-    return OutcomeTable(belief.states, labels, collect(Symbol, names),
-                        _default_labels("r", nr), vals, state,
-                        belief.draws, belief.weights)
+    return OutcomeTable(
+        belief.states, labels, collect(Symbol, names),
+        _default_labels("r", nr), vals, state,
+        belief.draws, belief.weights
+    )
 end

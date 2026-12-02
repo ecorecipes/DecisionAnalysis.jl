@@ -3,14 +3,18 @@
 # different quantity.
 
 # R[a, θ] = max_a′ M[a′, θ] − M[a, θ]
-_regret_matrix(M::AbstractMatrix) = maximum(M; dims=1) .- M
+_regret_matrix(M::AbstractMatrix) = maximum(M; dims = 1) .- M
 
 function _relative_regret_matrix(M::AbstractMatrix)
-    best = maximum(M; dims=1)
+    best = maximum(M; dims = 1)
     j = findfirst(iszero, best)
     j === nothing ||
-        throw(ArgumentError("relative regret is undefined: the best payoff in column " *
-                            "$(j[2]) of the table is zero"))
+        throw(
+        ArgumentError(
+            "relative regret is undefined: the best payoff in column " *
+                "$(j[2]) of the table is zero"
+        )
+    )
     return _div.(best .- M, abs.(best))
 end
 
@@ -25,7 +29,7 @@ The labels are in the fields `actions` and `states`, the entries in `R`, and
 actions against states, and renders as a Markdown or HTML table in a notebook or a
 Quarto document.
 """
-struct RegretTable{T<:Real} <: AbstractMatrix{T}
+struct RegretTable{T <: Real} <: AbstractMatrix{T}
     actions::Vector{Symbol}
     states::Vector{Symbol}
     R::Matrix{T}
@@ -43,7 +47,7 @@ function _regret_labels(problem::DecisionProblem)
     states = problem.payoff.states
     b = problem.belief
     cols = b isa ScenarioSet ? findall(in(b.states), states) :
-           b isa PointBelief ? findall(==(b.state), states) : eachindex(states)
+        b isa PointBelief ? findall(==(b.state), states) : eachindex(states)
     return feasible_actions(problem), states[cols]
 end
 
@@ -95,8 +99,10 @@ otherwise an `ArgumentError` is thrown. Unlike regret, it is not invariant under
 adding a constant to the payoffs.
 """
 function relative_regret_table(payoff::PayoffTable)
-    return RegretTable(payoff.actions, payoff.states, _relative_regret_matrix(payoff.Q),
-                       true)
+    return RegretTable(
+        payoff.actions, payoff.states, _relative_regret_matrix(payoff.Q),
+        true
+    )
 end
 function relative_regret_table(problem::DecisionProblem)
     actions, states = _regret_labels(problem)

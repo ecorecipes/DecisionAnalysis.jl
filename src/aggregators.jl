@@ -77,11 +77,11 @@ coefficient of pessimism and put it on the worst outcome; a value from such a so
 is `Hurwicz(1 − α)` here. The independent Python reference of `validation/` uses the
 convention of this package and says so in its fixture.
 """
-struct Hurwicz{T<:Real} <: AbstractAggregator
+struct Hurwicz{T <: Real} <: AbstractAggregator
     α::T
-    Hurwicz{T}(α::T) where {T<:Real} = new{T}(_unit_interval(α, "the optimism index α"))
+    Hurwicz{T}(α::T) where {T <: Real} = new{T}(_unit_interval(α, "the optimism index α"))
 end
-Hurwicz(α::T) where {T<:Real} = Hurwicz{T}(α)
+Hurwicz(α::T) where {T <: Real} = Hurwicz{T}(α)
 
 """
     Laplace()
@@ -119,13 +119,13 @@ expectation (the index of ambiguity aversion). `AlphaMaxmin(1)` is
 This is not [`Hurwicz`](@ref), which mixes the best and worst payoffs **over states**
 and puts `α` on the best one. The two share a name in parts of the literature.
 """
-struct AlphaMaxmin{T<:Real} <: AbstractAggregator
+struct AlphaMaxmin{T <: Real} <: AbstractAggregator
     α::T
-    function AlphaMaxmin{T}(α::T) where {T<:Real}
+    function AlphaMaxmin{T}(α::T) where {T <: Real}
         return new{T}(_unit_interval(α, "the ambiguity-aversion index α"))
     end
 end
-AlphaMaxmin(α::T) where {T<:Real} = AlphaMaxmin{T}(α)
+AlphaMaxmin(α::T) where {T <: Real} = AlphaMaxmin{T}(α)
 
 """
     CVaR(α)
@@ -145,11 +145,11 @@ index the level by the confidence `1 − α`. It equals the optimum of Rockafell
 Uryasev's programme `max_t t − E[(t − X)⁺] / α`. Both are checked in
 `test/test_validation.jl` against `cvar` and against scipy's `linprog`.
 """
-struct CVaR{T<:Real} <: AbstractAggregator
+struct CVaR{T <: Real} <: AbstractAggregator
     α::T
-    CVaR{T}(α::T) where {T<:Real} = new{T}(_half_open_interval(α, "the tail level α"))
+    CVaR{T}(α::T) where {T <: Real} = new{T}(_half_open_interval(α, "the tail level α"))
 end
-CVaR(α::T) where {T<:Real} = CVaR{T}(α)
+CVaR(α::T) where {T <: Real} = CVaR{T}(α)
 
 """
     Quantile(α)
@@ -159,13 +159,13 @@ smallest payoff `x` with `P(payoff ≤ x) ≥ α`. `Quantile(1)` is the best pay
 support. Needs a single prior. Applied to a regret table the bad tail is the upper
 one, so the result is the largest regret `x` with `P(regret ≥ x) ≥ α`.
 """
-struct Quantile{T<:Real} <: AbstractAggregator
+struct Quantile{T <: Real} <: AbstractAggregator
     α::T
-    function Quantile{T}(α::T) where {T<:Real}
+    function Quantile{T}(α::T) where {T <: Real}
         return new{T}(_half_open_interval(α, "the level α"))
     end
 end
-Quantile(α::T) where {T<:Real} = Quantile{T}(α)
+Quantile(α::T) where {T <: Real} = Quantile{T}(α)
 
 """
     SmoothAmbiguity(ambiguity_aversion::Real; weights=nothing)
@@ -189,19 +189,21 @@ weights (uniform `1 / K` when `weights = nothing`).
 - With a custom strictly increasing function `phi` and optional `inverse`, evaluates
   `inverse(Σ_k μ_k phi(E_{p_k}[Q_a]))`.
 """
-struct SmoothAmbiguity{F,I,W} <: AbstractAggregator
+struct SmoothAmbiguity{F, I, W} <: AbstractAggregator
     phi::F
     inverse::I
     weights::W
 end
-function SmoothAmbiguity(η::Real; weights::Union{Nothing,AbstractVector{<:Real}}=nothing)
+function SmoothAmbiguity(η::Real; weights::Union{Nothing, AbstractVector{<:Real}} = nothing)
     isfinite(η) ||
         throw(ArgumentError("ambiguity_aversion must be finite, got $η"))
     w = weights === nothing ? nothing : _normalise_weights(collect(weights))
     return SmoothAmbiguity(Float64(η), nothing, w)
 end
-function SmoothAmbiguity(phi::Function; inverse::Function=identity,
-                         weights::Union{Nothing,AbstractVector{<:Real}}=nothing)
+function SmoothAmbiguity(
+        phi::Function; inverse::Function = identity,
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
     w = weights === nothing ? nothing : _normalise_weights(collect(weights))
     return SmoothAmbiguity(phi, inverse, w)
 end
@@ -213,21 +215,33 @@ _rows(M::AbstractMatrix) = (view(M, i, :) for i in axes(M, 1))
 
 function _single_prior(agg::AbstractAggregator, v::_View)
     v.priors === nothing &&
-        throw(BeliefFormError(nameof(typeof(agg)), v.form,
-                              "a scenario set carries no probabilities; use a " *
-                              "state-wise aggregator or supply a FiniteBelief"))
+        throw(
+        BeliefFormError(
+            nameof(typeof(agg)), v.form,
+            "a scenario set carries no probabilities; use a " *
+                "state-wise aggregator or supply a FiniteBelief"
+        )
+    )
     length(v.priors) == 1 ||
-        throw(BeliefFormError(nameof(typeof(agg)), v.form,
-                              "it needs a single prior; use LowerExpectation, " *
-                              "UpperExpectation or AlphaMaxmin over the set"))
+        throw(
+        BeliefFormError(
+            nameof(typeof(agg)), v.form,
+            "it needs a single prior; use LowerExpectation, " *
+                "UpperExpectation or AlphaMaxmin over the set"
+        )
+    )
     return only(v.priors)
 end
 
 function _prior_set(agg::AbstractAggregator, v::_View)
     v.priors === nothing &&
-        throw(BeliefFormError(nameof(typeof(agg)), v.form,
-                              "a scenario set carries no probabilities; use a " *
-                              "state-wise aggregator or supply a CredalSet"))
+        throw(
+        BeliefFormError(
+            nameof(typeof(agg)), v.form,
+            "a scenario set carries no probabilities; use a " *
+                "state-wise aggregator or supply a CredalSet"
+        )
+    )
     return v.priors
 end
 
@@ -242,23 +256,27 @@ function _aggregate(agg::Hurwicz, M, ::_View)
 end
 function _aggregate(agg::Laplace, M, v::_View)
     v.form === :SampleBelief &&
-        throw(BeliefFormError(:Laplace, v.form,
-                              "an unweighted mean over the draws ignores their weights; " *
-                              "use Expectation"))
+        throw(
+        BeliefFormError(
+            :Laplace, v.form,
+            "an unweighted mean over the draws ignores their weights; " *
+                "use Expectation"
+        )
+    )
     return [_mean(r) for r in _rows(M)]
 end
 # Integer payoffs keep an exact mean.
 _mean(r::AbstractVector{<:Integer}) = sum(r) // length(r)
 _mean(r::AbstractVector) = mean(r)
 function _aggregate(agg::LowerExpectation, M, v::_View)
-    return vec(minimum(_expectations(M, _prior_set(agg, v)); dims=2))
+    return vec(minimum(_expectations(M, _prior_set(agg, v)); dims = 2))
 end
 function _aggregate(agg::UpperExpectation, M, v::_View)
-    return vec(maximum(_expectations(M, _prior_set(agg, v)); dims=2))
+    return vec(maximum(_expectations(M, _prior_set(agg, v)); dims = 2))
 end
 function _aggregate(agg::AlphaMaxmin, M, v::_View)
     E = _expectations(M, _prior_set(agg, v))
-    return vec(agg.α .* minimum(E; dims=2) .+ (1 - agg.α) .* maximum(E; dims=2))
+    return vec(agg.α .* minimum(E; dims = 2) .+ (1 - agg.α) .* maximum(E; dims = 2))
 end
 
 function _cvar(x::AbstractVector, p::AbstractVector, α::Real)
@@ -305,8 +323,12 @@ function _aggregate(agg::SmoothAmbiguity, M, v::_View)
         fill(1.0 / K, K)
     else
         length(agg.weights) == K ||
-            throw(ArgumentError("SmoothAmbiguity received $(length(agg.weights)) " *
-                                "second-order weights for $K generating priors"))
+            throw(
+            ArgumentError(
+                "SmoothAmbiguity received $(length(agg.weights)) " *
+                    "second-order weights for $K generating priors"
+            )
+        )
         Float64.(agg.weights)
     end
     if agg.phi isa Float64
@@ -318,7 +340,7 @@ function _aggregate(agg::SmoothAmbiguity, M, v::_View)
             row = Float64[Float64(E[a, k]) for k in 1:K]
             α = -η
             xstar = α < 0 ? minimum(row[k] for k in 1:K if μ[k] > 0) :
-                    maximum(row[k] for k in 1:K if μ[k] > 0)
+                maximum(row[k] for k in 1:K if μ[k] > 0)
             total = sum(μ[k] * exp(α * (row[k] - xstar)) for k in 1:K if μ[k] > 0)
             return xstar + log(total) / α
         end

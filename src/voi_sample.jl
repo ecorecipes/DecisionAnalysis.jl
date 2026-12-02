@@ -12,7 +12,7 @@
 # Results and methods
 # -------------------
 
-const _Bias = @NamedTuple{act_now::Float64, cells::Union{Nothing,Float64}}
+const _Bias = @NamedTuple{act_now::Float64, cells::Union{Nothing, Float64}}
 
 """
     VOIEstimate
@@ -69,34 +69,44 @@ A sample-based estimate of a value of information, as returned by [`evpi`](@ref)
 `Float64(e)` and `e.value` give the number; arithmetic is deliberately not defined,
 so that an error cannot be dropped by accident.
 """
-struct VOIEstimate{T<:Real,D<:NamedTuple}
+struct VOIEstimate{T <: Real, D <: NamedTuple}
     quantity::Symbol
     method::Symbol
     value::T
     standard_error::Float64
     bias::_Bias
     details::D
-    function VOIEstimate(quantity::Symbol, method::Symbol, value::T, standard_error::Real,
-                         bias::NamedTuple, details::D) where {T<:Real,D<:NamedTuple}
-        return new{T,D}(quantity, method, value, Float64(standard_error),
-                        _Bias((bias.act_now, bias.cells)), details)
+    function VOIEstimate(
+            quantity::Symbol, method::Symbol, value::T, standard_error::Real,
+            bias::NamedTuple, details::D
+        ) where {T <: Real, D <: NamedTuple}
+        return new{T, D}(
+            quantity, method, value, Float64(standard_error),
+            _Bias((bias.act_now, bias.cells)), details
+        )
     end
 end
 
 Base.Float64(e::VOIEstimate) = Float64(e.value)
 
 function Base.show(io::IO, e::VOIEstimate)
-    print(io, "VOIEstimate(", e.quantity, " by ", e.method, ": ", _cell(e.value), " ± ",
-          _cell(e.standard_error), " (standard error); act-now bias ",
-          _cell(e.bias.act_now))
+    print(
+        io, "VOIEstimate(", e.quantity, " by ", e.method, ": ", _cell(e.value), " ± ",
+        _cell(e.standard_error), " (standard error); act-now bias ",
+        _cell(e.bias.act_now)
+    )
     e.bias.cells === nothing || print(io, ", cell-noise bias ", _cell(e.bias.cells))
     get(e.details, :above_sample_evpi, false) &&
-        print(io, "; ABOVE the EVPI of the sample, ", _cell(e.details.sample_evpi),
-              ": the fit is poor, do not use")
+        print(
+        io, "; ABOVE the EVPI of the sample, ", _cell(e.details.sample_evpi),
+        ": the fit is poor, do not use"
+    )
     haskey(e.details, :median_ess) &&
-        print(io, "; posterior effective sample size: median ", _cell(e.details.median_ess),
-              ", smallest ", _cell(e.details.minimum_ess), " of ", e.details.draws,
-              " draws")
+        print(
+        io, "; posterior effective sample size: median ", _cell(e.details.median_ess),
+        ", smallest ", _cell(e.details.minimum_ess), " of ", e.details.draws,
+        " draws"
+    )
     return print(io, ")")
 end
 
@@ -155,8 +165,8 @@ an `ArgumentError`; give `bins`, or use [`StrongOakley`](@ref),
 [`Sadatsafavi`](@ref) or a regression.
 """
 struct Grouping <: AbstractVOIMethod
-    bins::Union{Nothing,Int}
-    function Grouping(; bins::Union{Nothing,Integer}=nothing)
+    bins::Union{Nothing, Int}
+    function Grouping(; bins::Union{Nothing, Integer} = nothing)
         bins === nothing || bins >= 1 ||
             throw(ArgumentError("bins must be at least 1, got $bins"))
         return new(bins)
@@ -174,8 +184,8 @@ blocks follow the conditional mean more closely but average fewer draws each, wh
 biases the value-with-information term upwards; `blocks = nothing` uses `clamp(round(√n / 2), 2, 50)`.
 """
 struct StrongOakley <: AbstractVOIMethod
-    blocks::Union{Nothing,Int}
-    function StrongOakley(; blocks::Union{Nothing,Integer}=nothing)
+    blocks::Union{Nothing, Int}
+    function StrongOakley(; blocks::Union{Nothing, Integer} = nothing)
         blocks === nothing || blocks >= 1 ||
             throw(ArgumentError("blocks must be at least 1, got $blocks"))
         return new(blocks)
@@ -205,7 +215,7 @@ in `test/fixtures/voi` and `validation/`.
 """
 struct Sadatsafavi <: AbstractVOIMethod
     separators::Int
-    function Sadatsafavi(; separators::Integer=1)
+    function Sadatsafavi(; separators::Integer = 1)
         separators in (1, 2) ||
             throw(ArgumentError("separators must be 1 or 2, got $separators"))
         return new(separators)
@@ -253,8 +263,10 @@ struct SplineRegression <: AbstractRegression
     degree::Int
     interactions::Bool
     automatic::Bool
-    function SplineRegression(; knots::Union{Integer,Symbol}=:auto, degree::Integer=3,
-                              interactions::Bool=false)
+    function SplineRegression(;
+            knots::Union{Integer, Symbol} = :auto, degree::Integer = 3,
+            interactions::Bool = false
+        )
         degree >= 1 || throw(ArgumentError("degree must be at least 1, got $degree"))
         if knots isa Symbol
             knots === :auto ||
@@ -321,12 +333,14 @@ struct GAMRegression <: AbstractRegression
     backend::Symbol
     interaction::Symbol
     discrete::Bool
-    shape::Union{Nothing,Symbol}
-    function GAMRegression(; k::Integer=10, tensor::Bool=false,
-                           smoothing::Union{Nothing,Symbol}=nothing,
-                           backend::Symbol=:gam, interaction::Symbol=:te,
-                           discrete::Bool=false,
-                           shape::Union{Nothing,Symbol}=nothing)
+    shape::Union{Nothing, Symbol}
+    function GAMRegression(;
+            k::Integer = 10, tensor::Bool = false,
+            smoothing::Union{Nothing, Symbol} = nothing,
+            backend::Symbol = :gam, interaction::Symbol = :te,
+            discrete::Bool = false,
+            shape::Union{Nothing, Symbol} = nothing
+        )
         k >= 3 || throw(ArgumentError("k must be at least 3, got $k"))
         backend in (:gam, :bam, :scam) ||
             throw(ArgumentError("backend must be :gam, :bam, or :scam, got :$backend"))
@@ -337,21 +351,31 @@ struct GAMRegression <: AbstractRegression
             throw(ArgumentError("shape must be nothing or one of $allowed_shapes, got :$shape"))
         eff_backend = (shape !== nothing && backend === :gam) ? :scam : backend
         eff_backend === :bam && shape !== nothing &&
-            throw(ArgumentError("shape constraints are not supported with backend = :bam; " *
-                                "use backend = :scam"))
+            throw(
+            ArgumentError(
+                "shape constraints are not supported with backend = :bam; " *
+                    "use backend = :scam"
+            )
+        )
         eff_smoothing = smoothing === nothing ?
-                        (eff_backend === :bam ? :REML : :GCV) : smoothing
+            (eff_backend === :bam ? :REML : :GCV) : smoothing
         if eff_backend === :bam
             eff_smoothing in (:REML, :ML) ||
-                throw(ArgumentError("backend = :bam requires smoothing = :REML or :ML, " *
-                                    "got :$eff_smoothing"))
+                throw(
+                ArgumentError(
+                    "backend = :bam requires smoothing = :REML or :ML, " *
+                        "got :$eff_smoothing"
+                )
+            )
         else
             eff_smoothing in (:GCV, :REML) ||
                 throw(ArgumentError("smoothing must be :GCV or :REML, got :$eff_smoothing"))
         end
         eff_shape = eff_backend === :scam && shape === nothing ? :mpi : shape
-        return new(Int(k), tensor, eff_smoothing, eff_backend, interaction, discrete,
-                   eff_shape)
+        return new(
+            Int(k), tensor, eff_smoothing, eff_backend, interaction, discrete,
+            eff_shape
+        )
     end
 end
 
@@ -382,9 +406,11 @@ struct BARTRegression <: AbstractRegression
     nchains::Int
     k::Float64
     seed::Int
-    function BARTRegression(; ntrees::Integer=50, nburn::Integer=200, nsave::Integer=200,
-                            nthin::Integer=1, nchains::Integer=1, k::Real=2.0,
-                            seed::Integer=1)
+    function BARTRegression(;
+            ntrees::Integer = 50, nburn::Integer = 200, nsave::Integer = 200,
+            nthin::Integer = 1, nchains::Integer = 1, k::Real = 2.0,
+            seed::Integer = 1
+        )
         ntrees >= 1 || throw(ArgumentError("ntrees must be at least 1, got $ntrees"))
         nburn >= 0 || throw(ArgumentError("nburn must be nonnegative, got $nburn"))
         nsave >= 1 || throw(ArgumentError("nsave must be at least 1, got $nsave"))
@@ -393,8 +419,10 @@ struct BARTRegression <: AbstractRegression
         (isfinite(k) && k > 0) ||
             throw(ArgumentError("k must be positive and finite, got $k"))
         seed >= 0 || throw(ArgumentError("seed must be nonnegative, got $seed"))
-        return new(Int(ntrees), Int(nburn), Int(nsave), Int(nthin), Int(nchains),
-                   Float64(k), Int(seed))
+        return new(
+            Int(ntrees), Int(nburn), Int(nsave), Int(nthin), Int(nchains),
+            Float64(k), Int(seed)
+        )
     end
 end
 
@@ -405,15 +433,19 @@ _method_name(m::AbstractVOIMethod) = nameof(typeof(m))
 
 function _sample_problem(problem::DecisionProblem, operation::Symbol)
     problem.belief isa SampleBelief ||
-        throw(BeliefFormError(operation, nameof(typeof(problem.belief)),
-                              "the sample-based estimators need a SampleBelief; on a " *
-                              "finite belief the value of information is exact " *
-                              "(call the function without a method)"))
+        throw(
+        BeliefFormError(
+            operation, nameof(typeof(problem.belief)),
+            "the sample-based estimators need a SampleBelief; on a " *
+                "finite belief the value of information is exact " *
+                "(call the function without a method)"
+        )
+    )
     return _feasible_Q(problem), problem.belief.weights
 end
 
 function _focal_names(focal)
-    names = focal isa Union{Symbol,AbstractString} ? [Symbol(focal)] : _labels(focal)
+    names = focal isa Union{Symbol, AbstractString} ? [Symbol(focal)] : _labels(focal)
     isempty(names) && throw(ArgumentError("name at least one focal parameter"))
     allunique(names) || throw(ArgumentError("a focal parameter is named twice: $names"))
     return names
@@ -423,8 +455,12 @@ function _focal_columns(belief::SampleBelief, focal)
     names = _focal_names(focal)
     for name in names
         haskey(belief.draws, name) ||
-            throw(ArgumentError("the draws have no parameter $name; parameters: " *
-                                "$(collect(keys(belief.draws)))"))
+            throw(
+            ArgumentError(
+                "the draws have no parameter $name; parameters: " *
+                    "$(collect(keys(belief.draws)))"
+            )
+        )
     end
     return NamedTuple{Tuple(names)}(Tuple(belief.draws[name] for name in names))
 end
@@ -433,12 +469,20 @@ _is_numeric(column::AbstractVector) = eltype(column) <: Real && !(eltype(column)
 
 function _single_numeric(columns::NamedTuple, method::AbstractVOIMethod)
     length(columns) == 1 ||
-        throw(ArgumentError("$(_method_name(method)) is a single-parameter method; got " *
-                            "$(length(columns)) focal parameters. Use a regression."))
+        throw(
+        ArgumentError(
+            "$(_method_name(method)) is a single-parameter method; got " *
+                "$(length(columns)) focal parameters. Use a regression."
+        )
+    )
     x = only(columns)
     _is_numeric(x) ||
-        throw(ArgumentError("$(_method_name(method)) needs a numeric parameter; " *
-                            "$(only(keys(columns))) is not. Use Grouping()."))
+        throw(
+        ArgumentError(
+            "$(_method_name(method)) needs a numeric parameter; " *
+                "$(only(keys(columns))) is not. Use Grouping()."
+        )
+    )
     return x
 end
 
@@ -455,7 +499,7 @@ function _voi_from_fit(G::AbstractMatrix, Q::AbstractMatrix, w::AbstractVector)
     informed = dot(w, best)
     raw = informed - v0
     val = _is_exact(typeof(raw)) ? raw :
-          _clamp_nonneg_float(raw, max(abs(informed), abs(v0), maximum(abs, Q)))
+        _clamp_nonneg_float(raw, max(abs(informed), abs(v0), maximum(abs, Q)))
     return val, v0, a
 end
 
@@ -463,8 +507,10 @@ end
 # that of the act-now action. Their weighted mean is the estimate when the fit is a
 # set of cell means, and their spread gives its first-order standard error, fit
 # uncertainty included.
-function _policy_gains(::AbstractVOIMethod, G::AbstractMatrix, Q::AbstractMatrix,
-                       w::AbstractVector, a::Int)
+function _policy_gains(
+        ::AbstractVOIMethod, G::AbstractMatrix, Q::AbstractMatrix,
+        w::AbstractVector, a::Int
+    )
     return [Float64(Q[argmax(view(G, :, i)), i]) - Float64(Q[a, i]) for i in axes(G, 2)]
 end
 
@@ -498,8 +544,10 @@ end
 # Upward bias of Σ_i w_i max_a Q̂[a, i] from normal noise in the cells, with a common
 # correlation ρ between the actions of a cell (handling unequal standard errors across
 # actions exactly).
-function _cell_noise_bias(Q::AbstractMatrix, se::AbstractMatrix, w::AbstractVector,
-                          rng::AbstractRNG, ρ::Real=0)
+function _cell_noise_bias(
+        Q::AbstractMatrix, se::AbstractMatrix, w::AbstractVector,
+        rng::AbstractRNG, ρ::Real = 0
+    )
     m = size(Q, 1)
     (m == 1 || all(iszero, se)) && return 0.0
     ρf = Float64(ρ)
@@ -563,16 +611,26 @@ function _weighted_quantiles(x::AbstractVector, w::AbstractVector, ps)
     order = sortperm(x)
     cumulative = cumsum(Float64.(w[order]))
     total = cumulative[end]
-    return [x[order[min(searchsortedfirst(cumulative, p * total - 1e-12 * total),
-                        length(order))]] for p in ps]
+    return [
+        x[
+            order[
+                min(
+                    searchsortedfirst(cumulative, p * total - 1.0e-12 * total),
+                    length(order)
+                ),
+            ],
+        ] for p in ps
+    ]
 end
 
 # Conditional means by method
 # ---------------------------
 
 # Weighted mean of each row of Q within each cell; `cell[i]` is the cell of draw i.
-function _cell_means(Q::AbstractMatrix, w::AbstractVector, cell::AbstractVector{Int},
-                     ncells::Int)
+function _cell_means(
+        Q::AbstractMatrix, w::AbstractVector, cell::AbstractVector{Int},
+        ncells::Int
+    )
     P = promote_type(eltype(Q), eltype(w))
     T = Base.promote_op(/, P, P)
     sums = zeros(T, size(Q, 1), ncells)
@@ -593,9 +651,9 @@ end
 
 function _cells(columns::NamedTuple)
     n = length(first(columns))
-    index = Dict{Any,Int}()
+    index = Dict{Any, Int}()
     return [get!(index, Tuple(c[i] for c in columns), length(index) + 1) for i in 1:n],
-           length(index)
+        length(index)
 end
 
 # Consecutive blocks of (nearly) equal weight along the sorted parameter.
@@ -622,17 +680,21 @@ function _fit(method::Grouping, columns::NamedTuple, Q, w)
         n = length(cell)
         continuous = [k for (k, c) in pairs(columns) if eltype(c) <: AbstractFloat]
         !isempty(continuous) && n >= 2 && 2 * ncells > n &&
-            throw(ArgumentError("Grouping() found $ncells cells in $n draws: " *
-                                "$(join(continuous, ", ")) is continuous, so nearly " *
-                                "every draw is a cell of its own and the result would " *
-                                "be the EVPI whatever the parameter. Use " *
-                                "Grouping(; bins=k) for one numeric parameter, " *
-                                "StrongOakley(), Sadatsafavi() or a regression"))
+            throw(
+            ArgumentError(
+                "Grouping() found $ncells cells in $n draws: " *
+                    "$(join(continuous, ", ")) is continuous, so nearly " *
+                    "every draw is a cell of its own and the result would " *
+                    "be the EVPI whatever the parameter. Use " *
+                    "Grouping(; bins=k) for one numeric parameter, " *
+                    "StrongOakley(), Sadatsafavi() or a regression"
+            )
+        )
     end
     sizes = zeros(Int, ncells)
     foreach(c -> sizes[c] += 1, cell)
     return _cell_means(Q, w, cell, ncells),
-           (; cells=count(>(0), sizes), smallest_cell=minimum(filter(>(0), sizes)))
+        (; cells = count(>(0), sizes), smallest_cell = minimum(filter(>(0), sizes)))
 end
 
 function _fit(method::StrongOakley, columns::NamedTuple, Q, w)
@@ -640,14 +702,14 @@ function _fit(method::StrongOakley, columns::NamedTuple, Q, w)
     n = length(x)
     k = method.blocks === nothing ? clamp(round(Int, sqrt(n) / 2), 2, 50) : method.blocks
     k = min(k, n)
-    return _cell_means(Q, w, _blocks_by_weight(x, w, k), k), (; blocks=k)
+    return _cell_means(Q, w, _blocks_by_weight(x, w, k), k), (; blocks = k)
 end
 
 function _fit(method::Sadatsafavi, columns::NamedTuple, Q, w)
     x = _single_numeric(columns, method)
     order = sortperm(x)
     n = length(order)
-    C = cumsum(Float64.(Q[:, order]) .* Float64.(w[order])'; dims=2)
+    C = cumsum(Float64.(Q[:, order]) .* Float64.(w[order])'; dims = 2)
     total = C[:, n]
     # A cut after sorted position s is allowed only where the parameter changes.
     allowed = [s for s in 1:(n - 1) if x[order[s]] != x[order[s + 1]]]
@@ -681,19 +743,23 @@ function _fit(method::Sadatsafavi, columns::NamedTuple, Q, w)
         cell[i] = 1 + count(<(position), cuts)
     end
     return _cell_means(Q, w, cell, length(cuts) + 1),
-           (; cut_points=[(x[order[s]] + x[order[s + 1]]) / 2 for s in cuts])
+        (; cut_points = [(x[order[s]] + x[order[s + 1]]) / 2 for s in cuts])
 end
 
 # Design matrix of the additive regression spline.
-function _spline_blocks(method::SplineRegression, columns::NamedTuple, w,
-                        size_of_basis::Integer=method.degree + method.knots)
+function _spline_blocks(
+        method::SplineRegression, columns::NamedTuple, w,
+        size_of_basis::Integer = method.degree + method.knots
+    )
     blocks = Matrix{Float64}[]
     for x in columns
         levels = unique(x)
         if !_is_numeric(x) || length(levels) <= size_of_basis + 1
             # A factor: one indicator per level but the first.
-            push!(blocks,
-                  Float64[isequal(x[i], l) for i in eachindex(x), l in levels[2:end]])
+            push!(
+                blocks,
+                Float64[isequal(x[i], l) for i in eachindex(x), l in levels[2:end]]
+            )
             continue
         end
         lo, hi = extrema(x)
@@ -712,19 +778,25 @@ function _spline_blocks(method::SplineRegression, columns::NamedTuple, w,
     return blocks
 end
 
-function _design(method::SplineRegression, columns::NamedTuple, w,
-                 size_of_basis::Integer=method.degree + method.knots)
+function _design(
+        method::SplineRegression, columns::NamedTuple, w,
+        size_of_basis::Integer = method.degree + method.knots
+    )
     blocks = _spline_blocks(method, columns, w, size_of_basis)
-    n = length(first(columns))
-    parts = Matrix{Float64}[ones(n, 1)]
+    n = Int(length(first(columns)))
+    parts = Matrix{Float64}[ones(Float64, n, 1)]
     append!(parts, blocks)
     if method.interactions
         for i in eachindex(blocks), j in (i + 1):length(blocks)
             A, B = blocks[i], blocks[j]
-            push!(parts,
-                  reduce(hcat,
-                         [A[:, p] .* B[:, q] for p in axes(A, 2) for q in axes(B, 2)];
-                         init=zeros(n, 0)))
+            push!(
+                parts,
+                reduce(
+                    hcat,
+                    [A[:, p] .* B[:, q] for p in axes(A, 2) for q in axes(B, 2)];
+                    init = zeros(n, 0)
+                )
+            )
         end
     end
     return reduce(hcat, parts)
@@ -740,16 +812,20 @@ mean of each fitted row must equal that of the row itself (true of any weighted
 least-squares fit with an intercept). A new regression backend subtypes
 [`AbstractRegression`](@ref) and adds a method.
 """
-function fitted_conditional_means(method::SplineRegression, columns::NamedTuple,
-                                  Q::AbstractMatrix, w::AbstractVector)
+function fitted_conditional_means(
+        method::SplineRegression, columns::NamedTuple,
+        Q::AbstractMatrix, w::AbstractVector
+    )
     return first(_spline_fit(method, columns, Q, w))
 end
 
 function _fit(method::SplineRegression, columns::NamedTuple, Q, w)
     G, choice = _spline_fit(method, columns, Q, w)
-    residual = sum(Float64(w[i]) * (Float64(Q[a, i]) - G[a, i])^2
-                   for a in axes(Q, 1), i in axes(Q, 2)) / size(Q, 1)
-    return G, merge((; residual_variance=residual), choice)
+    residual = sum(
+        Float64(w[i]) * (Float64(Q[a, i]) - G[a, i])^2
+            for a in axes(Q, 1), i in axes(Q, 2)
+    ) / size(Q, 1)
+    return G, merge((; residual_variance = residual), choice)
 end
 
 function _least_squares(A::AbstractMatrix, Q::AbstractMatrix, w::AbstractVector)
@@ -762,31 +838,41 @@ end
 # The fitted values and, for `knots = :auto`, the chosen basis with the score of every
 # candidate. Whether a column is a factor is decided once, by the largest basis, so
 # that the candidates differ only in the splines.
-function _spline_fit(method::SplineRegression, columns::NamedTuple, Q::AbstractMatrix,
-                     w::AbstractVector)
+function _spline_fit(
+        method::SplineRegression, columns::NamedTuple, Q::AbstractMatrix,
+        w::AbstractVector
+    )
     largest = method.degree + method.knots
     if !method.automatic ||
-       all(x -> !_is_numeric(x) || length(unique(x)) <= largest + 1, columns)
+            all(x -> !_is_numeric(x) || length(unique(x)) <= largest + 1, columns)
         A = _design(method, columns, w)
         n, p = size(A)
         p <= n ||
-            throw(ArgumentError("the regression has $p coefficients for $n draws; use " *
-                                "fewer knots, fewer parameters or no interactions"))
+            throw(
+            ArgumentError(
+                "the regression has $p coefficients for $n draws; use " *
+                    "fewer knots, fewer parameters or no interactions"
+            )
+        )
         return _least_squares(A, Q, w), (;)
     end
-    n = length(w)
+    n = Int(length(w))
     wf = Float64.(w) ./ sum(Float64, w)
     n_effective = 1 / sum(abs2, wf)
     Qf = Float64.(Q)
     reference = size(Q, 1) == 1 ? nothing : last(_act_now(Q, w))
-    candidates = vcat([(0, 0)], [(d, 0) for d in 1:(method.degree)],
-                      [(method.degree, k) for k in 1:(method.knots)])
+    candidates = vcat(
+        [(0, 0)], [(d, 0) for d in 1:(method.degree)],
+        [(method.degree, k) for k in 1:(method.knots)]
+    )
     scores = NamedTuple[]
     best, best_score, best_G = (0, 0), Inf, Qf
     for (degree, knots) in candidates
-        A = degree == 0 ? ones(n, 1) :
-            _design(SplineRegression(; knots, degree, interactions=method.interactions),
-                    columns, w, largest)
+        A = degree == 0 ? ones(Float64, n, 1) :
+            _design(
+                SplineRegression(; knots, degree, interactions = method.interactions),
+                columns, w, largest
+            )
         coefficients = size(A, 2)
         (degree == 0 || 2 * coefficients <= n_effective) || continue
         # The constant is the weighted mean itself, so that its value is exactly zero.
@@ -801,7 +887,7 @@ function _spline_fit(method::SplineRegression, columns::NamedTuple, Q::AbstractM
             best, best_score, best_G = (degree, knots), gcv, G
         end
     end
-    return best_G, (; degree=best[1], knots=best[2], gcv=scores)
+    return best_G, (; degree = best[1], knots = best[2], gcv = scores)
 end
 
 function fitted_conditional_means(method::GAMRegression, columns, Q, w)
@@ -814,9 +900,11 @@ end
 
 function _fit(method::AbstractRegression, columns::NamedTuple, Q, w)
     G = fitted_conditional_means(method, columns, Q, w)
-    residual = sum(Float64(w[i]) * (Float64(Q[a, i]) - G[a, i])^2
-                   for a in axes(Q, 1), i in axes(Q, 2)) / size(Q, 1)
-    return G, (; residual_variance=residual)
+    residual = sum(
+        Float64(w[i]) * (Float64(Q[a, i]) - G[a, i])^2
+            for a in axes(Q, 1), i in axes(Q, 2)
+    ) / size(Q, 1)
+    return G, (; residual_variance = residual)
 end
 
 # One estimate from a fit, with its errors.
@@ -825,8 +913,10 @@ end
 # it, tells nothing more than they do, but a regression given it has more to fit and
 # overfits a little more. At least one column is always kept. (SAVI screens its
 # parameters in the same way.)
-function _screen_columns(columns::NamedTuple,
-                         w::Union{Nothing,AbstractVector}=nothing)
+function _screen_columns(
+        columns::NamedTuple,
+        w::Union{Nothing, AbstractVector} = nothing
+    )
     kept = Symbol[]
     dropped = Symbol[]
     basis = Vector{Float64}[]
@@ -867,14 +957,16 @@ function _screen_columns(columns::NamedTuple,
     isempty(kept) && !isempty(dropped) && push!(kept, popfirst!(dropped))
     return NamedTuple{Tuple(kept)}(Tuple(columns[name] for name in kept)), dropped
 end
-const _REDUNDANT_TOL = 1e-8
+const _REDUNDANT_TOL = 1.0e-8
 
 # The columns `method` is fitted on and the names left out: screened for a regression,
 # as given for a method that fits no smooth function of them.
-function _fit_columns(method, columns::NamedTuple,
-                      w::Union{Nothing,AbstractVector}=nothing)
-    return method isa Union{AbstractRegression,_Shrunk} ? _screen_columns(columns, w) :
-           (columns, Symbol[])
+function _fit_columns(
+        method, columns::NamedTuple,
+        w::Union{Nothing, AbstractVector} = nothing
+    )
+    return method isa Union{AbstractRegression, _Shrunk} ? _screen_columns(columns, w) :
+        (columns, Symbol[])
 end
 
 # `_fit` on the screened columns: what every caller outside `_estimate` uses, so that a
@@ -883,16 +975,18 @@ function _fit_screened(method, columns::NamedTuple, Q, w)
     return _fit(method, first(_fit_columns(method, columns, w)), Q, w)
 end
 
-function _estimate(quantity::Symbol, method::AbstractVOIMethod, columns::NamedTuple,
-                   Q::AbstractMatrix, w::AbstractVector; bootstrap::Integer, seed::Integer,
-                   cells=nothing, extra=(;))
+function _estimate(
+        quantity::Symbol, method::AbstractVOIMethod, columns::NamedTuple,
+        Q::AbstractMatrix, w::AbstractVector; bootstrap::Integer, seed::Integer,
+        cells = nothing, extra = (;)
+    )
     used, redundant = _fit_columns(method, columns, w)
     G, info = _fit(method, used, Q, w)
     value, v0, a = _voi_from_fit(G, Q, w)
     # A constant fit is worth nothing; the sum above gives zero only to rounding.
     get(info, :degree, 1) == 0 && (value = zero(value))
     rng = Xoshiro(seed)
-    bias = (; act_now=_act_now_bias(Q, w, rng), cells)
+    bias = (; act_now = _act_now_bias(Q, w, rng), cells)
     gains = _policy_gains(method, G, Q, w, a)
     se = _weighted_mean_se(gains, w)
     if bootstrap > 0
@@ -907,23 +1001,29 @@ function _estimate(quantity::Symbol, method::AbstractVOIMethod, columns::NamedTu
     sample_informed = dot(w, [maximum(view(Q, :, i)) for i in axes(Q, 2)])
     raw_sample_evpi = sample_informed - v0
     sample_evpi = _is_exact(typeof(raw_sample_evpi)) ? raw_sample_evpi :
-                  _clamp_nonneg_float(raw_sample_evpi,
-                                      max(abs(sample_informed), abs(v0), maximum(abs, Q)))
+        _clamp_nonneg_float(
+            raw_sample_evpi,
+            max(abs(sample_informed), abs(v0), maximum(abs, Q))
+        )
     above = _above_sample_evpi(value, sample_evpi, se, v0)
     above &&
         @warn "The $quantity estimate by $(_method_name(method)), $(_cell(value)), is " *
-              "above the EVPI of the same sample, $(_cell(sample_evpi)), by more than " *
-              "twice its standard error. No information is worth more than perfect " *
-              "information, so the fitted values are not conditional means here (too " *
-              "few draws for the fit, or a misspecified regression) and the estimate " *
-              "should not be used. The standard error does not show this. Use fewer " *
-              "knots or parameters, StrongOakley() or Grouping(; bins), or more draws."
-    details = merge((; act_now_value=v0, act_now_index=a, draws=length(w),
-                     effective_sample_size=Float64(effective_sample_size(w)),
-                     bootstrap=Int(bootstrap), sample_evpi,
-                     policy_gain=sum(Float64(w[i]) * gains[i] for i in eachindex(gains)),
-                     above_sample_evpi=above, redundant_parameters=redundant), info,
-                    extra)
+        "above the EVPI of the same sample, $(_cell(sample_evpi)), by more than " *
+        "twice its standard error. No information is worth more than perfect " *
+        "information, so the fitted values are not conditional means here (too " *
+        "few draws for the fit, or a misspecified regression) and the estimate " *
+        "should not be used. The standard error does not show this. Use fewer " *
+        "knots or parameters, StrongOakley() or Grouping(; bins), or more draws."
+    details = merge(
+        (;
+            act_now_value = v0, act_now_index = a, draws = length(w),
+            effective_sample_size = Float64(effective_sample_size(w)),
+            bootstrap = Int(bootstrap), sample_evpi,
+            policy_gain = sum(Float64(w[i]) * gains[i] for i in eachindex(gains)),
+            above_sample_evpi = above, redundant_parameters = redundant,
+        ), info,
+        extra
+    )
     return VOIEstimate(quantity, _method_name(method), value, se, bias, details)
 end
 
@@ -970,8 +1070,10 @@ over `B` resamples of the draws; `seed` seeds the `Xoshiro` used for the resampl
 and the bias simulations. See [`variance_components`](@ref) for the split between
 parameter and simulation variance.
 """
-function evpi(problem::DecisionProblem, method::SampleAverage; bootstrap::Integer=0,
-              seed::Integer=1, noise_correlation::Union{Nothing,Real}=nothing)
+function evpi(
+        problem::DecisionProblem, method::SampleAverage; bootstrap::Integer = 0,
+        seed::Integer = 1, noise_correlation::Union{Nothing, Real} = nothing
+    )
     Q, w = _sample_problem(problem, :evpi)
     m = size(Q, 1)
     min_ρ = m <= 1 ? -1.0 : -1.0 / (m - 1)
@@ -980,32 +1082,52 @@ function evpi(problem::DecisionProblem, method::SampleAverage; bootstrap::Intege
         ρ = nc_stored === nothing ? 0.0 : clamp(nc_stored, min_ρ, 1.0)
     else
         (isfinite(noise_correlation) && min_ρ <= noise_correlation <= 1) ||
-            throw(ArgumentError("noise_correlation must lie in [$min_ρ, 1] for $m actions, " *
-                                "got $noise_correlation"))
+            throw(
+            ArgumentError(
+                "noise_correlation must lie in [$min_ρ, 1] for $m actions, " *
+                    "got $noise_correlation"
+            )
+        )
         ρ = Float64(noise_correlation)
     end
     se = _feasible_se(problem)
     cells = se === nothing ? 0.0 : _cell_noise_bias(Q, se, w, Xoshiro(seed + 1), ρ)
-    return _estimate(:evpi, method, (;), Q, w; bootstrap, seed, cells,
-                     extra=(; single_replicate=single_replicate(problem.payoff),
-                            noise_correlation=ρ))
+    return _estimate(
+        :evpi, method, (;), Q, w; bootstrap, seed, cells,
+        extra = (;
+            single_replicate = single_replicate(problem.payoff),
+            noise_correlation = ρ,
+        )
+    )
 end
 _fit(::SampleAverage, ::NamedTuple, Q, w) = (Q, (;))
 
-function evpi(problem::DecisionProblem, method::AbstractRegression; bootstrap::Integer=0,
-              seed::Integer=1)
+function evpi(
+        problem::DecisionProblem, method::AbstractRegression; bootstrap::Integer = 0,
+        seed::Integer = 1
+    )
     Q, w = _sample_problem(problem, :evpi)
     columns = problem.belief.draws
     isempty(columns) &&
-        throw(ArgumentError("the draws carry no parameters to regress on; build the " *
-                            "SampleBelief from a table of parameter draws"))
-    return _estimate(:evpi, method, columns, Q, w; bootstrap, seed,
-                     extra=(; parameters=collect(keys(columns))))
+        throw(
+        ArgumentError(
+            "the draws carry no parameters to regress on; build the " *
+                "SampleBelief from a table of parameter draws"
+        )
+    )
+    return _estimate(
+        :evpi, method, columns, Q, w; bootstrap, seed,
+        extra = (; parameters = collect(keys(columns)))
+    )
 end
 
 function evpi(problem::DecisionProblem, method::AbstractVOIMethod; kw...)
-    return throw(ArgumentError("$(_method_name(method)) estimates a partial value of " *
-                               "information; for EVPI use SampleAverage() or a regression"))
+    return throw(
+        ArgumentError(
+            "$(_method_name(method)) estimates a partial value of " *
+                "information; for EVPI use SampleAverage() or a regression"
+        )
+    )
 end
 
 """
@@ -1032,9 +1154,13 @@ function variance_components(problem::DecisionProblem)
     Q, w = _sample_problem(problem, :variance_components)
     se = _feasible_se(problem)
     se === nothing &&
-        throw(ArgumentError("the payoff table has no standard errors, so the " *
-                            "simulation variance is unknown; build it with " *
-                            "payoff_table from an OutcomeTable with replicates"))
+        throw(
+        ArgumentError(
+            "the payoff table has no standard errors, so the " *
+                "simulation variance is unknown; build it with " *
+                "payoff_table from an OutcomeTable with replicates"
+        )
+    )
     wf = Float64.(w)
     return map(enumerate(feasible_actions(problem))) do (a, action)
         q = Float64.(view(Q, a, :))
@@ -1042,8 +1168,10 @@ function variance_components(problem::DecisionProblem)
         total = sum(wf .* (q .- m) .^ 2)
         simulation = sum(wf .* Float64.(view(se, a, :)) .^ 2)
         parameter = total - simulation
-        return (; action, total, simulation, parameter,
-                parameter_share=iszero(total) ? NaN : parameter / total)
+        return (;
+            action, total, simulation, parameter,
+            parameter_share = iszero(total) ? NaN : parameter / total,
+        )
     end
 end
 
@@ -1058,7 +1186,7 @@ const _GP_FROM = 5
 function _default_method(columns::NamedTuple)
     if !all(_is_numeric, columns)
         return any(c -> eltype(c) <: AbstractFloat, columns) ? SplineRegression() :
-               Grouping()
+            Grouping()
     end
     return length(columns) < _GP_FROM ? SplineRegression() : GaussianProcessRegression()
 end
@@ -1080,17 +1208,23 @@ end
 function _dataset_weights(study, wf::AbstractVector, K::Integer)
     n = length(wf)
     study.weights === nothing && K != n &&
-        throw(ArgumentError("with weights = nothing there must be one data set per " *
-                            "draw ($n), got $K; pass weights = :equal or a vector"))
+        throw(
+        ArgumentError(
+            "with weights = nothing there must be one data set per " *
+                "draw ($n), got $K; pass weights = :equal or a vector"
+        )
+    )
     return study.weights === nothing ? wf :
-           study.weights === :equal ? fill(1 / K, K) :
-           Float64.(_normalise_weights(collect(study.weights)))
+        study.weights === :equal ? fill(1 / K, K) :
+        Float64.(_normalise_weights(collect(study.weights)))
 end
 
 # The posterior weights of the draws given data set `k` of the log-likelihood matrix
 # `L`, written into `posterior`.
-function _posterior!(posterior::AbstractVector, L::AbstractMatrix, k::Integer,
-                     wf::AbstractVector)
+function _posterior!(
+        posterior::AbstractVector, L::AbstractMatrix, k::Integer,
+        wf::AbstractVector
+    )
     top = maximum(view(L, k, :))
     isfinite(top) ||
         throw(ArgumentError("data set $k has zero likelihood under every draw"))
@@ -1157,31 +1291,47 @@ julia> evppi(p, :site).value
 3//2
 ```
 """
-function evppi(problem::DecisionProblem, focal, method::AbstractVOIMethod;
-               bootstrap::Integer=0, seed::Integer=1)
+function evppi(
+        problem::DecisionProblem, focal, method::AbstractVOIMethod;
+        bootstrap::Integer = 0, seed::Integer = 1
+    )
     Q, w = _sample_problem(problem, :evppi)
     method isa SampleAverage &&
-        throw(ArgumentError("SampleAverage has no notion of a focal parameter; use " *
-                            "Grouping(), StrongOakley(), Sadatsafavi() or a regression"))
+        throw(
+        ArgumentError(
+            "SampleAverage has no notion of a focal parameter; use " *
+                "Grouping(), StrongOakley(), Sadatsafavi() or a regression"
+        )
+    )
     columns = _focal_columns(problem.belief, focal)
-    return _estimate(:evppi, method, columns, Q, w; bootstrap, seed,
-                     extra=(; focal=collect(keys(columns))))
+    return _estimate(
+        :evppi, method, columns, Q, w; bootstrap, seed,
+        extra = (; focal = collect(keys(columns)))
+    )
 end
-function evppi(problem::DecisionProblem, focal::Union{Symbol,Tuple{Vararg{Symbol}}}; kw...)
+function evppi(problem::DecisionProblem, focal::Union{Symbol, Tuple{Vararg{Symbol}}}; kw...)
     _sample_problem(problem, :evppi)
-    return evppi(problem, focal, _default_method(_focal_columns(problem.belief, focal));
-                 kw...)
+    return evppi(
+        problem, focal, _default_method(_focal_columns(problem.belief, focal));
+        kw...
+    )
 end
 
 # Sample-based two-stage value: estimates the informed second-stage value given `focal`
 # parameters (via `evppi`) for each distinct first-stage commitment.
-function two_stage_value(problem::DecisionProblem, first_stage::AbstractVector, focal,
-                         method::Union{Nothing,AbstractVOIMethod}=nothing;
-                         bootstrap::Integer=0, seed::Integer=1)
+function two_stage_value(
+        problem::DecisionProblem, first_stage::AbstractVector, focal,
+        method::Union{Nothing, AbstractVOIMethod} = nothing;
+        bootstrap::Integer = 0, seed::Integer = 1
+    )
     m = size(problem.payoff, 1)
     length(first_stage) == m ||
-        throw(ArgumentError("first_stage has $(length(first_stage)) entries for the " *
-                            "$m actions of the payoff table"))
+        throw(
+        ArgumentError(
+            "first_stage has $(length(first_stage)) entries for the " *
+                "$m actions of the payoff table"
+        )
+    )
     _sample_problem(problem, :two_stage_value)
     stages = unique(first_stage[problem.feasible])
     act_now = Float64(act_now_value(problem))
@@ -1190,8 +1340,10 @@ function two_stage_value(problem::DecisionProblem, first_stage::AbstractVector, 
         sub = DecisionProblem(problem.payoff, problem.belief, mask, problem.baseline)
         e = method === nothing ? evppi(sub, focal; bootstrap, seed) :
             evppi(sub, focal, method; bootstrap, seed)
-        return (; stage=g, value=Float64(e.details.act_now_value) + Float64(e.value),
-                standard_error=e.standard_error, estimate=e)
+        return (;
+            stage = g, value = Float64(e.details.act_now_value) + Float64(e.value),
+            standard_error = e.standard_error, estimate = e,
+        )
     end
     vals = [r.value for r in ests]
     ses = [r.standard_error for r in ests]
@@ -1199,9 +1351,11 @@ function two_stage_value(problem::DecisionProblem, first_stage::AbstractVector, 
     val = vals[best_i]
     tol = _tolerance(vals, 0, _default_rtol(Float64))
     gain = _clamp_nonneg_float(val - act_now, max(abs(val), abs(act_now)))
-    return (; value=val, standard_error=ses[best_i], first_stages=stages, values=vals,
-            standard_errors=ses, chosen=stages[vals .>= val - tol], act_now,
-            gain, method=first(ests).estimate.method)
+    return (;
+        value = val, standard_error = ses[best_i], first_stages = stages, values = vals,
+        standard_errors = ses, chosen = stages[vals .>= val - tol], act_now,
+        gain, method = first(ests).estimate.method,
+    )
 end
 
 # EVSI
@@ -1220,11 +1374,11 @@ payoffs on them with `regression`. The summaries must be (close to) sufficient f
 what the study tells about the parameters, and few: the built-in regression suits up
 to about four.
 """
-struct SummaryStatistics{C<:NamedTuple,R<:AbstractRegression}
+struct SummaryStatistics{C <: NamedTuple, R <: AbstractRegression}
     summaries::C
     regression::R
 end
-function SummaryStatistics(summaries; regression::AbstractRegression=SplineRegression())
+function SummaryStatistics(summaries; regression::AbstractRegression = SplineRegression())
     columns = _column_table(summaries)
     isempty(columns) && throw(ArgumentError("no summary statistic was given"))
     return SummaryStatistics(columns, regression)
@@ -1283,21 +1437,27 @@ normal model of the R `voi` vignette (EVSI of 10 or 100 observations of `p1`; 40
 error was between 0.91 and 1.13 times the standard deviation of the estimate over
 the repetitions; the error from the data sets alone was between 0.27 and 0.79 times.
 """
-struct ImportanceSampling{M<:AbstractMatrix{<:Real},W}
+struct ImportanceSampling{M <: AbstractMatrix{<:Real}, W}
     loglikelihood::M
     weights::W
-    function ImportanceSampling(loglikelihood::AbstractMatrix{<:Real}; weights=nothing)
+    function ImportanceSampling(loglikelihood::AbstractMatrix{<:Real}; weights = nothing)
         isempty(loglikelihood) && throw(ArgumentError("the log-likelihood matrix is empty"))
         any(isnan, loglikelihood) &&
             throw(ArgumentError("the log-likelihood matrix has a NaN entry"))
         any(==(Inf), loglikelihood) &&
             throw(ArgumentError("the log-likelihood matrix has a +Inf entry"))
         weights === nothing || weights === :equal ||
-            (weights isa AbstractVector{<:Real} &&
-             length(weights) == size(loglikelihood, 1)) ||
-            throw(ArgumentError("weights must be nothing, :equal or one number per " *
-                                "data set (row)"))
-        return new{typeof(loglikelihood),typeof(weights)}(loglikelihood, weights)
+            (
+            weights isa AbstractVector{<:Real} &&
+                length(weights) == size(loglikelihood, 1)
+        ) ||
+            throw(
+            ArgumentError(
+                "weights must be nothing, :equal or one number per " *
+                    "data set (row)"
+            )
+        )
+        return new{typeof(loglikelihood), typeof(weights)}(loglikelihood, weights)
     end
 end
 
@@ -1318,26 +1478,30 @@ proportional to their weights and one data set is simulated from each (equal
 weights). Every random number comes from `Xoshiro(seed)`; `seed` is required. The
 cost is `K × n` likelihood evaluations.
 """
-function importance_loglikelihoods(simulate_data, loglikelihood, belief::SampleBelief;
-                                   datasets::Union{Nothing,Integer}=nothing,
-                                   seed::Union{Nothing,Integer}=nothing)
+function importance_loglikelihoods(
+        simulate_data, loglikelihood, belief::SampleBelief;
+        datasets::Union{Nothing, Integer} = nothing,
+        seed::Union{Nothing, Integer} = nothing
+    )
     seed === nothing && throw(ArgumentError("give `seed`"))
     isempty(belief.draws) &&
         throw(ArgumentError("the draws carry no parameters to simulate data from"))
     rng = Xoshiro(seed)
     rows = Tables.rowtable(belief.draws)
-    n = length(rows)
+    n = Int(length(rows))
     if datasets === nothing
         sources = collect(1:n)
         weights = nothing
     else
         datasets >= 1 || throw(ArgumentError("datasets must be at least 1"))
         cumulative = cumsum(Float64.(belief.weights))
-        sources = [min(searchsortedfirst(cumulative, rand(rng) * cumulative[end]), n)
-                   for _ in 1:datasets]
+        sources = [
+            min(searchsortedfirst(cumulative, rand(rng) * cumulative[end]), n)
+                for _ in 1:datasets
+        ]
         weights = :equal
     end
-    L = zeros(length(sources), n)
+    L = zeros(Float64, Int(length(sources)), n)
     for (k, source) in enumerate(sources)
         data = simulate_data(rng, rows[source])
         for j in 1:n
@@ -1377,19 +1541,25 @@ the estimate over the repetitions with the default regression, and 1.25 times
 (conservative) with a linear fit, whose error is smaller than the linearisation
 allows for; `bootstrap = 100` gave 0.94 to 0.99 times.
 """
-struct GaussianApproximation{N,M}
+struct GaussianApproximation{N, M}
     focal::Vector{Symbol}
     n0::Float64
     n::N
     regression::M
-    function GaussianApproximation(focal; n0::Real, n::Union{Real,AbstractVector{<:Real}},
-                                   regression::Union{Nothing,AbstractVOIMethod}=nothing)
-        n0 > 0 || throw(ArgumentError("the prior effective sample size n0 must be " *
-                                      "positive, got $n0"))
+    function GaussianApproximation(
+            focal; n0::Real, n::Union{Real, AbstractVector{<:Real}},
+            regression::Union{Nothing, AbstractVOIMethod} = nothing
+        )
+        n0 > 0 || throw(
+            ArgumentError(
+                "the prior effective sample size n0 must be " *
+                    "positive, got $n0"
+            )
+        )
         all(>=(0), n) || throw(ArgumentError("sample sizes must be nonnegative"))
         _require_fit(regression)
         names = _focal_names(focal)
-        return new{typeof(n),typeof(regression)}(names, Float64(n0), n, regression)
+        return new{typeof(n), typeof(regression)}(names, Float64(n0), n, regression)
     end
 end
 
@@ -1418,14 +1588,18 @@ Carlo error, since each comes from a different estimator. `bootstrap` (not avail
 for importance sampling, whose standard error already covers both the data sets and
 the draws: see [`ImportanceSampling`](@ref)) and `seed` are as for [`evpi`](@ref).
 """
-function evsi(problem::DecisionProblem, study::SummaryStatistics; bootstrap::Integer=0,
-              seed::Integer=1)
+function evsi(
+        problem::DecisionProblem, study::SummaryStatistics; bootstrap::Integer = 0,
+        seed::Integer = 1
+    )
     Q, w = _sample_problem(problem, :evsi)
     n = length(first(study.summaries))
     n == length(w) ||
         throw(ArgumentError("$n rows of summary statistics for $(length(w)) draws"))
-    return _estimate(:evsi, study.regression, study.summaries, Q, w; bootstrap, seed,
-                     extra=(; summaries=collect(keys(study.summaries))))
+    return _estimate(
+        :evsi, study.regression, study.summaries, Q, w; bootstrap, seed,
+        extra = (; summaries = collect(keys(study.summaries)))
+    )
 end
 
 # Pareto-smoothed importance sampling tail shape diagnostic k̂ (Zhang & Stephens 2009;
@@ -1508,13 +1682,17 @@ function _psis_khat_row(L::AbstractMatrix, k::Int, wf::Vector{Float64})
     return (M * k_est + 5.0) / (M + 10.0)
 end
 
-function evsi(problem::DecisionProblem, study::ImportanceSampling; seed::Integer=1)
+function evsi(problem::DecisionProblem, study::ImportanceSampling; seed::Integer = 1)
     Q, w = _sample_problem(problem, :evsi)
     L = study.loglikelihood
     K, n = size(L)
     n == length(w) ||
-        throw(ArgumentError("the log-likelihood matrix has $n columns for " *
-                            "$(length(w)) draws"))
+        throw(
+        ArgumentError(
+            "the log-likelihood matrix has $n columns for " *
+                "$(length(w)) draws"
+        )
+    )
     wf = Float64.(w)
     v = _dataset_weights(study, wf, K)
     v0, a = _act_now(Q, w)
@@ -1548,27 +1726,33 @@ function evsi(problem::DecisionProblem, study::ImportanceSampling; seed::Integer
     high_k_frac = isempty(finite_k) ? 0.0 : count(>(0.7), finite_k) / length(finite_k)
     datasets_se = _weighted_mean_se(gains, v)
     draws_se = sqrt(sum(abs2, influence))
-    details = (; act_now_value=v0, act_now_index=a, draws=n, datasets=K,
-               direct_value=dot(v, informed) - Float64(v0), minimum_ess=sorted[1],
-               median_ess=sorted[(K + 1) ÷ 2], mean_ess=dot(v, ess),
-               prior_ess=Float64(effective_sample_size(w)), pareto_k=khat,
-               max_pareto_k=max_k, median_pareto_k=med_k,
-               high_pareto_k_fraction=high_k_frac,
-               datasets_standard_error=datasets_se, draws_standard_error=draws_se)
-    bias = (; act_now=_act_now_bias(Q, w, Xoshiro(seed)), cells=nothing)
-    return VOIEstimate(:evsi, :ImportanceSampling, value, hypot(datasets_se, draws_se),
-                       bias, details)
+    details = (;
+        act_now_value = v0, act_now_index = a, draws = n, datasets = K,
+        direct_value = dot(v, informed) - Float64(v0), minimum_ess = sorted[1],
+        median_ess = sorted[(K + 1) ÷ 2], mean_ess = dot(v, ess),
+        prior_ess = Float64(effective_sample_size(w)), pareto_k = khat,
+        max_pareto_k = max_k, median_pareto_k = med_k,
+        high_pareto_k_fraction = high_k_frac,
+        datasets_standard_error = datasets_se, draws_standard_error = draws_se,
+    )
+    bias = (; act_now = _act_now_bias(Q, w, Xoshiro(seed)), cells = nothing)
+    return VOIEstimate(
+        :evsi, :ImportanceSampling, value, hypot(datasets_se, draws_se),
+        bias, details
+    )
 end
 
-function _evsi_gaussian_from_fit(method::AbstractVOIMethod, G_base::AbstractMatrix,
-                                 base_info::NamedTuple, redundant::Vector{Symbol},
-                                 Q::AbstractMatrix, Qf::Matrix{Float64},
-                                 w::AbstractVector, wf::Vector{Float64},
-                                 centre::Vector{Float64}, dev::Matrix{Float64},
-                                 R::Matrix{Float64}, v0, a::Int, sample_evpi,
-                                 ess_w::Float64, act_bias::Float64, focal::Vector{Symbol},
-                                 n0::Float64, n_val::Real, bootstrap::Int,
-                                 boot_fits)
+function _evsi_gaussian_from_fit(
+        method::AbstractVOIMethod, G_base::AbstractMatrix,
+        base_info::NamedTuple, redundant::Vector{Symbol},
+        Q::AbstractMatrix, Qf::Matrix{Float64},
+        w::AbstractVector, wf::Vector{Float64},
+        centre::Vector{Float64}, dev::Matrix{Float64},
+        R::Matrix{Float64}, v0, a::Int, sample_evpi,
+        ess_w::Float64, act_bias::Float64, focal::Vector{Symbol},
+        n0::Float64, n_val::Real, bootstrap::Int,
+        boot_fits
+    )
     factor = sqrt(Float64(n_val) / (n0 + Float64(n_val)))
     G = centre .+ factor .* dev
     value, _, _ = _voi_from_fit(G, Q, w)
@@ -1576,44 +1760,56 @@ function _evsi_gaussian_from_fit(method::AbstractVOIMethod, G_base::AbstractMatr
     gains = if iszero(factor)
         zeros(size(G, 2))
     else
-        [begin
-             b = argmax(view(G, :, i))
-             G[b, i] - G[a, i] + factor * (R[b, i] - R[a, i])
-         end
-         for i in axes(G, 2)]
+        [
+            begin
+                b = argmax(view(G, :, i))
+                G[b, i] - G[a, i] + factor * (R[b, i] - R[a, i])
+            end
+                for i in axes(G, 2)
+        ]
     end
     se = if boot_fits === nothing
         _weighted_mean_se(gains, w)
     else
-        vals = [begin
-                    Gsb = cb .+ factor .* db
-                    first(_voi_from_fit(Gsb, Qb, wb))
-                end
-                for (cb, db, Qb, wb) in boot_fits]
+        vals = [
+            begin
+                Gsb = cb .+ factor .* db
+                first(_voi_from_fit(Gsb, Qb, wb))
+            end
+                for (cb, db, Qb, wb) in boot_fits
+        ]
         mu = sum(vals) / length(vals)
         sqrt(sum(v -> (v - mu)^2, vals) / (length(vals) - 1))
     end
     above = _above_sample_evpi(value, sample_evpi, se, v0)
     above &&
         @warn "The evsi estimate by GaussianApproximation, $(_cell(value)), is " *
-              "above the EVPI of the same sample, $(_cell(sample_evpi)), by more than " *
-              "twice its standard error. No information is worth more than perfect " *
-              "information, so the fitted values are not conditional means here (too " *
-              "few draws for the fit, or a misspecified regression) and the estimate " *
-              "should not be used. The standard error does not show this. Use fewer " *
-              "knots or parameters, StrongOakley() or Grouping(; bins), or more draws."
-    info = merge(base_info, (; shrinkage=factor, fit=_method_name(method)))
-    details = merge((; act_now_value=v0, act_now_index=a, draws=length(w),
-                     effective_sample_size=ess_w, bootstrap, sample_evpi,
-                     policy_gain=sum(wf[i] * gains[i] for i in eachindex(gains)),
-                     above_sample_evpi=above, redundant_parameters=redundant), info,
-                    (; focal, n0, n=n_val))
-    return VOIEstimate(:evsi, :GaussianApproximation, value, se,
-                       (; act_now=act_bias, cells=nothing), details)
+        "above the EVPI of the same sample, $(_cell(sample_evpi)), by more than " *
+        "twice its standard error. No information is worth more than perfect " *
+        "information, so the fitted values are not conditional means here (too " *
+        "few draws for the fit, or a misspecified regression) and the estimate " *
+        "should not be used. The standard error does not show this. Use fewer " *
+        "knots or parameters, StrongOakley() or Grouping(; bins), or more draws."
+    info = merge(base_info, (; shrinkage = factor, fit = _method_name(method)))
+    details = merge(
+        (;
+            act_now_value = v0, act_now_index = a, draws = length(w),
+            effective_sample_size = ess_w, bootstrap, sample_evpi,
+            policy_gain = sum(wf[i] * gains[i] for i in eachindex(gains)),
+            above_sample_evpi = above, redundant_parameters = redundant,
+        ), info,
+        (; focal, n0, n = n_val)
+    )
+    return VOIEstimate(
+        :evsi, :GaussianApproximation, value, se,
+        (; act_now = act_bias, cells = nothing), details
+    )
 end
 
-function evsi(problem::DecisionProblem, study::GaussianApproximation; bootstrap::Integer=0,
-              seed::Integer=1)
+function evsi(
+        problem::DecisionProblem, study::GaussianApproximation; bootstrap::Integer = 0,
+        seed::Integer = 1
+    )
     Q, w = _sample_problem(problem, :evsi)
     columns = _focal_columns(problem.belief, study.focal)
     method = _method_for(study.regression, columns)
@@ -1629,8 +1825,10 @@ function evsi(problem::DecisionProblem, study::GaussianApproximation; bootstrap:
     sample_informed = dot(w, [maximum(view(Q, :, i)) for i in axes(Q, 2)])
     raw_sample_evpi = sample_informed - v0
     sample_evpi = _is_exact(typeof(raw_sample_evpi)) ? raw_sample_evpi :
-                  _clamp_nonneg_float(raw_sample_evpi,
-                                      max(abs(sample_informed), abs(v0), maximum(abs, Q)))
+        _clamp_nonneg_float(
+            raw_sample_evpi,
+            max(abs(sample_informed), abs(v0), maximum(abs, Q))
+        )
     ess_w = Float64(effective_sample_size(w))
     rng = Xoshiro(seed)
     act_bias = _act_now_bias(Q, w, rng)
@@ -1638,32 +1836,40 @@ function evsi(problem::DecisionProblem, study::GaussianApproximation; bootstrap:
     boot_fits = if B > 0
         B >= 2 || throw(ArgumentError("bootstrap needs at least 2 resamples, got $B"))
         m = length(w)
-        [begin
-             idx = rand(rng, 1:m, m)
-             wb = Float64.(w[idx])
-             wb ./= sum(wb)
-             Qb = Q[:, idx]
-             Gb, _ = _fit(method, map(c -> c[idx], used), Qb, wb)
-             cb = Gb * wb
-             (cb, Gb .- cb, Qb, wb)
-         end
-         for _ in 1:B]
+        [
+            begin
+                idx = rand(rng, 1:m, m)
+                wb = Float64.(w[idx])
+                wb ./= sum(wb)
+                Qb = Q[:, idx]
+                Gb, _ = _fit(method, map(c -> c[idx], used), Qb, wb)
+                cb = Gb * wb
+                (cb, Gb .- cb, Qb, wb)
+            end
+                for _ in 1:B
+        ]
     else
         nothing
     end
     if study.n isa Real
-        return _evsi_gaussian_from_fit(method, G_base, base_info, redundant, Q, Qf, w, wf,
-                                       centre, dev, R, v0, a, sample_evpi, ess_w, act_bias,
-                                       study.focal, study.n0, study.n, B, boot_fits)
+        return _evsi_gaussian_from_fit(
+            method, G_base, base_info, redundant, Q, Qf, w, wf,
+            centre, dev, R, v0, a, sample_evpi, ess_w, act_bias,
+            study.focal, study.n0, study.n, B, boot_fits
+        )
     end
-    return [_evsi_gaussian_from_fit(method, G_base, base_info, redundant, Q, Qf, w, wf,
-                                    centre, dev, R, v0, a, sample_evpi, ess_w, act_bias,
-                                    study.focal, study.n0, n_val, B, boot_fits)
-            for n_val in study.n]
+    return [
+        _evsi_gaussian_from_fit(
+            method, G_base, base_info, redundant, Q, Qf, w, wf,
+            centre, dev, R, v0, a, sample_evpi, ess_w, act_bias,
+            study.focal, study.n0, n_val, B, boot_fits
+        )
+            for n_val in study.n
+    ]
 end
 
 # A fit shrunk towards its weighted mean: the preposterior conditional means.
-struct _Shrunk{M<:AbstractVOIMethod} <: AbstractVOIMethod
+struct _Shrunk{M <: AbstractVOIMethod} <: AbstractVOIMethod
     method::M
     factor::Float64
 end
@@ -1672,12 +1878,14 @@ function _fit(s::_Shrunk, columns::NamedTuple, Q, w)
     G, info = _fit(s.method, columns, Q, w)
     centre = G * Float64.(w)
     return centre .+ s.factor .* (G .- centre),
-           merge(info, (; shrinkage=s.factor, fit=_method_name(s.method)))
+        merge(info, (; shrinkage = s.factor, fit = _method_name(s.method)))
 end
 # The shrunk fit is `centre + factor · (fit − centre)`, so the residuals of the fit
 # enter the estimate scaled by the factor.
-function _policy_gains(s::_Shrunk, G::AbstractMatrix, Q::AbstractMatrix, w::AbstractVector,
-                       a::Int)
+function _policy_gains(
+        s::_Shrunk, G::AbstractMatrix, Q::AbstractMatrix, w::AbstractVector,
+        a::Int
+    )
     iszero(s.factor) && return zeros(size(G, 2))
     centre = G * Float64.(w)
     R = Float64.(Q) .- (centre .+ (G .- centre) ./ s.factor)
@@ -1701,14 +1909,20 @@ by the same amount whatever the action and the state. Never invent a cost. When
 the cost of a study is not additive in the payoff, it belongs in the outcomes of a
 larger problem that has "run the study" among its actions.
 """
-function enbs(estimate::VOIEstimate; cost::Real, population::Real=1)
+function enbs(estimate::VOIEstimate; cost::Real, population::Real = 1)
     estimate.quantity === :evsi ||
-        throw(ArgumentError("enbs is the net benefit of sampling and needs an EVSI " *
-                            "estimate, got $(estimate.quantity)"))
+        throw(
+        ArgumentError(
+            "enbs is the net benefit of sampling and needs an EVSI " *
+                "estimate, got $(estimate.quantity)"
+        )
+    )
     population >= 0 ||
         throw(ArgumentError("the population must be nonnegative, got $population"))
-    return (; value=population * estimate.value - cost,
-            standard_error=population * estimate.standard_error)
+    return (;
+        value = population * estimate.value - cost,
+        standard_error = population * estimate.standard_error,
+    )
 end
 
 # Expected utility with its Monte Carlo error
@@ -1746,10 +1960,14 @@ julia> [(r.action, r.probability) for r in probability_optimal(problem)]
 """
 function probability_optimal(problem::DecisionProblem)
     belief = problem.belief
-    belief isa Union{PointBelief,FiniteBelief,SampleBelief} ||
-        throw(BeliefFormError(:probability_optimal, nameof(typeof(belief)),
-                              "the probability that an action is best needs a single " *
-                              "prior over the states"))
+    belief isa Union{PointBelief, FiniteBelief, SampleBelief} ||
+        throw(
+        BeliefFormError(
+            :probability_optimal, nameof(typeof(belief)),
+            "the probability that an action is best needs a single " *
+                "prior over the states"
+        )
+    )
     Q = _feasible_Q(problem)
     w = _prior(problem, :probability_optimal)
     rtol = _default_rtol(eltype(Q))
@@ -1757,9 +1975,11 @@ function probability_optimal(problem::DecisionProblem)
     tols = [_tolerance(view(Q, :, i), 0, rtol) for i in axes(Q, 2)]
     return map(enumerate(feasible_actions(problem))) do (a, action)
         hit = [Q[a, i] >= best[i] - tols[i] for i in axes(Q, 2)]
-        return (; action, probability=sum(w[i] * hit[i] for i in eachindex(hit)),
-                standard_error=belief isa SampleBelief ? _weighted_mean_se(hit, w) :
-                               nothing)
+        return (;
+            action, probability = sum(w[i] * hit[i] for i in eachindex(hit)),
+            standard_error = belief isa SampleBelief ? _weighted_mean_se(hit, w) :
+                nothing,
+        )
     end
 end
 
@@ -1786,9 +2006,11 @@ function expected_utility_estimates(problem::DecisionProblem)
     wf = Float64.(w)
     return map(enumerate(feasible_actions(problem))) do (a, action)
         q = view(Q, a, :)
-        return (; action, value=dot(w, q), standard_error=_weighted_mean_se(q, w),
-                simulation_error=se === nothing ? nothing :
-                                 sqrt(sum(wf .^ 2 .* Float64.(view(se, a, :)) .^ 2)))
+        return (;
+            action, value = dot(w, q), standard_error = _weighted_mean_se(q, w),
+            simulation_error = se === nothing ? nothing :
+                sqrt(sum(wf .^ 2 .* Float64.(view(se, a, :)) .^ 2)),
+        )
     end
 end
 
@@ -1808,7 +2030,7 @@ function expected_gain_estimates(problem::DecisionProblem)
     G = _gains_over(problem, row)
     return map(enumerate(feasible_actions(problem))) do (a, action)
         g = view(G, a, :)
-        return (; action, value=dot(w, g), standard_error=_weighted_mean_se(g, w))
+        return (; action, value = dot(w, g), standard_error = _weighted_mean_se(g, w))
     end
 end
 
@@ -1866,13 +2088,23 @@ function conditional_problem(problem::DecisionProblem, focal)
     representative = first_draw[order]
     G = _cell_means(problem.payoff.Q, w, cell, ncells)
     mass = weight[order]
-    labels = [Symbol(join((string(column[i]) for column in columns), "_"))
-              for i in representative]
+    labels = [
+        Symbol(join((string(column[i]) for column in columns), "_"))
+            for i in representative
+    ]
     if !allunique(labels)
-        labels = [Symbol(join((string(k, "=", column[i]) for (k, column) in pairs(columns)),
-                              "|")) for i in representative]
+        labels = [
+            Symbol(
+                join(
+                    (string(k, "=", column[i]) for (k, column) in pairs(columns)),
+                    "|"
+                )
+            ) for i in representative
+        ]
     end
     payoff = PayoffTable(problem.payoff.actions, labels, G[:, representative])
-    return DecisionProblem(payoff, FiniteBelief(labels, mass), problem.feasible,
-                           problem.baseline)
+    return DecisionProblem(
+        payoff, FiniteBelief(labels, mass), problem.feasible,
+        problem.baseline
+    )
 end

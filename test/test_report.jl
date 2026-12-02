@@ -4,16 +4,22 @@
     flood = fixture_problem(fx, identity)
     credal = CredalSet(flood.payoff.states, [rational_vector(q) for q in fx["credal"]])
     gauge = fixture_experiment(fx["experiments"]["gauge"], identity)
-    report = DecisionReport(flood; credal, experiment=gauge,
-                            assumptions=["Costs are in millions of pounds."])
+    report = DecisionReport(
+        flood; credal, experiment = gauge,
+        assumptions = ["Costs are in millions of pounds."]
+    )
     names(r) = [DecisionAnalysis._rule_name(res.rule) for res in r]
 
     @testset "flood: all five rules side by side" begin
-        @test issubset([:MaxExpectedUtility, :Maximin, :MinimaxRegret, :GammaMaximin],
-                       names(report.results))
+        @test issubset(
+            [:MaxExpectedUtility, :Maximin, :MinimaxRegret, :GammaMaximin],
+            names(report.results)
+        )
         @test names(report.robust) == [:EAdmissible, :Maximal, :IntervalDominance]
-        choice = Dict(DecisionAnalysis._rule_name(res.rule) => first_choice(res)
-                      for res in report.results)
+        choice = Dict(
+            DecisionAnalysis._rule_name(res.rule) => first_choice(res)
+                for res in report.results
+        )
         @test choice[:MaxExpectedUtility] == :do_nothing
         @test choice[:Maximin] == :relocate_assets
         @test choice[:MinimaxRegret] == :raise_levee
@@ -30,17 +36,23 @@
 
     @testset "show" begin
         text = sprint(show, MIME"text/plain"(), report)
-        for needle in ("MaxExpectedUtility", "Maximin", "MinimaxRegret", "GammaMaximin",
-                       "EAdmissible", "Regret profile", "EVPI", "EVSI", "Assumptions",
-                       "do_nothing", "raise_levee", "relocate_assets", "10.35", "4.85",
-                       "Baseline (no intervention): do_nothing",
-                       "Expected gain over the baseline", "[the baseline]",
-                       "[not the baseline]", "Costs are in millions of pounds.")
+        for needle in (
+                "MaxExpectedUtility", "Maximin", "MinimaxRegret", "GammaMaximin",
+                "EAdmissible", "Regret profile", "EVPI", "EVSI", "Assumptions",
+                "do_nothing", "raise_levee", "relocate_assets", "10.35", "4.85",
+                "Baseline (no intervention): do_nothing",
+                "Expected gain over the baseline", "[the baseline]",
+                "[not the baseline]", "Costs are in millions of pounds.",
+            )
             @test occursin(needle, text)
         end
         # Each rule's line says whether its choice is the baseline.
-        line(rule) = only(filter(l -> startswith(strip(l), rule) && occursin("baseline]", l),
-                                 split(text, '\n')))
+        line(rule) = only(
+            filter(
+                l -> startswith(strip(l), rule) && occursin("baseline]", l),
+                split(text, '\n')
+            )
+        )
         @test occursin("[the baseline]", line("MaxExpectedUtility"))
         @test occursin("[not the baseline]", line("Maximin"))
         @test occursin("[not the baseline]", line("MinimaxRegret"))
@@ -54,8 +66,10 @@
         @test !occursin("baseline]", text)
         @test any(a -> occursin("No baseline", a), plain.assumptions)
         @test plain.expected_gain === nothing
-        @test any(a -> occursin("baseline (no intervention) is do_nothing", a),
-                  report.assumptions)
+        @test any(
+            a -> occursin("baseline (no intervention) is do_nothing", a),
+            report.assumptions
+        )
     end
 
     @testset "Tables.jl" begin
@@ -74,16 +88,30 @@
         @test cols.action == [:do_nothing, :raise_levee, :relocate_assets]
         @test cols.GammaMaximin == [-33, -113 // 4, -48]
         @test :expected_gain_over_baseline ∉
-              propertynames(first(Tables.rows(DecisionReport(DecisionProblem(flood.payoff,
-                                                                             flood.belief)))))
+            propertynames(
+            first(
+                Tables.rows(
+                    DecisionReport(
+                        DecisionProblem(
+                            flood.payoff,
+                            flood.belief
+                        )
+                    )
+                )
+            )
+        )
     end
 
     @testset "by belief form" begin
-        scen = DecisionReport(DecisionProblem(flood.payoff,
-                                              ScenarioSet(flood.payoff.states);
-                                              baseline=:do_nothing); hurwicz=1 // 4)
+        scen = DecisionReport(
+            DecisionProblem(
+                flood.payoff,
+                ScenarioSet(flood.payoff.states);
+                baseline = :do_nothing
+            ); hurwicz = 1 // 4
+        )
         @test names(scen.results) ==
-              [:Maximin, :Maximax, :Laplace, :Hurwicz, :MinimaxRegret]
+            [:Maximin, :Maximax, :Laplace, :Hurwicz, :MinimaxRegret]
         @test scen.evpi === nothing && scen.expected_regret === nothing
         @test isempty(scen.robust) && scen.robust_evpi === nothing
         @test scen.expected_gain === nothing
@@ -102,9 +130,13 @@
         @test point.evpi == 0
         @test first_choice(first(point.results)) == :raise_levee
 
-        filtered = DecisionReport(DecisionProblem(flood.payoff, flood.belief;
-                                                  feasible=[:raise_levee, :relocate_assets],
-                                                  baseline=:do_nothing))
+        filtered = DecisionReport(
+            DecisionProblem(
+                flood.payoff, flood.belief;
+                feasible = [:raise_levee, :relocate_assets],
+                baseline = :do_nothing
+            )
+        )
         @test length(collect(Tables.rows(filtered))) == 2
         @test any(a -> occursin("Infeasible actions", a), filtered.assumptions)
         @test any(a -> occursin("which is not feasible", a), filtered.assumptions)
@@ -113,13 +145,21 @@
         @test fl.evpi ≈ 10.35
         @test occursin("10.35", sprint(show, MIME"text/plain"(), fl))
 
-        @test_throws ArgumentError DecisionReport(DecisionProblem(flood.payoff, credal);
-                                                  credal)
-        @test_throws ArgumentError DecisionReport(DecisionProblem(flood.payoff,
-                                                                  ScenarioSet([:low]));
-                                                  credal)
-        @test_throws BeliefFormError DecisionReport(DecisionProblem(flood.payoff, credal);
-                                                    experiment=gauge)
+        @test_throws ArgumentError DecisionReport(
+            DecisionProblem(flood.payoff, credal);
+            credal
+        )
+        @test_throws ArgumentError DecisionReport(
+            DecisionProblem(
+                flood.payoff,
+                ScenarioSet([:low])
+            );
+            credal
+        )
+        @test_throws BeliefFormError DecisionReport(
+            DecisionProblem(flood.payoff, credal);
+            experiment = gauge
+        )
     end
 
     @testset "show methods of the other types" begin
@@ -131,8 +171,10 @@
         @test occursin("2 signals", sprint(show, gauge))
         @test sprint(show, MinimaxRegret()) == "MinimaxRegret"
         @test occursin("raise_levee", sprint(show, decide(flood, MinimaxRegret())))
-        @test occursin("no action chosen",
-                       sprint(show, decide(flood, Satisfice(0; aggregator=WorstCase()))))
+        @test occursin(
+            "no action chosen",
+            sprint(show, decide(flood, Satisfice(0; aggregator = WorstCase())))
+        )
         @test occursin("envelope", sprint(show, report.robust_evpi))
     end
 
@@ -145,11 +187,15 @@
         se = fill(0.3, 3, n)
         se[1, :] .= 0
         Q = truth .+ se .* randn(rng, 3, n)
-        payoff = PayoffTable(Q; actions=[:none, :treat, :fence], standard_errors=se,
-                             replicates=fill(5, 3, n))
-        problem = DecisionProblem(payoff, SampleBelief((; x, site)); baseline=:none)
-        r = DecisionReport(problem; parameters=[:x, :site, (:x, :site)],
-                           regression=SplineRegression(; knots=1))
+        payoff = PayoffTable(
+            Q; actions = [:none, :treat, :fence], standard_errors = se,
+            replicates = fill(5, 3, n)
+        )
+        problem = DecisionProblem(payoff, SampleBelief((; x, site)); baseline = :none)
+        r = DecisionReport(
+            problem; parameters = [:x, :site, (:x, :site)],
+            regression = SplineRegression(; knots = 1)
+        )
         mc = r.monte_carlo
         @test r.evpi == evpi(problem) == mc.evpi.value
         @test mc.evpi.standard_error > 0 && mc.evpi.bias.cells > 0
@@ -174,14 +220,14 @@
         @test occursin("<table", sprint(show, MIME"text/html"(), r))
         rows = Tables.rows(r)
         @test rows[2].expected_utility_standard_error ≈
-              mc.expected_utility[2].standard_error
+            mc.expected_utility[2].standard_error
         @test rows[2].expected_gain_standard_error ≈ mc.expected_gain[2].standard_error
         # The standard error is a separate number: the values are those of the plain
         # functions, unchanged.
         @test rows[2].MaxExpectedUtility == aggregate(Expectation(), problem)[2]
 
         # One run per cell: flagged, and no regression without parameters.
-        flagged = DecisionProblem(PayoffTable(Q; replicates=fill(1, 3, n)), SampleBelief(n))
+        flagged = DecisionProblem(PayoffTable(Q; replicates = fill(1, 3, n)), SampleBelief(n))
         rf = DecisionReport(flagged)
         @test rf.monte_carlo.single_replicate
         @test rf.monte_carlo.evpi_regression === nothing
@@ -190,21 +236,29 @@
         @test any(a -> occursin("carry no parameters", a), rf.assumptions)
         # With automatic knot selection, 30 draws on one parameter fits cleanly; too few
         # draws for a 5-parameter GP (n <= p + 3) is skipped and noted.
-        few = DecisionProblem(PayoffTable(Q[:, 1:30]; standard_errors=se[:, 1:30]),
-                              SampleBelief((; x=x[1:30])))
+        few = DecisionProblem(
+            PayoffTable(Q[:, 1:30]; standard_errors = se[:, 1:30]),
+            SampleBelief((; x = x[1:30]))
+        )
         @test DecisionReport(few).monte_carlo.evpi_regression !== nothing
-        @test DecisionReport(few; regression=nothing).monte_carlo.evpi_regression ===
-              nothing
-        tiny_draws = NamedTuple{(:p1, :p2, :p3, :p4, :p5)}(Tuple(randn(Xoshiro(i), 6)
-                                                                 for i in 1:5))
-        tiny = DecisionProblem(PayoffTable(Q[:, 1:6]; standard_errors=se[:, 1:6]),
-                               SampleBelief(tiny_draws))
+        @test DecisionReport(few; regression = nothing).monte_carlo.evpi_regression ===
+            nothing
+        tiny_draws = NamedTuple{(:p1, :p2, :p3, :p4, :p5)}(
+            Tuple(
+                randn(Xoshiro(i), 6)
+                    for i in 1:5
+            )
+        )
+        tiny = DecisionProblem(
+            PayoffTable(Q[:, 1:6]; standard_errors = se[:, 1:6]),
+            SampleBelief(tiny_draws)
+        )
         rtiny = DecisionReport(tiny)
         @test rtiny.monte_carlo.evpi_regression === nothing
         @test any(a -> occursin("too few draws", a), rtiny.assumptions)
         # `parameters` belongs to samples.
         finite = DecisionProblem(PayoffTable([1 2; 3 0]), [1 // 2, 1 // 2])
-        @test_throws BeliefFormError DecisionReport(finite; parameters=[:x])
+        @test_throws BeliefFormError DecisionReport(finite; parameters = [:x])
         @test DecisionReport(finite).monte_carlo === nothing
     end
 end

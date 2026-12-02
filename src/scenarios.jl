@@ -4,8 +4,10 @@
 # A design is the plan of a table of runs; what it can answer follows from the kinds of
 # its axes, and the analyses are those of the rest of the package.
 
-const _DESIGN_PURPOSES = (:decision_making, :value_of_information, :sensitivity_analysis,
-                          :situational_awareness, :horizon_scanning, :forecasting)
+const _DESIGN_PURPOSES = (
+    :decision_making, :value_of_information, :sensitivity_analysis,
+    :situational_awareness, :horizon_scanning, :forecasting,
+)
 
 """
     ScenarioAxis(name, levels; kind, weights=nothing)
@@ -30,12 +32,14 @@ struct ScenarioAxis{W}
     levels::Vector{Symbol}
     values::Vector{Any}
     weights::W
-    function ScenarioAxis(name, levels; kind::Symbol, weights=nothing)
+    function ScenarioAxis(name, levels; kind::Symbol, weights = nothing)
         kind in (:decision, :uncertainty) ||
             throw(ArgumentError("kind must be :decision or :uncertainty, got :$kind"))
         pairs_ = levels isa NamedTuple ? [k => v for (k, v) in pairs(levels)] :
-                 [l isa Pair ? Symbol(first(l)) => last(l) : Symbol(string(l)) => l
-                  for l in levels]
+            [
+                l isa Pair ? Symbol(first(l)) => last(l) : Symbol(string(l)) => l
+                for l in levels
+            ]
         isempty(pairs_) && throw(ArgumentError("the axis $name has no level"))
         labels = Symbol[first(p) for p in pairs_]
         allunique(labels) ||
@@ -43,11 +47,19 @@ struct ScenarioAxis{W}
         w = weights
         if weights !== nothing
             kind === :uncertainty ||
-                throw(ArgumentError("only an uncertainty axis has weights; $name is a " *
-                                    "decision"))
+                throw(
+                ArgumentError(
+                    "only an uncertainty axis has weights; $name is a " *
+                        "decision"
+                )
+            )
             length(weights) == length(labels) ||
-                throw(ArgumentError("$(length(weights)) weights for the " *
-                                    "$(length(labels)) levels of $name"))
+                throw(
+                ArgumentError(
+                    "$(length(weights)) weights for the " *
+                        "$(length(labels)) levels of $name"
+                )
+            )
             w = _normalise_weights(collect(weights))
         end
         return new{typeof(w)}(Symbol(name), kind, labels, Any[last(p) for p in pairs_], w)
@@ -60,7 +72,7 @@ end
 A [`ScenarioAxis`](@ref) of interventions. Include no intervention among the levels:
 it is the counterfactual that the others are compared with.
 """
-decision_axis(name, levels) = ScenarioAxis(name, levels; kind=:decision)
+decision_axis(name, levels) = ScenarioAxis(name, levels; kind = :decision)
 
 """
     uncertainty_axis(name, levels; weights=nothing)
@@ -68,9 +80,11 @@ decision_axis(name, levels) = ScenarioAxis(name, levels; kind=:decision)
 A [`ScenarioAxis`](@ref) of a factor outside anyone's control, with optional
 probabilities of its levels.
 """
-function uncertainty_axis(name, levels; weights=nothing)
-    return ScenarioAxis(name, levels;
-                        kind=:uncertainty, weights)
+function uncertainty_axis(name, levels; weights = nothing)
+    return ScenarioAxis(
+        name, levels;
+        kind = :uncertainty, weights
+    )
 end
 
 """
@@ -105,11 +119,13 @@ is the problem the runs answer. See [`decision_robustness`](@ref) and
 """
 struct ScenarioDesign
     axes::Vector{ScenarioAxis}
-    purpose::Union{Nothing,Symbol}
+    purpose::Union{Nothing, Symbol}
     audience::String
     cells::Vector{Vector{Int}}
-    function ScenarioDesign(axes::Vector{<:ScenarioAxis}, purpose, audience,
-                            cells::Vector{Vector{Int}})
+    function ScenarioDesign(
+            axes::Vector{<:ScenarioAxis}, purpose, audience,
+            cells::Vector{Vector{Int}}
+        )
         isempty(axes) && throw(ArgumentError("a design needs at least one axis"))
         allunique(a.name for a in axes) ||
             throw(ArgumentError("the axes of a design must have distinct names"))
@@ -119,12 +135,18 @@ struct ScenarioDesign
         return design
     end
 end
-function ScenarioDesign(axes::ScenarioAxis...; purpose::Union{Nothing,Symbol}=nothing,
-                        audience::AbstractString="")
+function ScenarioDesign(
+        axes::ScenarioAxis...; purpose::Union{Nothing, Symbol} = nothing,
+        audience::AbstractString = ""
+    )
     list = collect(ScenarioAxis, axes)
     isempty(list) && throw(ArgumentError("a design needs at least one axis"))
-    cells = vec([collect(c)
-                 for c in Iterators.product((eachindex(a.levels) for a in list)...)])
+    cells = vec(
+        [
+            collect(c)
+                for c in Iterators.product((eachindex(a.levels) for a in list)...)
+        ]
+    )
     return ScenarioDesign(list, purpose, audience, cells)
 end
 
@@ -139,7 +161,7 @@ function design_class(design::ScenarioDesign)
     decisions = any(a -> a.kind === :decision, design.axes)
     uncertainties = any(a -> a.kind === :uncertainty, design.axes)
     return decisions && uncertainties ? :value_of_information :
-           decisions ? :decision : :uncertainty
+        decisions ? :decision : :uncertainty
 end
 
 function _check_purpose(design::ScenarioDesign, purpose::Symbol)
@@ -147,25 +169,33 @@ function _check_purpose(design::ScenarioDesign, purpose::Symbol)
         throw(ArgumentError("purpose must be one of $(_DESIGN_PURPOSES), got :$purpose"))
     class = design_class(design)
     wanted = purpose === :decision_making ? :decision :
-             purpose === :value_of_information ? :value_of_information : :uncertainty
+        purpose === :value_of_information ? :value_of_information : :uncertainty
     reason = wanted === :decision ?
-             "compares interventions, so every axis must be a " *
-             "decision; with an uncertainty axis the design is " *
-             "one for the value of information" :
-             wanted === :value_of_information ?
-             "asks whether the better intervention depends on an uncertainty, so it " *
-             "needs at least one decision axis and one uncertainty axis" :
-             "explores uncertainty, so every axis must be an uncertainty; with a " *
-             "decision axis the design is one for the value of information"
+        "compares interventions, so every axis must be a " *
+        "decision; with an uncertainty axis the design is " *
+        "one for the value of information" :
+        wanted === :value_of_information ?
+        "asks whether the better intervention depends on an uncertainty, so it " *
+        "needs at least one decision axis and one uncertainty axis" :
+        "explores uncertainty, so every axis must be an uncertainty; with a " *
+        "decision axis the design is one for the value of information"
     class === wanted ||
-        throw(ArgumentError("a design for :$purpose $reason; this one has the axes " *
-                            join(("$(a.name) ($(a.kind))" for a in design.axes), ", ")))
+        throw(
+        ArgumentError(
+            "a design for :$purpose $reason; this one has the axes " *
+                join(("$(a.name) ($(a.kind))" for a in design.axes), ", ")
+        )
+    )
     if purpose === :forecasting
         missing_weights = [a.name for a in design.axes if a.weights === nothing]
         isempty(missing_weights) ||
-            throw(ArgumentError("a forecasting design needs probabilities of the levels " *
-                                "of every axis, so that the scenarios combine into one " *
-                                "forecast; no weights on $(join(missing_weights, ", "))"))
+            throw(
+            ArgumentError(
+                "a forecasting design needs probabilities of the levels " *
+                    "of every axis, so that the scenarios combine into one " *
+                    "forecast; no weights on $(join(missing_weights, ", "))"
+            )
+        )
     end
     return nothing
 end
@@ -188,9 +218,15 @@ order (the first axis varies fastest). `scenario` is the label, the levels joine
 """
 function scenarios(design::ScenarioDesign)
     names = (:scenario, (a.name for a in design.axes)...)
-    return [NamedTuple{names}((_cell_label(design.axes, cell),
-                               (a.levels[i] for (a, i) in zip(design.axes, cell))...))
-            for cell in design.cells]
+    return [
+        NamedTuple{names}(
+            (
+                _cell_label(design.axes, cell),
+                (a.levels[i] for (a, i) in zip(design.axes, cell))...,
+            )
+        )
+            for cell in design.cells
+    ]
 end
 
 """
@@ -205,15 +241,21 @@ function design_actions(design::ScenarioDesign)
     axes, cells = _axis_cells(design, :decision)
     isempty(axes) && return [:projection => (;)]
     names = Tuple(a.name for a in axes)
-    return [_cell_label(axes, cell) => NamedTuple{names}(Tuple(a.values[i]
-                                                               for (a, i) in
-                                                                   zip(axes, cell)))
-            for cell in cells]
+    return [
+        _cell_label(axes, cell) => NamedTuple{names}(
+            Tuple(
+                a.values[i]
+                    for (a, i) in
+                    zip(axes, cell)
+            )
+        )
+            for cell in cells
+    ]
 end
 
 function _state_weights(axes, cells)
     any(a -> a.weights === nothing, axes) && return nothing
-    return [prod(a.weights[i] for (a, i) in zip(axes, cell); init=1 // 1) for cell in cells]
+    return [prod(a.weights[i] for (a, i) in zip(axes, cell); init = 1 // 1) for cell in cells]
 end
 
 """
@@ -229,13 +271,19 @@ axis has one draw, `:all`.
 """
 function design_draws(design::ScenarioDesign)
     axes, cells = _axis_cells(design, :uncertainty)
-    isempty(axes) && return SampleBelief(1; labels=[:all])
+    isempty(axes) && return SampleBelief(1; labels = [:all])
     names = Tuple(a.name for a in axes)
-    columns = NamedTuple{names}(Tuple([a.values[cell[k]] for cell in cells]
-                                      for (k, a) in enumerate(axes)))
+    columns = NamedTuple{names}(
+        Tuple(
+            [a.values[cell[k]] for cell in cells]
+                for (k, a) in enumerate(axes)
+        )
+    )
     columns = map(c -> collect(promote_type(typeof.(c)...), c), columns)
-    return SampleBelief(columns; labels=[_cell_label(axes, cell) for cell in cells],
-                        weights=_state_weights(axes, cells))
+    return SampleBelief(
+        columns; labels = [_cell_label(axes, cell) for cell in cells],
+        weights = _state_weights(axes, cells)
+    )
 end
 
 """
@@ -267,23 +315,35 @@ over a scenario set: [`decide`](@ref) with [`Maximin`](@ref) or
 [`evpi`](@ref) need the probabilities. A fraction of a design that leaves some action
 without some state cannot make a payoff table.
 """
-function DecisionProblem(design::ScenarioDesign, table::OutcomeTable, utility;
-                         baseline=nothing)
+function DecisionProblem(
+        design::ScenarioDesign, table::OutcomeTable, utility;
+        baseline = nothing
+    )
     actions = first.(design_actions(design))
     states = state_labels(design_draws(design))
-    (sort(action_labels(table)) == sort(actions) &&
-     sort(state_labels(table)) == sort(states)) ||
-        throw(ArgumentError("the table has the actions $(action_labels(table)) and the " *
-                            "draws $(state_labels(table)); the design has $actions and " *
-                            "$states"))
+    (
+        sort(action_labels(table)) == sort(actions) &&
+            sort(state_labels(table)) == sort(states)
+    ) ||
+        throw(
+        ArgumentError(
+            "the table has the actions $(action_labels(table)) and the " *
+                "draws $(state_labels(table)); the design has $actions and " *
+                "$states"
+        )
+    )
     length(design.cells) == length(actions) * length(states) ||
-        throw(ArgumentError("the design is a fraction that leaves some action without " *
-                            "some state, so it has no payoff table"))
+        throw(
+        ArgumentError(
+            "the design is a fraction that leaves some action without " *
+                "some state, so it has no payoff table"
+        )
+    )
     payoff = payoff_table(table, utility)
     designed = design_belief(design)
     order = [findfirst(==(s), state_labels(designed)) for s in payoff.states]
     belief = designed isa ScenarioSet ? ScenarioSet(payoff.states) :
-             FiniteBelief(payoff.states, designed.probabilities[order])
+        FiniteBelief(payoff.states, designed.probabilities[order])
     return DecisionProblem(payoff, belief; baseline)
 end
 
@@ -304,16 +364,22 @@ function fractional_design(design::ScenarioDesign, generators::Pair...)
     isempty(generators) && throw(ArgumentError("give at least one generator"))
     all(a -> length(a.levels) == 2, design.axes) ||
         throw(ArgumentError("a fractional factorial needs two levels on every axis"))
-    position(name) = something(findfirst(a -> a.name === Symbol(name), design.axes),
-                               0)
+    position(name) = something(
+        findfirst(a -> a.name === Symbol(name), design.axes),
+        0
+    )
     cells = design.cells
     for (generated, parents) in generators
-        list = parents isa Union{Symbol,AbstractString} ? (parents,) : parents
+        list = parents isa Union{Symbol, AbstractString} ? (parents,) : parents
         g = position(generated)
         ps = [position(p) for p in list]
         (g > 0 && all(>(0), ps) && !(g in ps) && !isempty(ps)) ||
-            throw(ArgumentError("the generator $generated => $parents must name axes " *
-                                "of the design, the generated one not among its parents"))
+            throw(
+            ArgumentError(
+                "the generator $generated => $parents must name axes " *
+                    "of the design, the generated one not among its parents"
+            )
+        )
         cells = [c for c in cells if 2c[g] - 3 == prod(2c[p] - 3 for p in ps)]
     end
     return ScenarioDesign(design.axes, design.purpose, design.audience, cells)
@@ -324,18 +390,26 @@ function _scenario_values(design::ScenarioDesign, values)
     if values isa AbstractDict || values isa NamedTuple
         function get_value(l)
             return values isa NamedTuple ?
-                   (haskey(values, l) ? values[l] : nothing) :
-                   get(values, l, get(values, String(l), nothing))
+                (haskey(values, l) ? values[l] : nothing) :
+                get(values, l, get(values, String(l), nothing))
         end
         out = [get_value(l) for l in labels]
         any(isnothing, out) &&
-            throw(ArgumentError("no value was given for the scenarios " *
-                                "$(labels[findall(isnothing, out)])"))
+            throw(
+            ArgumentError(
+                "no value was given for the scenarios " *
+                    "$(labels[findall(isnothing, out)])"
+            )
+        )
         return labels, out
     end
     length(values) == length(labels) ||
-        throw(ArgumentError("$(length(values)) values for the $(length(labels)) " *
-                            "scenarios of the design"))
+        throw(
+        ArgumentError(
+            "$(length(values)) values for the $(length(labels)) " *
+                "scenarios of the design"
+        )
+    )
     return labels, collect(values)
 end
 
@@ -390,9 +464,11 @@ function factor_effects(design::ScenarioDesign, values)
         end
         exp_main[k] = ss
         effect = nl == 2 ? means[2] - means[1] :
-                 maximum(filter(!isnan, means)) - minimum(filter(!isnan, means))
-        main[k] = (; axis=axis.name, kind=axis.kind, levels=axis.levels, means, effect,
-                   share=share(ss))
+            maximum(filter(!isnan, means)) - minimum(filter(!isnan, means))
+        main[k] = (;
+            axis = axis.name, kind = axis.kind, levels = axis.levels, means, effect,
+            share = share(ss),
+        )
     end
     full = n == prod(length(a.levels) for a in design.axes)
     interactions = NamedTuple[]
@@ -411,12 +487,16 @@ function factor_effects(design::ScenarioDesign, values)
                 cnt = counts[a, b]
                 cnt > 0 && (joint += cnt * (sums[a, b] / cnt - grand)^2)
             end
-            push!(interactions,
-                  (; axes=(design.axes[i].name, design.axes[j].name),
-                   share=share(max(joint - exp_main[i] - exp_main[j], 0.0))))
+            push!(
+                interactions,
+                (;
+                    axes = (design.axes[i].name, design.axes[j].name),
+                    share = share(max(joint - exp_main[i] - exp_main[j], 0.0)),
+                )
+            )
         end
     end
-    return (; grand_mean=grand, total, main, interactions)
+    return (; grand_mean = grand, total, main, interactions)
 end
 
 """
@@ -437,25 +517,41 @@ mixture at `probabilities` (`nothing` without replicates). A design whose axes h
 probabilities is a set of conditional projections and has no forecast: that is the
 difference between the two, and this function throws.
 """
-function scenario_forecast(design::ScenarioDesign, projections;
-                           probabilities::AbstractVector{<:Real}=[0.025, 0.25, 0.5, 0.75,
-                                                                  0.975])
+function scenario_forecast(
+        design::ScenarioDesign, projections;
+        probabilities::AbstractVector{<:Real} = [
+            0.025, 0.25, 0.5, 0.75,
+            0.975,
+        ]
+    )
     design_class(design) === :uncertainty ||
-        throw(ArgumentError("a forecast combines scenarios that differ in uncertainties " *
-                            "only; this design has a decision axis, and its scenarios " *
-                            "are compared, not combined"))
+        throw(
+        ArgumentError(
+            "a forecast combines scenarios that differ in uncertainties " *
+                "only; this design has a decision axis, and its scenarios " *
+                "are compared, not combined"
+        )
+    )
     weights = _state_weights(design.axes, design.cells)
     weights === nothing &&
-        throw(ArgumentError("the axes have no probabilities, so the scenarios are " *
-                            "conditional projections and do not combine into a " *
-                            "forecast; give `weights` to every uncertainty axis"))
+        throw(
+        ArgumentError(
+            "the axes have no probabilities, so the scenarios are " *
+                "conditional projections and do not combine into a " *
+                "forecast; give `weights` to every uncertainty axis"
+        )
+    )
     w = Float64.(weights)
     w ./= sum(w)
     labels, raw = _scenario_values(design, projections)
     replicated = all(v -> v isa AbstractVector{<:Real}, raw)
     replicated || all(v -> v isa Real, raw) ||
-        throw(ArgumentError("give every scenario a number, or every scenario a vector " *
-                            "of replicates"))
+        throw(
+        ArgumentError(
+            "give every scenario a number, or every scenario a vector " *
+                "of replicates"
+        )
+    )
     if replicated && any(isempty, raw)
         throw(ArgumentError("every scenario must have at least one replicate"))
     end
@@ -467,8 +563,8 @@ function scenario_forecast(design::ScenarioDesign, projections;
     end
     means = replicated ? [sum(v) / length(v) for v in raw] : Float64.(raw)
     within_each = replicated ?
-                  [sum(abs2, v .- m) / length(v) for (v, m) in zip(raw, means)] :
-                  zeros(length(means))
+        [sum(abs2, v .- m) / length(v) for (v, m) in zip(raw, means)] :
+        zeros(length(means))
     centre = dot(w, means)
     between = dot(w, (means .- centre) .^ 2)
     within = dot(w, within_each)
@@ -477,12 +573,16 @@ function scenario_forecast(design::ScenarioDesign, projections;
         all(p -> 0 <= p <= 1, probabilities) ||
             throw(ArgumentError("probabilities must lie in [0, 1]"))
         pooled = reduce(vcat, [Float64.(v) for v in raw])
-        mass = reduce(vcat,
-                      [fill(w[k] / length(v), length(v)) for (k, v) in enumerate(raw)])
+        mass = reduce(
+            vcat,
+            [fill(w[k] / length(v), length(v)) for (k, v) in enumerate(raw)]
+        )
         quantiles = _weighted_quantiles(pooled, mass, probabilities)
     end
-    return (; mean=centre, variance=between + within, between, within,
-            weights=NamedTuple{Tuple(labels)}(Tuple(w)), quantiles)
+    return (;
+        mean = centre, variance = between + within, between, within,
+        weights = NamedTuple{Tuple(labels)}(Tuple(w)), quantiles,
+    )
 end
 
 """
@@ -513,12 +613,18 @@ function decision_robustness(problem::DecisionProblem)
     rtol = _default_rtol(eltype(Q))
     tops = [maximum(view(Q, :, j)) for j in axes(Q, 2)]
     tols = [_tolerance(view(Q, :, j), 0, rtol) for j in axes(Q, 2)]
-    best = [states[j] => actions[findall(>=(tops[j] - tols[j]), view(Q, :, j))]
-            for j in axes(Q, 2)]
-    robust = [a
-              for (k, a) in enumerate(actions)
-              if all(Q[k, j] >= tops[j] - tols[j] for j in axes(Q, 2))]
-    losses = [a => maximum(tops[j] - Q[k, j] for j in axes(Q, 2))
-              for (k, a) in enumerate(actions)]
-    return (; best, robust, reversal=isempty(robust), losses)
+    best = [
+        states[j] => actions[findall(>=(tops[j] - tols[j]), view(Q, :, j))]
+            for j in axes(Q, 2)
+    ]
+    robust = [
+        a
+            for (k, a) in enumerate(actions)
+            if all(Q[k, j] >= tops[j] - tols[j] for j in axes(Q, 2))
+    ]
+    losses = [
+        a => maximum(tops[j] - Q[k, j] for j in axes(Q, 2))
+            for (k, a) in enumerate(actions)
+    ]
+    return (; best, robust, reversal = isempty(robust), losses)
 end

@@ -2,7 +2,7 @@
 # re-exported from another package is that package's to document, so it is skipped.
 # `Base.which` names the module that owns a binding; `parentmodule` would throw on
 # constants and `Union`s.
-function owned_undocumented(M; allow=Symbol[])
+function owned_undocumented(M; allow = Symbol[])
     return filter(n -> Base.which(M, n) === M && n ∉ allow, Base.Docs.undocumented_names(M))
 end
 
@@ -10,8 +10,10 @@ end
     @test isempty(owned_undocumented(DecisionAnalysis))
     # The check is not vacuous, and the names the ecosystem reserves are not defined.
     @test length(names(DecisionAnalysis)) > 60
-    for reserved in (:regret, :regrets, :compose, :otimes, :id, :mcopy, :delete, :braid,
-                     :dom, :codom)
+    for reserved in (
+            :regret, :regrets, :compose, :otimes, :id, :mcopy, :delete, :braid,
+            :dom, :codom,
+        )
         @test reserved ∉ names(DecisionAnalysis)
         @test !isdefined(DecisionAnalysis, reserved)
     end
@@ -24,7 +26,7 @@ end
 # package may contain a boxed variable.
 @testset "no closure writes to a captured variable" begin
     boxed = String[]
-    for name in names(DecisionAnalysis; all=true)
+    for name in names(DecisionAnalysis; all = true)
         isdefined(DecisionAnalysis, name) || continue
         f = getfield(DecisionAnalysis, name)
         f isa Function || continue
@@ -40,9 +42,13 @@ end
                 target = statement.args[1]
                 target isa Core.SlotNumber || continue
                 occursin("Core.Box", string(statement.args[2])) || continue
-                push!(boxed,
-                      string(method.name, " (", basename(string(method.file)), ":",
-                             method.line, "): ", code.slotnames[target.id]))
+                push!(
+                    boxed,
+                    string(
+                        method.name, " (", basename(string(method.file)), ":",
+                        method.line, "): ", code.slotnames[target.id]
+                    )
+                )
             end
         end
     end

@@ -37,9 +37,9 @@ What [`solve_program`](@ref) returns. Fields:
   `values` and `objective` are the rounded numbers, unverified), and for an
   `:infeasible` or `:unbounded` verdict of a floating-point optimiser.
 """
-struct ProgramSolution{T,V<:NamedTuple}
+struct ProgramSolution{T, V <: NamedTuple}
     status::Symbol
-    objective::Union{Nothing,T}
+    objective::Union{Nothing, T}
     values::V
     route::Symbol
     exact::Bool
@@ -50,8 +50,8 @@ function _supports_number_type(optimizer, ::Type{T}) where {T}
     opt = _MOI.instantiate(optimizer)
     F = _MOI.ScalarAffineFunction{T}
     return _MOI.supports_constraint(opt, F, _MOI.LessThan{T}) ||
-           _MOI.supports_constraint(opt, F, _MOI.EqualTo{T}) ||
-           _MOI.supports_constraint(opt, F, _MOI.GreaterThan{T})
+        _MOI.supports_constraint(opt, F, _MOI.EqualTo{T}) ||
+        _MOI.supports_constraint(opt, F, _MOI.GreaterThan{T})
 end
 
 function _status_symbol(status)
@@ -131,7 +131,7 @@ end
 # A typed copy of the matrix form, with its variables and rows in the same order
 # (a row with no finite bound has no constraint and the entry `nothing`). Building a fresh
 # twin leaves `prog.model` untouched and gives row handles in the order of `data.A`.
-function _typed_twin(data, ::Type{S}) where {S<:Real}
+function _typed_twin(data, ::Type{S}) where {S <: Real}
     m, n = size(data.A)
     twin = JuMP.GenericModel{S}()
     x = JuMP.@variable(twin, [1:n])
@@ -144,8 +144,8 @@ function _typed_twin(data, ::Type{S}) where {S<:Real}
     A = Matrix(data.A)
     rows = Any[]
     for i in 1:m
-        expr = sum(S(A[i, j]) * x[j] for j in 1:n if !iszero(A[i, j]); init=zero(S))
-        expr = expr + JuMP.GenericAffExpr{S,JuMP.GenericVariableRef{S}}(zero(S))
+        expr = sum(S(A[i, j]) * x[j] for j in 1:n if !iszero(A[i, j]); init = zero(S))
+        expr = expr + JuMP.GenericAffExpr{S, JuMP.GenericVariableRef{S}}(zero(S))
         lo, hi = data.b_lower[i], data.b_upper[i]
         if lo == hi
             push!(rows, JuMP.@constraint(twin, expr == S(lo)))
@@ -159,7 +159,7 @@ function _typed_twin(data, ::Type{S}) where {S<:Real}
             push!(rows, nothing)
         end
     end
-    objective = sum(S(data.c[j]) * x[j] for j in 1:n; init=zero(S)) + S(data.c_offset)
+    objective = sum(S(data.c[j]) * x[j] for j in 1:n; init = zero(S)) + S(data.c_offset)
     if data.sense == _MOI.MAX_SENSE
         JuMP.@objective(twin, Max, objective)
     elseif data.sense == _MOI.MIN_SENSE
@@ -215,12 +215,16 @@ _round_rational(x::Real, tol::Real) = rationalize(BigInt, Float64(x); tol)
 
 # The rounding tolerances tried, in order, on a floating-point solution of a rational
 # model. Trying several is sound because each rounding is verified exactly.
-const _ROUNDING_TOLS = (1e-8, 1e-10, 1e-12)
+const _ROUNDING_TOLS = (1.0e-8, 1.0e-10, 1.0e-12)
 function _rounding_tols(tol)
     tols = tol isa Real ? (tol,) : Tuple(tol)
     (!isempty(tols) && all(t -> t isa Real && t >= 0, tols)) ||
-        throw(ArgumentError("rounding_tol must be a nonnegative number or a non-empty " *
-                            "collection of them, got $tol"))
+        throw(
+        ArgumentError(
+            "rounding_tol must be a nonnegative number or a non-empty " *
+                "collection of them, got $tol"
+        )
+    )
     return tols
 end
 
@@ -232,17 +236,23 @@ end
 _value_of(lookup::AbstractDict, v::JuMP.AbstractVariableRef) = lookup[v]
 _value_of(lookup::AbstractDict, v::AbstractArray) = map(x -> _value_of(lookup, x), v)
 
-function _failed(prog::DecisionProgram{T}, status::Symbol, route::Symbol,
-                 exact::Bool) where {T}
-    return ProgramSolution{T,@NamedTuple{}}(status, nothing, (;), route, exact)
+function _failed(
+        prog::DecisionProgram{T}, status::Symbol, route::Symbol,
+        exact::Bool
+    ) where {T}
+    return ProgramSolution{T, @NamedTuple{}}(status, nothing, (;), route, exact)
 end
 
-function _solved(prog::DecisionProgram{T}, data, x::AbstractVector, route::Symbol,
-                 exact::Bool) where {T}
+function _solved(
+        prog::DecisionProgram{T}, data, x::AbstractVector, route::Symbol,
+        exact::Bool
+    ) where {T}
     xt = T <: AbstractFloat ? T.(x) : x
     values = _shape_values(prog, data, xt)
-    return ProgramSolution{T,typeof(values)}(:optimal, T(_objective_at(data, xt)), values,
-                                             route, exact)
+    return ProgramSolution{T, typeof(values)}(
+        :optimal, T(_objective_at(data, xt)), values,
+        route, exact
+    )
 end
 
 """
@@ -287,17 +297,23 @@ neither that type nor `Float64` throws an `ArgumentError`.
 `optimizer` is anything `JuMP.set_optimizer` accepts: an optimiser type or
 `JuMP.optimizer_with_attributes(...)`.
 """
-function solve_program(prog::DecisionProgram{T}; optimizer=nothing,
-                       rounding_tol=_ROUNDING_TOLS) where {T}
+function solve_program(
+        prog::DecisionProgram{T}; optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    ) where {T}
     tols = _rounding_tols(rounding_tol)
     data = JuMP.lp_matrix_data(prog.model)
     has_integrality = any(v -> JuMP.is_binary(v) || JuMP.is_integer(v), data.variables)
     rational = _is_exact(T)
     if optimizer === nothing
         has_integrality &&
-            throw(ArgumentError("the built-in simplex solves linear programmes only; " *
-                                "pass a mixed-integer optimiser (e.g. HiGHS.Optimizer) " *
-                                "for binary/integer models"))
+            throw(
+            ArgumentError(
+                "the built-in simplex solves linear programmes only; " *
+                    "pass a mixed-integer optimiser (e.g. HiGHS.Optimizer) " *
+                    "for binary/integer models"
+            )
+        )
         status, x = _solve_internal(data)
         status === :optimal || return _failed(prog, status, :internal, rational)
         return _solved(prog, data, x, :internal, rational)
@@ -310,17 +326,25 @@ function solve_program(prog::DecisionProgram{T}; optimizer=nothing,
         if rational
             defect = _primal_defect(data, x)
             defect === nothing ||
-                throw(ExactVerificationError(prog.name,
-                                             "the point returned by the exact " *
-                                             "optimiser is not feasible: $defect"))
+                throw(
+                ExactVerificationError(
+                    prog.name,
+                    "the point returned by the exact " *
+                        "optimiser is not feasible: $defect"
+                )
+            )
             optimising = data.sense != _MOI.FEASIBILITY_SENSE
             if optimising && JuMP.has_duals(twin)
                 y = T[r === nothing ? zero(T) : JuMP.dual(r) for r in rows]
                 (_dual_certifies(data, x, y) || _dual_certifies(data, x, -y)) ||
-                    throw(ExactVerificationError(prog.name,
-                                                 "the dual multipliers returned by the " *
-                                                 "exact optimiser do not certify " *
-                                                 "optimality"))
+                    throw(
+                    ExactVerificationError(
+                        prog.name,
+                        "the dual multipliers returned by the " *
+                            "exact optimiser do not certify " *
+                            "optimality"
+                    )
+                )
             end
         end
         return _solved(prog, data, x, route, rational)
@@ -331,7 +355,7 @@ function solve_program(prog::DecisionProgram{T}; optimizer=nothing,
         xf = Float64[JuMP.value(v) for v in xs]
         optimising = data.sense != _MOI.FEASIBILITY_SENSE
         yf = optimising && JuMP.has_duals(twin) ?
-             Float64[r === nothing ? 0.0 : JuMP.dual(r) for r in rows] : nothing
+            Float64[r === nothing ? 0.0 : JuMP.dual(r) for r in rows] : nothing
         for tol in tols
             x = T[_round_rational(v, tol) for v in xf]
             _primal_defect(data, x) === nothing || continue
@@ -345,8 +369,12 @@ function solve_program(prog::DecisionProgram{T}; optimizer=nothing,
         x = T[_round_rational(v, first(tols)) for v in xf]
         return _solved(prog, data, x, :float_optimizer, false)
     end
-    return throw(ArgumentError("the optimiser supports linear constraints neither in the " *
-                               "model's number type $T nor in Float64"))
+    return throw(
+        ArgumentError(
+            "the optimiser supports linear constraints neither in the " *
+                "model's number type $T nor in Float64"
+        )
+    )
 end
 
 # Clean-up of a rounded point that should lie in the probability simplex: negative
@@ -360,7 +388,7 @@ end
 # The same for every column of a matrix that should be column-stochastic.
 function _clean_columns(G::AbstractMatrix)
     H = max.(G, zero(eltype(G)))
-    s = sum(H; dims=1)
+    s = sum(H; dims = 1)
     any(iszero, s) && return nothing
     return H ./ s
 end

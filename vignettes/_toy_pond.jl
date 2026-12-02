@@ -20,8 +20,10 @@ end
 
 # Uncertain parameters come from one row of the draws.
 function DecisionAnalysis.with_parameters(pond::ToyPond, θ)
-    return ToyPond(; newts=θ.newts, contact=θ.contact, open=θ.habitat == "open",
-                   action=pond.action, weeks=pond.weeks)
+    return ToyPond(;
+        newts = θ.newts, contact = θ.contact, open = θ.habitat == "open",
+        action = pond.action, weeks = pond.weeks
+    )
 end
 
 # An action is an intervention in week 3:
@@ -32,8 +34,10 @@ end
 #            infected newt caught, and 12% of the uninfected ones (false positives).
 function DecisionAnalysis.apply_action(pond::ToyPond, action::Symbol)
     action in (:none, :treat, :remove) || throw(ArgumentError("unknown action $action"))
-    return ToyPond(; newts=pond.newts, contact=pond.contact, open=pond.open, action,
-                   weeks=pond.weeks)
+    return ToyPond(;
+        newts = pond.newts, contact = pond.contact, open = pond.open, action,
+        weeks = pond.weeks
+    )
 end
 
 binomial(rng::AbstractRNG, n::Integer, p::Real) = count(_ -> rand(rng) < p, 1:n)
@@ -49,7 +53,7 @@ function DecisionAnalysis.simulate(pond::ToyPond; rng::AbstractRNG)
             handled = caught_S + caught_I
             if pond.action === :treat
                 dead_S, dead_I = binomial(rng, caught_S, 0.08),
-                                 binomial(rng, caught_I, 0.08)
+                    binomial(rng, caught_I, 0.08)
                 S += (caught_I - dead_I) - dead_S
                 I -= caught_I
             else
@@ -65,21 +69,25 @@ function DecisionAnalysis.simulate(pond::ToyPond; rng::AbstractRNG)
         S += recoveries - infections
         I += infections - deaths - recoveries
     end
-    return (; uninfected=S, infected=I, handled)
+    return (; uninfected = S, infected = I, handled)
 end
 
 # The named outcomes of a run: counts of animals, not utilities.
 function DecisionAnalysis.outcome(run::NamedTuple)
-    return (; uninfected=run.uninfected,
-            infected=run.infected,
-            alive=run.uninfected + run.infected,
-            handled=run.handled)
+    return (;
+        uninfected = run.uninfected,
+        infected = run.infected,
+        alive = run.uninfected + run.infected,
+        handled = run.handled,
+    )
 end
 
 "Draws of the uncertain parameters: an illustrative prior, not an estimate."
 function toy_draws(rng::AbstractRNG, n::Integer)
-    return (; contact=exp.(log(0.45) .+ 0.7 .* randn(rng, n)), newts=rand(rng, 30:120, n),
-            habitat=[rand(rng) < 0.35 ? "open" : "shaded" for _ in 1:n])
+    return (;
+        contact = exp.(log(0.45) .+ 0.7 .* randn(rng, n)), newts = rand(rng, 30:120, n),
+        habitat = [rand(rng) < 0.35 ? "open" : "shaded" for _ in 1:n],
+    )
 end
 
 const TOY_ACTIONS = [:none, :treat, :remove]

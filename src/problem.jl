@@ -37,48 +37,72 @@ julia> first_choice(decide(p, MaxExpectedUtility()))
 :act
 ```
 """
-struct DecisionProblem{T<:Real,B<:AbstractBelief,S}
-    payoff::PayoffTable{T,S}
+struct DecisionProblem{T <: Real, B <: AbstractBelief, S}
+    payoff::PayoffTable{T, S}
     belief::B
     feasible::Vector{Bool}
-    baseline::Union{Nothing,Symbol}
-    function DecisionProblem(payoff::PayoffTable{T,S}, belief::B, feasible::Vector{Bool},
-                             baseline::Union{Nothing,Symbol}=nothing) where {T,S,
-                                                                             B<:AbstractBelief}
+    baseline::Union{Nothing, Symbol}
+    function DecisionProblem(
+            payoff::PayoffTable{T, S}, belief::B, feasible::Vector{Bool},
+            baseline::Union{Nothing, Symbol} = nothing
+        ) where {
+            T, S,
+            B <: AbstractBelief,
+        }
         _check_belief(payoff, belief)
         baseline === nothing || baseline in payoff.actions ||
             throw(InvalidBaselineError(baseline, payoff.actions))
         length(feasible) == size(payoff, 1) ||
-            throw(ArgumentError("the feasibility mask has length $(length(feasible)) " *
-                                "for $(size(payoff, 1)) actions"))
+            throw(
+            ArgumentError(
+                "the feasibility mask has length $(length(feasible)) " *
+                    "for $(size(payoff, 1)) actions"
+            )
+        )
         any(feasible) ||
-            throw(NoFeasibleActionError("the feasibility filter leaves none of the " *
-                                        "actions $(payoff.actions)"))
-        return new{T,B,S}(payoff, belief, feasible, baseline)
+            throw(
+            NoFeasibleActionError(
+                "the feasibility filter leaves none of the " *
+                    "actions $(payoff.actions)"
+            )
+        )
+        return new{T, B, S}(payoff, belief, feasible, baseline)
     end
 end
 
 function Base.:(==)(a::DecisionProblem, b::DecisionProblem)
     return a.payoff == b.payoff && a.belief == b.belief && a.feasible == b.feasible &&
-           a.baseline == b.baseline
+        a.baseline == b.baseline
 end
 function Base.hash(p::DecisionProblem, h::UInt)
     return hash(p.baseline, hash(p.feasible, hash(p.belief, hash(p.payoff, hash(:DP, h)))))
 end
 
-function DecisionProblem(payoff::PayoffTable, belief::AbstractBelief; feasible=nothing,
-                         baseline::Union{Nothing,Symbol,AbstractString}=nothing)
-    return DecisionProblem(payoff, belief, _feasibility_mask(payoff, feasible),
-                           baseline === nothing ? nothing : Symbol(baseline))
+function DecisionProblem(
+        payoff::PayoffTable, belief::AbstractBelief; feasible = nothing,
+        baseline::Union{Nothing, Symbol, AbstractString} = nothing
+    )
+    return DecisionProblem(
+        payoff, belief, _feasibility_mask(payoff, feasible),
+        baseline === nothing ? nothing : Symbol(baseline)
+    )
 end
 
-function DecisionProblem(payoff::PayoffTable, probabilities::AbstractVector{<:Real};
-                         feasible=nothing, baseline=nothing)
+function DecisionProblem(
+        payoff::PayoffTable, probabilities::AbstractVector{<:Real};
+        feasible = nothing, baseline = nothing
+    )
     length(probabilities) == size(payoff, 2) ||
-        throw(InvalidBeliefError("$(length(probabilities)) probabilities for the " *
-                                 "$(size(payoff, 2)) states of the payoff table"))
-    return DecisionProblem(payoff, FiniteBelief(payoff.states, probabilities); feasible,
-                           baseline)
+        throw(
+        InvalidBeliefError(
+            "$(length(probabilities)) probabilities for the " *
+                "$(size(payoff, 2)) states of the payoff table"
+        )
+    )
+    return DecisionProblem(
+        payoff, FiniteBelief(payoff.states, probabilities); feasible,
+        baseline
+    )
 end
 
 _feasibility_mask(payoff::PayoffTable, ::Nothing) = fill(true, size(payoff, 1))
@@ -90,22 +114,34 @@ function _feasibility_mask(payoff::PayoffTable, keep)
     wanted = _labels(keep)
     for a in wanted
         a in payoff.actions ||
-            throw(ArgumentError("feasible action $a is not among the actions " *
-                                "$(payoff.actions)"))
+            throw(
+            ArgumentError(
+                "feasible action $a is not among the actions " *
+                    "$(payoff.actions)"
+            )
+        )
     end
     return Bool[a in wanted for a in payoff.actions]
 end
 
-function _check_belief(payoff::PayoffTable, b::Union{FiniteBelief,SampleBelief,CredalSet})
+function _check_belief(payoff::PayoffTable, b::Union{FiniteBelief, SampleBelief, CredalSet})
     b.states == payoff.states ||
-        throw(LabelMismatchError("states of the belief against the payoff table",
-                                 payoff.states, b.states))
+        throw(
+        LabelMismatchError(
+            "states of the belief against the payoff table",
+            payoff.states, b.states
+        )
+    )
     return nothing
 end
-function _check_belief(payoff::PayoffTable, b::Union{PointBelief,ScenarioSet})
+function _check_belief(payoff::PayoffTable, b::Union{PointBelief, ScenarioSet})
     issubset(state_labels(b), payoff.states) ||
-        throw(LabelMismatchError("states of the belief against the payoff table",
-                                 payoff.states, state_labels(b)))
+        throw(
+        LabelMismatchError(
+            "states of the belief against the payoff table",
+            payoff.states, state_labels(b)
+        )
+    )
     return nothing
 end
 
@@ -147,23 +183,31 @@ function restrict_scenarios(p::DecisionProblem, states)
     cols = findall(in(wanted_set), p.payoff.states)
     isempty(cols) && throw(ArgumentError("the scenario subset is empty"))
     payoff = _subtable(p.payoff, :, cols)
-    return DecisionProblem(payoff, _restrict_belief(p.belief, p.payoff.states, cols),
-                           p.feasible, p.baseline)
+    return DecisionProblem(
+        payoff, _restrict_belief(p.belief, p.payoff.states, cols),
+        p.feasible, p.baseline
+    )
 end
 
 function _condition(probabilities::AbstractVector, cols)
     mass = sum(probabilities[cols])
     iszero(mass) &&
-        throw(ArgumentError("a belief gives the scenario subset probability zero and " *
-                            "cannot be conditioned on it"))
+        throw(
+        ArgumentError(
+            "a belief gives the scenario subset probability zero and " *
+                "cannot be conditioned on it"
+        )
+    )
     return [_div(probabilities[c], mass) for c in cols]
 end
 function _restrict_belief(b::FiniteBelief, states, cols)
     return FiniteBelief(states[cols], _condition(b.probabilities, cols))
 end
 function _restrict_belief(b::SampleBelief, states, cols)
-    return SampleBelief(states[cols], map(c -> c[cols], b.draws),
-                        _condition(b.weights, cols))
+    return SampleBelief(
+        states[cols], map(c -> c[cols], b.draws),
+        _condition(b.weights, cols)
+    )
 end
 function _restrict_belief(b::CredalSet, states, cols)
     return CredalSet(states[cols], [_condition(q, cols) for q in b.points])
@@ -180,9 +224,12 @@ function _restrict_belief(b::PointBelief, states, cols)
     return b
 end
 
-function _baseline_row(p::DecisionProblem, operation::Symbol)
-    p.baseline === nothing && throw(MissingBaselineError(operation))
-    return findfirst(==(p.baseline), p.payoff.actions)
+function _baseline_row(p::DecisionProblem, operation::Symbol)::Int
+    base = p.baseline
+    base === nothing && throw(MissingBaselineError(operation))
+    row = findfirst(==(base), p.payoff.actions)
+    row === nothing && throw(InvalidBaselineError(base, p.payoff.actions))
+    return row
 end
 
 """
@@ -262,65 +309,77 @@ function expected_gain_over_baseline(p::DecisionProblem)
     return _expected_gain(p.belief, p, G)
 end
 
-function _expected_gain(::Union{FiniteBelief,SampleBelief,PointBelief}, p::DecisionProblem,
-                        G)
+function _expected_gain(
+        ::Union{FiniteBelief, SampleBelief, PointBelief}, p::DecisionProblem,
+        G
+    )
     return G * _prior(p, :expected_gain_over_baseline)
 end
 function _expected_gain(b::CredalSet, ::DecisionProblem, G)
     E = reduce(hcat, [G * q for q in b.points])
-    return (lower=vec(minimum(E; dims=2)), upper=vec(maximum(E; dims=2)))
+    return (lower = vec(minimum(E; dims = 2)), upper = vec(maximum(E; dims = 2)))
 end
 function _expected_gain(b::ScenarioSet, p::DecisionProblem, G)
     cols = findall(in(b.states), p.payoff.states)
-    return (lower=vec(minimum(view(G, :, cols); dims=2)),
-            upper=vec(maximum(view(G, :, cols); dims=2)))
+    return (
+        lower = vec(minimum(view(G, :, cols); dims = 2)),
+        upper = vec(maximum(view(G, :, cols); dims = 2)),
+    )
 end
 
 # Internal view of a problem: the payoff matrix of the feasible actions over the
 # columns that the belief ranges over, and the prior vectors over those columns
 # (`nothing` for a scenario set, which has none).
-struct _View{M<:AbstractMatrix,P}
+struct _View{M <: AbstractMatrix, P}
     Q::M
     priors::P
     form::Symbol
 end
 
-function _view(p::DecisionProblem{T,<:FiniteBelief}) where {T}
+function _view(p::DecisionProblem{T, <:FiniteBelief}) where {T}
     return _View(_feasible_Q(p), [p.belief.probabilities], :FiniteBelief)
 end
-function _view(p::DecisionProblem{T,<:SampleBelief}) where {T}
+function _view(p::DecisionProblem{T, <:SampleBelief}) where {T}
     return _View(_feasible_Q(p), [p.belief.weights], :SampleBelief)
 end
-function _view(p::DecisionProblem{T,<:CredalSet}) where {T}
+function _view(p::DecisionProblem{T, <:CredalSet}) where {T}
     return _View(_feasible_Q(p), p.belief.points, :CredalSet)
 end
-function _view(p::DecisionProblem{T,ScenarioSet}) where {T}
+function _view(p::DecisionProblem{T, ScenarioSet}) where {T}
     cols = findall(in(p.belief.states), p.payoff.states)
     return _View(p.payoff.Q[p.feasible, cols], nothing, :ScenarioSet)
 end
-function _view(p::DecisionProblem{T,PointBelief}) where {T}
+function _view(p::DecisionProblem{T, PointBelief}) where {T}
     cols = findall(==(p.belief.state), p.payoff.states)
     return _View(p.payoff.Q[p.feasible, cols], [[1]], :PointBelief)
 end
 
 # The single prior of a problem, over all states of the table; throws for a form that
 # has none. `operation` names the caller in the error.
-function _prior(p::DecisionProblem{T,<:FiniteBelief}, ::Symbol) where {T}
+function _prior(p::DecisionProblem{T, <:FiniteBelief}, ::Symbol) where {T}
     return p.belief.probabilities
 end
-function _prior(p::DecisionProblem{T,<:SampleBelief}, ::Symbol) where {T}
+function _prior(p::DecisionProblem{T, <:SampleBelief}, ::Symbol) where {T}
     return p.belief.weights
 end
-function _prior(p::DecisionProblem{T,PointBelief}, ::Symbol) where {T}
+function _prior(p::DecisionProblem{T, PointBelief}, ::Symbol) where {T}
     return Int[s == p.belief.state for s in p.payoff.states]
 end
-function _prior(p::DecisionProblem{T,<:CredalSet}, operation::Symbol) where {T}
-    return throw(BeliefFormError(operation, :CredalSet,
-                                 "it needs a single prior; use robust_evpi or robust_evsi, " *
-                                 "or build the problem from one member of the set"))
+function _prior(p::DecisionProblem{T, <:CredalSet}, operation::Symbol) where {T}
+    return throw(
+        BeliefFormError(
+            operation, :CredalSet,
+            "it needs a single prior; use robust_evpi or robust_evsi, " *
+                "or build the problem from one member of the set"
+        )
+    )
 end
-function _prior(p::DecisionProblem{T,ScenarioSet}, operation::Symbol) where {T}
-    return throw(BeliefFormError(operation, :ScenarioSet,
-                                 "a scenario set carries no probabilities; supply a " *
-                                 "FiniteBelief"))
+function _prior(p::DecisionProblem{T, ScenarioSet}, operation::Symbol) where {T}
+    return throw(
+        BeliefFormError(
+            operation, :ScenarioSet,
+            "a scenario set carries no probabilities; supply a " *
+                "FiniteBelief"
+        )
+    )
 end

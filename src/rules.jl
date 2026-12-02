@@ -59,16 +59,20 @@ one. Named instances: [`maximin_metric`](@ref), [`maximax_metric`](@ref),
 [`hurwicz_metric`](@ref), [`laplace_metric`](@ref) and
 [`minimax_regret_metric`](@ref).
 """
-struct RobustnessMetric{A<:AbstractAggregator,X<:AbstractTransform,
-                        S<:Union{Nothing,Vector{Symbol}}}
+struct RobustnessMetric{
+        A <: AbstractAggregator, X <: AbstractTransform,
+        S <: Union{Nothing, Vector{Symbol}},
+    }
     summary::A
     transform::X
     scenarios::S
 end
 
-function RobustnessMetric(summary::AbstractAggregator;
-                          transform::AbstractTransform=IdentityTransform(),
-                          scenarios=nothing)
+function RobustnessMetric(
+        summary::AbstractAggregator;
+        transform::AbstractTransform = IdentityTransform(),
+        scenarios = nothing
+    )
     subset = scenarios === nothing ? nothing : _labels(scenarios)
     return RobustnessMetric(summary, transform, subset)
 end
@@ -103,14 +107,14 @@ end
 
 The worst payoff over the scenarios: `RobustnessMetric(WorstCase())`.
 """
-maximin_metric(; scenarios=nothing) = RobustnessMetric(WorstCase(); scenarios)
+maximin_metric(; scenarios = nothing) = RobustnessMetric(WorstCase(); scenarios)
 
 """
     maximax_metric(; scenarios=nothing)
 
 The best payoff over the scenarios: `RobustnessMetric(BestCase())`.
 """
-maximax_metric(; scenarios=nothing) = RobustnessMetric(BestCase(); scenarios)
+maximax_metric(; scenarios = nothing) = RobustnessMetric(BestCase(); scenarios)
 
 """
     hurwicz_metric(α; scenarios=nothing)
@@ -118,14 +122,14 @@ maximax_metric(; scenarios=nothing) = RobustnessMetric(BestCase(); scenarios)
 The optimism-pessimism mix `α · best + (1 − α) · worst` over the scenarios:
 `RobustnessMetric(Hurwicz(α))`.
 """
-hurwicz_metric(α::Real; scenarios=nothing) = RobustnessMetric(Hurwicz(α); scenarios)
+hurwicz_metric(α::Real; scenarios = nothing) = RobustnessMetric(Hurwicz(α); scenarios)
 
 """
     laplace_metric(; scenarios=nothing)
 
 The unweighted mean payoff over the scenarios: `RobustnessMetric(Laplace())`.
 """
-laplace_metric(; scenarios=nothing) = RobustnessMetric(Laplace(); scenarios)
+laplace_metric(; scenarios = nothing) = RobustnessMetric(Laplace(); scenarios)
 
 """
     minimax_regret_metric(; scenarios=nothing)
@@ -133,8 +137,8 @@ laplace_metric(; scenarios=nothing) = RobustnessMetric(Laplace(); scenarios)
 The largest regret over the scenarios:
 `RobustnessMetric(WorstCase(); transform=RegretTransform())`. Lower is better.
 """
-function minimax_regret_metric(; scenarios=nothing)
-    return RobustnessMetric(WorstCase(); transform=RegretTransform(), scenarios)
+function minimax_regret_metric(; scenarios = nothing)
+    return RobustnessMetric(WorstCase(); transform = RegretTransform(), scenarios)
 end
 
 # Selectors
@@ -163,7 +167,7 @@ struct Optimize <: AbstractSelector end
 Choose every action whose score is at least `level` (for utilities) or at most
 `level` (for losses). The chosen set may be empty.
 """
-struct Threshold{T<:Real} <: AbstractSelector
+struct Threshold{T <: Real} <: AbstractSelector
     level::T
 end
 
@@ -195,20 +199,24 @@ The named rules are instances: [`MaxExpectedUtility`](@ref), [`Maximin`](@ref),
 `DecisionRule(CVaR(0.1))` or
 `DecisionRule(Expectation(); transform=RegretTransform())`.
 """
-struct DecisionRule{M<:RobustnessMetric,S<:AbstractSelector} <: AbstractRule
+struct DecisionRule{M <: RobustnessMetric, S <: AbstractSelector} <: AbstractRule
     name::Symbol
     metric::M
     selector::S
 end
 
-function DecisionRule(metric::RobustnessMetric; selector::AbstractSelector=Optimize(),
-                      name::Symbol=:DecisionRule)
+function DecisionRule(
+        metric::RobustnessMetric; selector::AbstractSelector = Optimize(),
+        name::Symbol = :DecisionRule
+    )
     return DecisionRule(name, metric, selector)
 end
 
-function DecisionRule(summary::AbstractAggregator;
-                      transform::AbstractTransform=IdentityTransform(), scenarios=nothing,
-                      selector::AbstractSelector=Optimize(), name::Symbol=:DecisionRule)
+function DecisionRule(
+        summary::AbstractAggregator;
+        transform::AbstractTransform = IdentityTransform(), scenarios = nothing,
+        selector::AbstractSelector = Optimize(), name::Symbol = :DecisionRule
+    )
     return DecisionRule(name, RobustnessMetric(summary; transform, scenarios), selector)
 end
 
@@ -218,7 +226,7 @@ end
 Maximise expected utility under a single prior: `DecisionRule(Expectation())`. The
 chosen actions are the Bayes actions.
 """
-MaxExpectedUtility() = DecisionRule(Expectation(); name=:MaxExpectedUtility)
+MaxExpectedUtility() = DecisionRule(Expectation(); name = :MaxExpectedUtility)
 
 """
     Maximin()
@@ -226,7 +234,7 @@ MaxExpectedUtility() = DecisionRule(Expectation(); name=:MaxExpectedUtility)
 Maximise the worst payoff over states (Wald): `DecisionRule(WorstCase())`.
 Probabilities are ignored.
 """
-Maximin() = DecisionRule(WorstCase(); name=:Maximin)
+Maximin() = DecisionRule(WorstCase(); name = :Maximin)
 
 """
     Maximax()
@@ -234,7 +242,7 @@ Maximin() = DecisionRule(WorstCase(); name=:Maximin)
 Maximise the best payoff over states: `DecisionRule(BestCase())`. Probabilities are
 ignored.
 """
-Maximax() = DecisionRule(BestCase(); name=:Maximax)
+Maximax() = DecisionRule(BestCase(); name = :Maximax)
 
 """
     MinimaxRegret()
@@ -252,7 +260,7 @@ feasibility filter changes the menu in the same way. The result of
 `details.menu_dependent == true`, and a [`DecisionReport`](@ref) repeats it.
 """
 function MinimaxRegret()
-    return DecisionRule(WorstCase(); transform=RegretTransform(), name=:MinimaxRegret)
+    return DecisionRule(WorstCase(); transform = RegretTransform(), name = :MinimaxRegret)
 end
 
 """
@@ -262,7 +270,7 @@ Maximise the lower expectation over a [`CredalSet`](@ref) (Gilboa and Schmeidler
 maxmin expected utility): `DecisionRule(LowerExpectation())`. Only the generating
 points of the set are needed.
 """
-GammaMaximin() = DecisionRule(LowerExpectation(); name=:GammaMaximin)
+GammaMaximin() = DecisionRule(LowerExpectation(); name = :GammaMaximin)
 
 """
     Satisfice(threshold; aggregator=Expectation(), transform=IdentityTransform())
@@ -274,10 +282,14 @@ when it is at most `threshold`. The chosen set lists all accepted actions in tab
 order, the first choice is the first of them, and the set is empty (first choice
 `nothing`) when no action is good enough.
 """
-function Satisfice(threshold::Real; aggregator::AbstractAggregator=Expectation(),
-                   transform::AbstractTransform=IdentityTransform())
-    return DecisionRule(aggregator; transform, selector=Threshold(threshold),
-                        name=:Satisfice)
+function Satisfice(
+        threshold::Real; aggregator::AbstractAggregator = Expectation(),
+        transform::AbstractTransform = IdentityTransform()
+    )
+    return DecisionRule(
+        aggregator; transform, selector = Threshold(threshold),
+        name = :Satisfice
+    )
 end
 
 """
@@ -353,7 +365,7 @@ objective and strictly better on one. All objectives are utilities (higher is
 better). The result's `scores` is the matrix of scores, rows = actions and columns =
 objectives.
 """
-struct ParetoFront{A<:AbstractAggregator} <: AbstractRule
+struct ParetoFront{A <: AbstractAggregator} <: AbstractRule
     aggregator::A
 end
 ParetoFront() = ParetoFront(Expectation())
@@ -383,7 +395,7 @@ chosen, and renders as a Markdown or HTML table in a notebook or a Quarto docume
 
 [`first_choice`](@ref) gives the deterministic single choice.
 """
-struct DecisionResult{R<:AbstractRule,S,D<:NamedTuple}
+struct DecisionResult{R <: AbstractRule, S, D <: NamedTuple}
     rule::R
     actions::Vector{Symbol}
     scores::S
@@ -401,7 +413,7 @@ only for [`Satisfice`](@ref)). Tied actions are never broken at random.
 """
 first_choice(r::DecisionResult) = isempty(r.chosen) ? nothing : first(r.chosen)
 
-_tolerance(x, atol::Real, rtol::Real) = max(atol, rtol * maximum(abs, x; init=zero(rtol)))
+_tolerance(x, atol::Real, rtol::Real) = max(atol, rtol * maximum(abs, x; init = zero(rtol)))
 
 function _select(::Optimize, scores::AbstractVector, sense::Symbol, tol::Real)
     if sense === :max
@@ -413,7 +425,7 @@ function _select(::Optimize, scores::AbstractVector, sense::Symbol, tol::Real)
 end
 function _select(sel::Threshold, scores::AbstractVector, sense::Symbol, tol::Real)
     return sense === :max ? findall(>=(sel.level - tol), scores) :
-           findall(<=(sel.level + tol), scores)
+        findall(<=(sel.level + tol), scores)
 end
 
 """
@@ -461,58 +473,68 @@ julia> r = decide(p, MinimaxRegret()); (r.scores, r.chosen)
 ([102, 42, 48], [:levee])
 ```
 """
-function decide(problem::DecisionProblem, rule::DecisionRule; atol::Real=0,
-                rtol::Union{Nothing,Real}=nothing)
+function decide(
+        problem::DecisionProblem, rule::DecisionRule; atol::Real = 0,
+        rtol::Union{Nothing, Real} = nothing
+    )
     scores = robustness(problem, rule.metric)
     rtol_eff = rtol === nothing ? _default_rtol(eltype(scores)) : rtol
     sense = _sense(rule.metric)
     idx = _select(rule.selector, scores, sense, _tolerance(scores, atol, rtol_eff))
     actions = feasible_actions(problem)
     details = rule.metric.transform isa IdentityTransform ? (;) :
-              (; menu_dependent=true, note=_MENU_NOTE)
+        (; menu_dependent = true, note = _MENU_NOTE)
     if problem.belief isa SampleBelief &&
-       rule.metric.summary isa Union{WorstCase,BestCase,Hurwicz}
-        details = merge(details, (; sample_dependent=true, sample_note=_SAMPLE_NOTE))
+            rule.metric.summary isa Union{WorstCase, BestCase, Hurwicz}
+        details = merge(details, (; sample_dependent = true, sample_note = _SAMPLE_NOTE))
     end
     return DecisionResult(rule, actions, scores, actions[idx], sense, details)
 end
 
 # Attached to the result of a state-wise rule applied to a sample.
 const _SAMPLE_NOTE = "The worst and best cases are taken over the draws in the " *
-                     "sample, whatever their weights, so this score depends on which " *
-                     "draws were sampled: a larger sample can only make the worst " *
-                     "case worse and the best case better."
+    "sample, whatever their weights, so this score depends on which " *
+    "draws were sampled: a larger sample can only make the worst " *
+    "case worse and the best case better."
 
 # Attached to the result of every regret-based rule.
 const _MENU_NOTE = "Regret is measured against the best feasible action in each " *
-                   "state, so this rule depends on the menu of actions: adding or " *
-                   "removing an action, even one that is never chosen, can change " *
-                   "the choice (independence of irrelevant alternatives fails)."
+    "state, so this rule depends on the menu of actions: adding or " *
+    "removing an action, even one that is never chosen, can change " *
+    "the choice (independence of irrelevant alternatives fails)."
 
 # Expected utility of each feasible action at each generating point of the belief.
 function _expectation_matrix(problem::DecisionProblem, rule::AbstractRule)
     v = _view(problem)
     v.priors === nothing &&
-        throw(BeliefFormError(_rule_name(rule), v.form,
-                              "a scenario set carries no probabilities; supply a " *
-                              "CredalSet"))
+        throw(
+        BeliefFormError(
+            _rule_name(rule), v.form,
+            "a scenario set carries no probabilities; supply a " *
+                "CredalSet"
+        )
+    )
     return _expectations(v.Q, v.priors), v
 end
 
-function decide(problem::DecisionProblem, rule::IntervalDominance; atol::Real=0,
-                rtol::Union{Nothing,Real}=nothing)
+function decide(
+        problem::DecisionProblem, rule::IntervalDominance; atol::Real = 0,
+        rtol::Union{Nothing, Real} = nothing
+    )
     E, _ = _expectation_matrix(problem, rule)
     rtol_eff = rtol === nothing ? _default_rtol(eltype(E)) : rtol
-    lower = vec(minimum(E; dims=2))
-    upper = vec(maximum(E; dims=2))
+    lower = vec(minimum(E; dims = 2))
+    upper = vec(maximum(E; dims = 2))
     tol = _tolerance(E, atol, rtol_eff)
     idx = findall(>=(maximum(lower) - tol), upper)
     actions = feasible_actions(problem)
     return DecisionResult(rule, actions, nothing, actions[idx], :max, (; lower, upper))
 end
 
-function decide(problem::DecisionProblem, rule::Maximal; atol::Real=0,
-                rtol::Union{Nothing,Real}=nothing)
+function decide(
+        problem::DecisionProblem, rule::Maximal; atol::Real = 0,
+        rtol::Union{Nothing, Real} = nothing
+    )
     E, _ = _expectation_matrix(problem, rule)
     rtol_eff = rtol === nothing ? _default_rtol(eltype(E)) : rtol
     tol = _tolerance(E, atol, rtol_eff)
@@ -535,8 +557,10 @@ end
 # generating points (`nothing` when not admitted) and `exact` says whether the yes or no
 # is an exact statement. For an exact problem and a zero tolerance, a yes is returned
 # only with weights that pass `_optimal_under`, whatever solved the programme.
-function _eadmissible_witness(E::AbstractMatrix, a::Int; tol::Real=0, optimizer=nothing,
-                              rounding_tol=_ROUNDING_TOLS)
+function _eadmissible_witness(
+        E::AbstractMatrix, a::Int; tol::Real = 0, optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     sol = solve_program(_eadmissibility_program(E, a); optimizer, rounding_tol)
     sol.status === :optimal || throw(LinearProgramError(:e_admissibility, sol.status))
     slack, λ = sol.objective, sol.values.λ
@@ -549,44 +573,54 @@ function _eadmissible_witness(E::AbstractMatrix, a::Int; tol::Real=0, optimizer=
     if sol.exact
         slack >= 0 || return false, nothing, true, sol.route
         _optimal_under(Eb, λ, a) ||
-            throw(ExactVerificationError(:e_admissibility,
-                                         "the weights found for action $a do not make " *
-                                         "it optimal under their mixture"))
+            throw(
+            ExactVerificationError(
+                :e_admissibility,
+                "the weights found for action $a do not make " *
+                    "it optimal under their mixture"
+            )
+        )
         return true, λ, true, sol.route
     end
     # A rounded floating-point solution that was not certified optimal. A yes needs
     # only a witness, so clean the weights up and check them exactly.
     w = _clean_weights(λ)
     w !== nothing && _optimal_under(Eb, w, a) && return true, w, true, sol.route
-    if slack < -1e-6 * max(1, maximum(abs, Eb))
+    if slack < -1.0e-6 * max(1, maximum(abs, Eb))
         # A "no" from a floating-point optimiser is exact once a mixed action that
         # strictly beats `a` at every generating point passes the exact check.
         certified = _mixed_dominator(E, a; optimizer, rounding_tol) !== nothing
         return false, nothing, certified, sol.route
     end
-    return throw(ExactVerificationError(:e_admissibility,
-                                        "the floating-point optimiser reports action $a " *
-                                        "E-admissible to its tolerance, but the rounded " *
-                                        "weights do not make it exactly optimal"))
+    return throw(
+        ExactVerificationError(
+            :e_admissibility,
+            "the floating-point optimiser reports action $a " *
+                "E-admissible to its tolerance, but the rounded " *
+                "weights do not make it exactly optimal"
+        )
+    )
 end
 
-function decide(problem::DecisionProblem, rule::EAdmissible; atol::Real=0,
-                rtol::Union{Nothing,Real}=nothing, optimizer=nothing,
-                rounding_tol=_ROUNDING_TOLS)
+function decide(
+        problem::DecisionProblem, rule::EAdmissible; atol::Real = 0,
+        rtol::Union{Nothing, Real} = nothing, optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     E, v = _expectation_matrix(problem, rule)
     rtol_eff = rtol === nothing ? _default_rtol(eltype(E)) : rtol
     tol = _tolerance(E, atol, rtol_eff)
     T = eltype(E)
     actions = feasible_actions(problem)
     idx = Int[]
-    witnesses = Dict{Symbol,Vector}()
-    weights = Dict{Symbol,Vector}()
-    exact = Dict{Symbol,Bool}()
+    witnesses = Dict{Symbol, Vector}()
+    weights = Dict{Symbol, Vector}()
+    exact = Dict{Symbol, Bool}()
     route = :internal
     # An action that is not maximal is strictly beaten at every generating point by
     # another action, hence under every prior of the set, so it is not E-admissible
     # (Lean `isMixedDominated_of_not_isMaximal`) and no programme is solved for it.
-    dominated_by = Dict{Symbol,Symbol}()
+    dominated_by = Dict{Symbol, Symbol}()
     strict = _is_exact(T) && iszero(tol)
     for a in axes(E, 1)
         b = findfirst(b -> all(k -> E[b, k] - E[a, k] > tol, axes(E, 2)), axes(E, 1))
@@ -595,54 +629,76 @@ function decide(problem::DecisionProblem, rule::EAdmissible; atol::Real=0,
             exact[actions[a]] = strict
             continue
         end
-        admitted, λ, sure, route = _eadmissible_witness(E, a; tol, optimizer,
-                                                        rounding_tol)
+        admitted, λ, sure, route = _eadmissible_witness(
+            E, a; tol, optimizer,
+            rounding_tol
+        )
         exact[actions[a]] = sure
         admitted || continue
         push!(idx, a)
-        witnesses[actions[a]] = [_from_big(T,
-                                           sum(λ[k] * v.priors[k][j] for k in eachindex(λ)))
-                                 for j in axes(v.Q, 2)]
+        witnesses[actions[a]] = [
+            _from_big(
+                T,
+                sum(λ[k] * v.priors[k][j] for k in eachindex(λ))
+            )
+                for j in axes(v.Q, 2)
+        ]
         weights[actions[a]] = _from_big.(T, λ)
     end
-    return DecisionResult(rule, actions, nothing, actions[idx], :max,
-                          (; witnesses, weights, exact, route, dominated_by))
+    return DecisionResult(
+        rule, actions, nothing, actions[idx], :max,
+        (; witnesses, weights, exact, route, dominated_by)
+    )
 end
 
 # Rows of `S` not dominated by another row (all >=, one > by more than `tols[j]`).
 function _nondominated(S::AbstractMatrix, tols::AbstractVector{<:Real})
     function dominates(b, a)
         return all(j -> S[b, j] >= S[a, j] - tols[j], axes(S, 2)) &&
-               any(j -> S[b, j] > S[a, j] + tols[j], axes(S, 2))
+            any(j -> S[b, j] > S[a, j] + tols[j], axes(S, 2))
     end
     return findall(a -> !any(b -> dominates(b, a), axes(S, 1)), axes(S, 1))
 end
 
-function decide(problems::AbstractVector{<:DecisionProblem}, rule::ParetoFront;
-                objectives=nothing, atol::Real=0, rtol::Union{Nothing,Real}=nothing)
+function decide(
+        problems::AbstractVector{<:DecisionProblem}, rule::ParetoFront;
+        objectives = nothing, atol::Real = 0, rtol::Union{Nothing, Real} = nothing
+    )
     isempty(problems) && throw(ArgumentError("ParetoFront needs at least one objective"))
     actions = feasible_actions(first(problems))
     for p in problems
         feasible_actions(p) == actions ||
-            throw(LabelMismatchError("feasible actions of the objectives of a Pareto " *
-                                     "front", actions, feasible_actions(p)))
+            throw(
+            LabelMismatchError(
+                "feasible actions of the objectives of a Pareto " *
+                    "front", actions, feasible_actions(p)
+            )
+        )
     end
     cols = [aggregate(rule.aggregator, p) for p in problems]
     S = reduce(hcat, cols)
-    tols = [_tolerance(c, atol, rtol === nothing ? _default_rtol(eltype(c)) : rtol)
-            for c in cols]
+    tols = [
+        _tolerance(c, atol, rtol === nothing ? _default_rtol(eltype(c)) : rtol)
+            for c in cols
+    ]
     idx = _nondominated(S, tols)
     names = objectives === nothing ? _default_labels("objective", length(problems)) :
-            _labels(objectives)
+        _labels(objectives)
     length(names) == length(problems) ||
-        throw(ArgumentError("$(length(names)) objective names for " *
-                            "$(length(problems)) objectives"))
-    return DecisionResult(rule, actions, S, actions[idx], :max, (; objectives=names))
+        throw(
+        ArgumentError(
+            "$(length(names)) objective names for " *
+                "$(length(problems)) objectives"
+        )
+    )
+    return DecisionResult(rule, actions, S, actions[idx], :max, (; objectives = names))
 end
 
-function decide(tables, belief::Union{AbstractBelief,AbstractVector{<:Real}},
-                rule::ParetoFront; feasible=nothing, baseline=nothing, kw...)
+function decide(
+        tables, belief::Union{AbstractBelief, AbstractVector{<:Real}},
+        rule::ParetoFront; feasible = nothing, baseline = nothing, kw...
+    )
     named = _named_tables(tables)
     problems = [DecisionProblem(t, belief; feasible, baseline) for (_, t) in named]
-    return decide(problems, rule; objectives=first.(named), kw...)
+    return decide(problems, rule; objectives = first.(named), kw...)
 end

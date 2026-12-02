@@ -20,8 +20,10 @@ end
 
 # One pivot on row `r`, column `s` of the tableau `T` with reduced-cost row `z`.
 # Iterates column-major and skips columns whose pivot-row entry is zero.
-function _pivot!(T::Matrix{_BigRat}, z::Vector{_BigRat}, basis::Vector{Int}, r::Int,
-                 s::Int)
+function _pivot!(
+        T::Matrix{_BigRat}, z::Vector{_BigRat}, basis::Vector{Int}, r::Int,
+        s::Int
+    )
     nrow, ncol = size(T)
     piv = T[r, s]
     col_s = Vector{_BigRat}(undef, nrow)
@@ -95,6 +97,7 @@ function _iterate!(T::Matrix{_BigRat}, z::Vector{_BigRat}, basis::Vector{Int}, n
         degenerate = iszero(best) ? degenerate + 1 : 0
         _pivot!(T, z, basis, r, s)
     end
+    return
 end
 
 # minimise c'x subject to A x = b, x >= 0.
@@ -113,9 +116,9 @@ function _simplex(c::Vector{_BigRat}, A::Matrix{_BigRat}, b::Vector{_BigRat})
     # Phase 1: minimise the sum of the artificial variables.
     z = zeros(_BigRat, n + m + 1)
     for j in 1:n
-        z[j] = -sum(@view T[:, j]; init=zero(_BigRat))
+        z[j] = -sum(@view T[:, j]; init = zero(_BigRat))
     end
-    z[end] = -sum(@view T[:, end]; init=zero(_BigRat))
+    z[end] = -sum(@view T[:, end]; init = zero(_BigRat))
     _iterate!(T, z, basis, n)
     iszero(z[end]) || return _LPSolution(:infeasible, _BigRat[], zero(_BigRat))
     # Drive the remaining (degenerate) artificial variables out of the basis; a row
@@ -156,8 +159,10 @@ end
 _bigrat(A::AbstractArray) = map(_BigRat, A)
 
 # minimise c'x subject to Aeq x = beq, Aub x <= bub, and x[j] >= 0 for j not in `free`.
-function _solve_lp(c::AbstractVector, Aeq::AbstractMatrix, beq::AbstractVector,
-                   Aub::AbstractMatrix, bub::AbstractVector; free::Vector{Int}=Int[])
+function _solve_lp(
+        c::AbstractVector, Aeq::AbstractMatrix, beq::AbstractVector,
+        Aub::AbstractMatrix, bub::AbstractVector; free::Vector{Int} = Int[]
+    )
     n = length(c)
     me, mu = size(Aeq, 1), size(Aub, 1)
     nf = length(free)
@@ -185,5 +190,5 @@ end
 
 # Results go back to the caller's arithmetic: floating point stays floating point,
 # anything exact is returned as `Rational{BigInt}`.
-_from_big(::Type{T}, x) where {T<:AbstractFloat} = T(x)
+_from_big(::Type{T}, x) where {T <: AbstractFloat} = T(x)
 _from_big(::Type, x) = x

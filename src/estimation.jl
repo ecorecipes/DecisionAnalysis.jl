@@ -10,17 +10,23 @@ function _estimation_belief(p::DecisionProblem)
 end
 
 function _estimation_quantity(belief::SampleBelief, quantity)
-    g = quantity isa Union{Symbol,AbstractString} ? only(_focal_columns(belief, quantity)) :
+    g = quantity isa Union{Symbol, AbstractString} ? only(_focal_columns(belief, quantity)) :
         quantity
     (g isa AbstractVector{<:Real} && length(g) == length(belief)) ||
-        throw(ArgumentError("`quantity` must be the name of a numeric parameter of the " *
-                            "draws or a vector with one number per draw"))
+        throw(
+        ArgumentError(
+            "`quantity` must be the name of a numeric parameter of the " *
+                "draws or a vector with one number per draw"
+        )
+    )
     return Float64.(g)
 end
 
 # Variance of the fitted conditional mean of g given `columns`, by `method`.
-function _explained_variance(method::AbstractVOIMethod, columns::NamedTuple,
-                             g::Vector{Float64}, w::AbstractVector)
+function _explained_variance(
+        method::AbstractVOIMethod, columns::NamedTuple,
+        g::Vector{Float64}, w::AbstractVector
+    )
     wf = Float64.(w)
     G, _ = _fit_screened(method, columns, reshape(g, 1, :), w)
     centre = dot(wf, g)
@@ -60,28 +66,42 @@ weighted sum of several outputs is one quantity, `quantity = c₁ g₁ + c₂ g�
 As in [`evppi`](@ref), a regression is not fitted on a focal parameter that is
 constant or a linear function of the ones named before it.
 """
-function expected_variance_reduction(belief::SampleBelief,
-                                     focal::Union{Symbol,Tuple{Vararg{Symbol}}}; quantity,
-                                     method::Union{Nothing,AbstractVOIMethod}=nothing)
+function expected_variance_reduction(
+        belief::SampleBelief,
+        focal::Union{Symbol, Tuple{Vararg{Symbol}}}; quantity,
+        method::Union{Nothing, AbstractVOIMethod} = nothing
+    )
     g = _estimation_quantity(belief, quantity)
     columns = _focal_columns(belief, focal)
     fit = _require_fit(_method_for(method, columns))
     return _variance_split(_explained_variance(fit, columns, g, belief.weights)...)
 end
 
-function expected_variance_reduction(source::Union{SampleBelief,DecisionProblem},
-                                     study::SummaryStatistics; quantity)
+function expected_variance_reduction(
+        source::Union{SampleBelief, DecisionProblem},
+        study::SummaryStatistics; quantity
+    )
     belief = _estimation_belief(source)
     g = _estimation_quantity(belief, quantity)
     length(first(study.summaries)) == length(g) ||
-        throw(ArgumentError("$(length(first(study.summaries))) rows of summary " *
-                            "statistics for $(length(g)) draws"))
-    return _variance_split(_explained_variance(study.regression, study.summaries, g,
-                                               belief.weights)...)
+        throw(
+        ArgumentError(
+            "$(length(first(study.summaries))) rows of summary " *
+                "statistics for $(length(g)) draws"
+        )
+    )
+    return _variance_split(
+        _explained_variance(
+            study.regression, study.summaries, g,
+            belief.weights
+        )...
+    )
 end
 
-function expected_variance_reduction(source::Union{SampleBelief,DecisionProblem},
-                                     study::GaussianApproximation; quantity)
+function expected_variance_reduction(
+        source::Union{SampleBelief, DecisionProblem},
+        study::GaussianApproximation; quantity
+    )
     belief = _estimation_belief(source)
     g = _estimation_quantity(belief, quantity)
     columns = _focal_columns(belief, study.focal)
@@ -91,15 +111,21 @@ function expected_variance_reduction(source::Union{SampleBelief,DecisionProblem}
     return study.n isa Real ? one(study.n) : [one(n) for n in study.n]
 end
 
-function expected_variance_reduction(source::Union{SampleBelief,DecisionProblem},
-                                     study::ImportanceSampling; quantity)
+function expected_variance_reduction(
+        source::Union{SampleBelief, DecisionProblem},
+        study::ImportanceSampling; quantity
+    )
     belief = _estimation_belief(source)
     g = _estimation_quantity(belief, quantity)
     L = study.loglikelihood
     K, n = size(L)
     n == length(g) ||
-        throw(ArgumentError("the log-likelihood matrix has $n columns for $(length(g)) " *
-                            "draws"))
+        throw(
+        ArgumentError(
+            "the log-likelihood matrix has $n columns for $(length(g)) " *
+                "draws"
+        )
+    )
     wf = Float64.(belief.weights)
     v = _dataset_weights(study, wf, K)
     centre = dot(wf, g)
@@ -132,26 +158,38 @@ estimate expected to be left. The shares of the inputs need not add up to one: i
 that interact share credit, and correlated inputs explain the same variance twice.
 This is the table behind a heat map of inputs by outputs (Jackson et al. 2019).
 """
-function variance_reduction_table(source::Union{SampleBelief,DecisionProblem}, inputs,
-                                  outputs; method::Union{Nothing,AbstractVOIMethod}=nothing)
+function variance_reduction_table(
+        source::Union{SampleBelief, DecisionProblem}, inputs,
+        outputs; method::Union{Nothing, AbstractVOIMethod} = nothing
+    )
     belief = _estimation_belief(source)
-    focal_sets = [f isa Union{Symbol,AbstractString} ? Symbol(f) : Tuple(_focal_names(f))
-                  for f in
-                      (inputs isa Union{Symbol,AbstractString,Tuple{Vararg{Symbol}}} ?
-                       [inputs] : inputs)]
+    focal_sets = [
+        f isa Union{Symbol, AbstractString} ? Symbol(f) : Tuple(_focal_names(f))
+            for f in
+            (
+                inputs isa Union{Symbol, AbstractString, Tuple{Vararg{Symbol}}} ?
+                [inputs] : inputs
+            )
+    ]
     isempty(focal_sets) && throw(ArgumentError("no input was given"))
     named = outputs isa NamedTuple ? [k => v for (k, v) in pairs(outputs)] :
-            [o isa Pair ? Symbol(first(o)) => last(o) : Symbol(o) => Symbol(o)
-             for o in (outputs isa Union{Symbol,AbstractString} ? [outputs] : outputs)]
+        [
+            o isa Pair ? Symbol(first(o)) => last(o) : Symbol(o) => Symbol(o)
+            for o in (outputs isa Union{Symbol, AbstractString} ? [outputs] : outputs)
+        ]
     isempty(named) && throw(ArgumentError("no output was given"))
-    results = [expected_variance_reduction(belief, f; quantity=q, method)
-               for f in focal_sets, (_, q) in named]
+    results = [
+        expected_variance_reduction(belief, f; quantity = q, method)
+            for f in focal_sets, (_, q) in named
+    ]
     prior = [results[1, j].prior_variance for j in axes(results, 2)]
     reduction = [r.reduction for r in results]
-    return (; inputs=[f isa Symbol ? String(f) : join(f, ", ") for f in focal_sets],
-            outputs=first.(named), share=[r.share for r in results], reduction,
-            prior_variance=prior,
-            remaining_sd=sqrt.(max.(permutedims(prior) .- reduction, 0.0)))
+    return (;
+        inputs = [f isa Symbol ? String(f) : join(f, ", ") for f in focal_sets],
+        outputs = first.(named), share = [r.share for r in results], reduction,
+        prior_variance = prior,
+        remaining_sd = sqrt.(max.(permutedims(prior) .- reduction, 0.0)),
+    )
 end
 
 """
@@ -175,9 +213,13 @@ function equivalent_binomial_sample_size(mean::Real, standard_error::Real)
     standard_error > 0 ||
         throw(ArgumentError("the standard error must be positive, got $standard_error"))
     n = mean * (1 - mean) / standard_error^2 - 1
-    n > 0 || throw(ArgumentError("a proportion with mean $mean cannot have a standard " *
-                                 "error as large as $standard_error"))
-    return round(Float64(n); sigdigits=12)
+    n > 0 || throw(
+        ArgumentError(
+            "a proportion with mean $mean cannot have a standard " *
+                "error as large as $standard_error"
+        )
+    )
+    return round(Float64(n); sigdigits = 12)
 end
 
 # Population value and the net benefit of sampling
@@ -192,7 +234,7 @@ function _population_factor(population::Real, horizon, discount::Real)
     (isfinite(horizon) && horizon >= 0) ||
         throw(ArgumentError("the horizon must be nonnegative and finite, got $horizon"))
     return iszero(discount) ? population * horizon :
-           population * (-expm1(-discount * horizon)) / discount
+        population * (-expm1(-discount * horizon)) / discount
 end
 
 """
@@ -213,22 +255,30 @@ a number, or a [`VOIEstimate`](@ref), for which `(; value, standard_error)` is
 returned. The population and the horizon are assumptions about the future, and the
 result is proportional to both: show it for a range of them.
 """
-function population_value(value::Real; population::Real, horizon=nothing, discount::Real=0)
+function population_value(value::Real; population::Real, horizon = nothing, discount::Real = 0)
     return value * _population_factor(population, horizon, discount)
 end
-function population_value(estimate::VOIEstimate; population::Real, horizon=nothing,
-                          discount::Real=0)
+function population_value(
+        estimate::VOIEstimate; population::Real, horizon = nothing,
+        discount::Real = 0
+    )
     factor = _population_factor(population, horizon, discount)
-    return (; value=estimate.value * factor,
-            standard_error=estimate.standard_error * factor)
+    return (;
+        value = estimate.value * factor,
+        standard_error = estimate.standard_error * factor,
+    )
 end
 
 # A cost: a number, a (lower, upper) 95% interval, or (mean, lower, upper).
 function _cost(c, what::AbstractString)
     c isa Real && return (Float64(c), 0.0)
-    (c isa Union{Tuple,AbstractVector} && length(c) in (2, 3) && all(x -> x isa Real, c)) ||
-        throw(ArgumentError("$what must be a number, a (lower, upper) 95% interval or " *
-                            "(mean, lower, upper); got $(repr(c))"))
+    (c isa Union{Tuple, AbstractVector} && length(c) in (2, 3) && all(x -> x isa Real, c)) ||
+        throw(
+        ArgumentError(
+            "$what must be a number, a (lower, upper) 95% interval or " *
+                "(mean, lower, upper); got $(repr(c))"
+        )
+    )
     lower, upper = c[end - 1], c[end]
     lower <= upper || throw(ArgumentError("$what has its interval the wrong way round"))
     centre = length(c) == 3 ? c[1] : (lower + upper) / 2
@@ -264,9 +314,11 @@ unit (individuals removed by the sampling for a count; money only where the payo
 a published valuation), and never an invented cost. See
 [`optimal_sample_size`](@ref).
 """
-function enbs_curve(estimates::AbstractVector; n::AbstractVector{<:Real}, setup_cost=0,
-                    per_sample_cost=0, population::Real=1, horizon=nothing,
-                    discount::Real=0)
+function enbs_curve(
+        estimates::AbstractVector; n::AbstractVector{<:Real}, setup_cost = 0,
+        per_sample_cost = 0, population::Real = 1, horizon = nothing,
+        discount::Real = 0
+    )
     length(estimates) == length(n) ||
         throw(ArgumentError("$(length(estimates)) estimates for $(length(n)) sample sizes"))
     isempty(n) && throw(ArgumentError("no sample size was given"))
@@ -284,23 +336,29 @@ function enbs_curve(estimates::AbstractVector; n::AbstractVector{<:Real}, setup_
         cost = setup + each * size
         sd = hypot(setup_sd, each_sd * size)
         net = value * factor - cost
-        return (; n=size, evsi=value, population_evsi=value * factor, cost, enbs=net,
-                standard_deviation=sd,
-                probability_positive=iszero(sd) ? nothing : _normal_cdf(net / sd),
-                standard_error=e isa VOIEstimate ? e.standard_error * factor : nothing)
+        return (;
+            n = size, evsi = value, population_evsi = value * factor, cost, enbs = net,
+            standard_deviation = sd,
+            probability_positive = iszero(sd) ? nothing : _normal_cdf(net / sd),
+            standard_error = e isa VOIEstimate ? e.standard_error * factor : nothing,
+        )
     end
 end
 
 # Least-squares cubic regression spline of y on x with `df` basis functions, at xnew.
-function _smooth_curve(x::Vector{Float64}, y::Vector{Float64}, xnew::Vector{Float64},
-                       df::Int)
+function _smooth_curve(
+        x::Vector{Float64}, y::Vector{Float64}, xnew::Vector{Float64},
+        df::Int
+    )
     lo, hi = extrema(x)
     scale(v) = (v .- lo) ./ (hi - lo)
     interior = df - 4
     knots = [k / (interior + 1) for k in 1:interior]
     function basis(z)
-        return hcat(ones(length(z)), z, z .^ 2, z .^ 3,
-                    (max.(z .- κ, 0.0) .^ 3 for κ in knots)...)
+        return hcat(
+            ones(length(z)), z, z .^ 2, z .^ 3,
+            (max.(z .- κ, 0.0) .^ 3 for κ in knots)...
+        )
     end
     coefficients = qr(basis(scale(x)), ColumnNorm()) \ y
     return basis(scale(xnew)) * coefficients
@@ -326,8 +384,10 @@ spread over the range, ten or more of them, not a few sizes decades apart. If th
 best size is the largest or the smallest given, the range was too narrow to find the
 optimum and the result says only that.
 """
-function optimal_sample_size(curve::AbstractVector; near::Real=0.05, smooth::Bool=false,
-                             df::Union{Nothing,Integer}=nothing)
+function optimal_sample_size(
+        curve::AbstractVector; near::Real = 0.05, smooth::Bool = false,
+        df::Union{Nothing, Integer} = nothing
+    )
     isempty(curve) && throw(ArgumentError("the curve is empty"))
     0 <= near < 1 || throw(ArgumentError("near must lie in [0, 1), got $near"))
     sizes = Float64[row.n for row in curve]
@@ -340,12 +400,20 @@ function optimal_sample_size(curve::AbstractVector; near::Real=0.05, smooth::Boo
             throw(ArgumentError("smoothing needs at least 5 sample sizes, got $distinct"))
         k = df === nothing ? clamp(distinct ÷ 2, 4, 6) : Int(df)
         4 <= k < distinct ||
-            throw(ArgumentError("df must be at least 4 and below the number of sample " *
-                                "sizes ($distinct), got $k"))
+            throw(
+            ArgumentError(
+                "df must be at least 4 and below the number of sample " *
+                    "sizes ($distinct), got $k"
+            )
+        )
         lo_n, hi_n = ceil(Int, minimum(sizes)), floor(Int, maximum(sizes))
         lo_n <= hi_n ||
-            throw(ArgumentError("smoothing needs at least one integer sample size " *
-                                "between $(minimum(sizes)) and $(maximum(sizes))"))
+            throw(
+            ArgumentError(
+                "smoothing needs at least one integer sample size " *
+                    "between $(minimum(sizes)) and $(maximum(sizes))"
+            )
+        )
         grid = collect(Float64, lo_n:hi_n)
         values = _smooth_curve(sqrt.(sizes), values, sqrt.(grid), k)
         sizes = grid
@@ -353,22 +421,28 @@ function optimal_sample_size(curve::AbstractVector; near::Real=0.05, smooth::Boo
     top, at = findmax(values)
     close = findall(>=(top - near * abs(top)), values)
     as_size(x) = isinteger(x) ? Int(x) : x
-    return (; n=as_size(sizes[at]), enbs=top, lower=as_size(minimum(sizes[close])),
-            upper=as_size(maximum(sizes[close])), smoothed=smooth)
+    return (;
+        n = as_size(sizes[at]), enbs = top, lower = as_size(minimum(sizes[close])),
+        upper = as_size(maximum(sizes[close])), smoothed = smooth,
+    )
 end
 
 # Checks of a regression
 # ----------------------
 
-const _Checkable = Union{AbstractRegression,StrongOakley}
+const _Checkable = Union{AbstractRegression, StrongOakley}
 
 function _check_columns(problem::DecisionProblem, columns)
     Q, w = _sample_problem(problem, :regression_check)
     cols = columns isa SummaryStatistics ? columns.summaries :
-           _focal_columns(problem.belief, columns)
+        _focal_columns(problem.belief, columns)
     length(first(cols)) == length(w) ||
-        throw(ArgumentError("$(length(first(cols))) rows of summary statistics for " *
-                            "$(length(w)) draws"))
+        throw(
+        ArgumentError(
+            "$(length(first(cols))) rows of summary statistics for " *
+                "$(length(w)) draws"
+        )
+    )
     return Q, w, cols
 end
 
@@ -392,12 +466,16 @@ residual_mean, standard_error, z)` per action and group, and `worst` is the larg
 that misses the shape of the conditional mean there; a regression that passes can
 still overfit, which [`compare_regressions`](@ref) tests on draws left out.
 """
-function regression_check(problem::DecisionProblem, focal, method::AbstractVOIMethod;
-                          bins::Integer=10)
+function regression_check(
+        problem::DecisionProblem, focal, method::AbstractVOIMethod;
+        bins::Integer = 10
+    )
     return _regression_check(problem, focal, method, bins)
 end
-function regression_check(problem::DecisionProblem, study::SummaryStatistics;
-                          bins::Integer=10)
+function regression_check(
+        problem::DecisionProblem, study::SummaryStatistics;
+        bins::Integer = 10
+    )
     return _regression_check(problem, study, study.regression, bins)
 end
 
@@ -431,16 +509,22 @@ function _regression_check(problem, columns, method, bins)
             share = wf[members] ./ mass
             m = dot(share, residual[members])
             se = sqrt(sum(share .^ 2 .* (residual[members] .- m) .^ 2))
-            push!(rows,
-                  (; action=labels[b], bin=c, fitted=dot(share, fitted[members]),
-                   residual_mean=m, standard_error=se,
-                   z=iszero(se) ? (iszero(m) ? 0.0 : Inf * sign(m)) : m / se))
+            push!(
+                rows,
+                (;
+                    action = labels[b], bin = c, fitted = dot(share, fitted[members]),
+                    residual_mean = m, standard_error = se,
+                    z = iszero(se) ? (iszero(m) ? 0.0 : Inf * sign(m)) : m / se,
+                )
+            )
         end
     end
-    return (; method=_method_name(method),
-            residual_variance=explained / max(size(Q, 1) - 1, 1),
-            r_squared=iszero(total) ? 1.0 : 1 - explained / total, bins=rows,
-            worst=maximum(r -> abs(r.z), rows; init=0.0))
+    return (;
+        method = _method_name(method),
+        residual_variance = explained / max(size(Q, 1) - 1, 1),
+        r_squared = iszero(total) ? 1.0 : 1 - explained / total, bins = rows,
+        worst = maximum(r -> abs(r.z), rows; init = 0.0),
+    )
 end
 
 """
@@ -467,21 +551,33 @@ with the smallest `cv_error`. A method that fits noise has a good in-sample fit,
 poor `cv_error` and a large `value`: prefer the method that predicts best, not the one
 that reports the most value.
 """
-function compare_regressions(problem::DecisionProblem, columns, methods; folds::Integer=5,
-                             seed::Integer=1)
+function compare_regressions(
+        problem::DecisionProblem, columns, methods; folds::Integer = 5,
+        seed::Integer = 1
+    )
     Q, w, cols = _check_columns(problem, columns)
     named = methods isa AbstractVOIMethod ? [_method_name(methods) => methods] :
-            methods isa NamedTuple ? [k => v for (k, v) in pairs(methods)] :
-            [m isa Pair ? Symbol(first(m)) => last(m) : _method_name(m) => m
-             for m in methods]
+        methods isa NamedTuple ? [k => v for (k, v) in pairs(methods)] :
+        [
+            m isa Pair ? Symbol(first(m)) => last(m) : _method_name(m) => m
+            for m in methods
+        ]
     isempty(named) && throw(ArgumentError("no method was given"))
     allunique(first.(named)) ||
-        throw(ArgumentError("two methods have the same name; give them as " *
-                            "`name => method` pairs"))
+        throw(
+        ArgumentError(
+            "two methods have the same name; give them as " *
+                "`name => method` pairs"
+        )
+    )
     for (name, m) in named
         m isa _Checkable ||
-            throw(ArgumentError("$name is a $(typeof(m)); compare_regressions takes " *
-                                "regressions and StrongOakley"))
+            throw(
+            ArgumentError(
+                "$name is a $(typeof(m)); compare_regressions takes " *
+                    "regressions and StrongOakley"
+            )
+        )
     end
     n = length(w)
     2 <= folds <= n || throw(ArgumentError("folds must lie between 2 and $n, got $folds"))
@@ -500,21 +596,29 @@ function compare_regressions(problem::DecisionProblem, columns, methods; folds::
             training = ifelse.(held, 0.0, wf)
             mass = sum(training)
             mass > 0 ||
-                throw(ArgumentError("fold $k contains all draws of positive weight; " *
-                                    "reduce `folds` or supply more positive-weight draws"))
+                throw(
+                ArgumentError(
+                    "fold $k contains all draws of positive weight; " *
+                        "reduce `folds` or supply more positive-weight draws"
+                )
+            )
             training ./= mass
             G, _ = _fit_screened(method, cols, Q, training)
             predicted = Float64.(G) .- permutedims(Float64.(G[a, :]))
-            error += sum(wf[i] * (observed[b, i] - predicted[b, i])^2
-                         for b in axes(Q, 1), i in findall(held))
+            error += sum(
+                wf[i] * (observed[b, i] - predicted[b, i])^2
+                    for b in axes(Q, 1), i in findall(held)
+            )
         end
         e = with_logger(NullLogger()) do
-            return _estimate(quantity, method, cols, Q, w; bootstrap=0, seed)
+            return _estimate(quantity, method, cols, Q, w; bootstrap = 0, seed)
         end
-        return (; name, method=_method_name(method), cv_error=error,
-                cv_r_squared=iszero(total) ? 1.0 : 1 - error / total, value=e.value,
-                standard_error=e.standard_error,
-                above_sample_evpi=e.details.above_sample_evpi)
+        return (;
+            name, method = _method_name(method), cv_error = error,
+            cv_r_squared = iszero(total) ? 1.0 : 1 - error / total, value = e.value,
+            standard_error = e.standard_error,
+            above_sample_evpi = e.details.above_sample_evpi,
+        )
     end
-    return (; methods=rows, best=rows[argmin([r.cv_error for r in rows])].name)
+    return (; methods = rows, best = rows[argmin([r.cv_error for r in rows])].name)
 end

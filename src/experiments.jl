@@ -35,48 +35,70 @@ julia> size(e.likelihood)
 (2, 2)
 ```
 """
-struct Experiment{T<:Real,C<:Real}
+struct Experiment{T <: Real, C <: Real}
     signals::Vector{Symbol}
-    states::Union{Nothing,Vector{Symbol}}
+    states::Union{Nothing, Vector{Symbol}}
     likelihood::Matrix{T}
     cost::C
-    function Experiment{T,C}(signals::Vector{Symbol},
-                             states::Union{Nothing,Vector{Symbol}}, likelihood::Matrix{T},
-                             cost::C; atol::Real=_default_atol(T)) where {T<:Real,C<:Real}
+    function Experiment{T, C}(
+            signals::Vector{Symbol},
+            states::Union{Nothing, Vector{Symbol}}, likelihood::Matrix{T},
+            cost::C; atol::Real = _default_atol(T)
+        ) where {T <: Real, C <: Real}
         isempty(likelihood) &&
-            throw(InvalidExperimentError("an experiment needs at least one signal and " *
-                                         "one state"))
+            throw(
+            InvalidExperimentError(
+                "an experiment needs at least one signal and " *
+                    "one state"
+            )
+        )
         length(signals) == size(likelihood, 1) ||
-            throw(InvalidExperimentError("$(length(signals)) signal labels for " *
-                                         "$(size(likelihood, 1)) rows of the likelihood"))
+            throw(
+            InvalidExperimentError(
+                "$(length(signals)) signal labels for " *
+                    "$(size(likelihood, 1)) rows of the likelihood"
+            )
+        )
         allunique(signals) ||
             throw(InvalidExperimentError("signal labels must be distinct, got $signals"))
         if states !== nothing
             length(states) == size(likelihood, 2) ||
-                throw(InvalidExperimentError("$(length(states)) state labels for " *
-                                             "$(size(likelihood, 2)) columns of the " *
-                                             "likelihood"))
+                throw(
+                InvalidExperimentError(
+                    "$(length(states)) state labels for " *
+                        "$(size(likelihood, 2)) columns of the " *
+                        "likelihood"
+                )
+            )
             allunique(states) ||
                 throw(InvalidExperimentError("state labels must be distinct, got $states"))
         end
         defect = _stochastic_defect(likelihood, atol)
         defect === nothing ||
-            throw(InvalidExperimentError("the likelihood must have rows = signals and " *
-                                         "columns = states, each column a probability " *
-                                         "vector, but $defect"))
+            throw(
+            InvalidExperimentError(
+                "the likelihood must have rows = signals and " *
+                    "columns = states, each column a probability " *
+                    "vector, but $defect"
+            )
+        )
         isfinite(cost) || throw(ArgumentError("the cost must be finite, got $cost"))
-        return new{T,C}(signals, states, likelihood, cost)
+        return new{T, C}(signals, states, likelihood, cost)
     end
 end
 
-function Experiment(likelihood::AbstractMatrix{T};
-                    signals=_default_labels("z", size(likelihood, 1)), states=nothing,
-                    cost::Real=0, kw...) where {T<:Real}
+function Experiment(
+        likelihood::AbstractMatrix{T};
+        signals = _default_labels("z", size(likelihood, 1)), states = nothing,
+        cost::Real = 0, kw...
+    ) where {T <: Real}
     E = T === Bool ? Int : T
     C = cost isa Bool ? Int(cost) : cost
     labels = states === nothing ? nothing : _labels(states)
-    return Experiment{E,typeof(C)}(_labels(signals), labels, Matrix{E}(likelihood),
-                                   C; kw...)
+    return Experiment{E, typeof(C)}(
+        _labels(signals), labels, Matrix{E}(likelihood),
+        C; kw...
+    )
 end
 
 # Exact probability mass of N(μ, sd²) over [a, b] without tail cancellation.
@@ -123,8 +145,10 @@ julia> round(evsi(p, e); digits=3), evpi(p)
 (0.341, 0.5)
 ```
 """
-function gaussian_experiment(means::AbstractVector{<:Real}, sd::Real; states=nothing,
-                             bins::Integer=400, width::Real=8, cost::Real=0)
+function gaussian_experiment(
+        means::AbstractVector{<:Real}, sd::Real; states = nothing,
+        bins::Integer = 400, width::Real = 8, cost::Real = 0
+    )
     isempty(means) && throw(ArgumentError("gaussian_experiment needs at least one mean"))
     all(isfinite, means) || throw(ArgumentError("the means must be finite, got $means"))
     (isfinite(sd) && sd > 0) ||
@@ -158,7 +182,7 @@ function gaussian_experiment(means::AbstractVector{<:Real}, sd::Real; states=not
             L[:, j] .= w ./ sum(w)
         end
     end
-    return Experiment(L; signals=_default_labels("bin", bins), states, cost)
+    return Experiment(L; signals = _default_labels("bin", bins), states, cost)
 end
 
 Base.eltype(::Type{<:Experiment{T}}) where {T} = T
@@ -166,7 +190,7 @@ Base.eltype(::Experiment{T}) where {T} = T
 
 function Base.:(==)(a::Experiment, b::Experiment)
     return a.signals == b.signals && a.states == b.states &&
-           a.likelihood == b.likelihood && a.cost == b.cost
+        a.likelihood == b.likelihood && a.cost == b.cost
 end
 function Base.hash(e::Experiment, h::UInt)
     return hash(e.cost, hash(e.likelihood, hash(e.states, hash(e.signals, hash(:E, h)))))
@@ -186,13 +210,21 @@ signal_labels(e::Experiment) = e.signals
 function _check_states(e::Experiment, states::Vector{Symbol}, what::AbstractString)
     if e.states === nothing
         size(e.likelihood, 2) == length(states) ||
-            throw(InvalidExperimentError("the likelihood has $(size(e.likelihood, 2)) " *
-                                         "columns for the $(length(states)) states of " *
-                                         "the $what"))
+            throw(
+            InvalidExperimentError(
+                "the likelihood has $(size(e.likelihood, 2)) " *
+                    "columns for the $(length(states)) states of " *
+                    "the $what"
+            )
+        )
     else
         e.states == states ||
-            throw(LabelMismatchError("states of the experiment against the $what", states,
-                                     e.states))
+            throw(
+            LabelMismatchError(
+                "states of the experiment against the $what", states,
+                e.states
+            )
+        )
     end
     return nothing
 end
@@ -203,9 +235,11 @@ end
 A random experiment with `nz` signals over `n` states, for tests and examples; each
 column of the likelihood is drawn as in [`random_belief`](@ref).
 """
-function random_experiment(rng::AbstractRNG, nz::Integer, n::Integer;
-                           T::Type{<:Real}=Float64, signals=_default_labels("z", nz),
-                           states=nothing, cost::Real=0)
+function random_experiment(
+        rng::AbstractRNG, nz::Integer, n::Integer;
+        T::Type{<:Real} = Float64, signals = _default_labels("z", nz),
+        states = nothing, cost::Real = 0
+    )
     L = reduce(hcat, [_random_probabilities(rng, T, nz) for _ in 1:n])
     return Experiment(L; signals, states, cost)
 end
@@ -224,12 +258,12 @@ What [`bayes_invert`](@ref) returns. Fields:
 - `posteriors`: one entry per signal, the [`FiniteBelief`](@ref) `P(θ | z)`, or
   `nothing` for a signal of probability zero, where the posterior is undefined.
 """
-struct BayesianInversion{T<:Real}
+struct BayesianInversion{T <: Real}
     signals::Vector{Symbol}
     states::Vector{Symbol}
     joint::Matrix{T}
     marginal::Vector{T}
-    posteriors::Vector{Union{Nothing,FiniteBelief{T}}}
+    posteriors::Vector{Union{Nothing, FiniteBelief{T}}}
 end
 
 """
@@ -263,9 +297,13 @@ julia> probabilities(inv.posteriors[2])
 ```
 """
 function bayes_invert(prior::SampleBelief, ::Experiment)
-    return throw(BeliefFormError(:bayes_invert, :SampleBelief,
-                                 "a sample is updated by reweighting its draws; see " *
-                                 "ImportanceSampling for the value of a study"))
+    return throw(
+        BeliefFormError(
+            :bayes_invert, :SampleBelief,
+            "a sample is updated by reweighting its draws; see " *
+                "ImportanceSampling for the value of a study"
+        )
+    )
 end
 function bayes_invert(prior::FiniteBelief, experiment::Experiment)
     _check_states(experiment, prior.states, "prior")
@@ -273,25 +311,27 @@ function bayes_invert(prior::FiniteBelief, experiment::Experiment)
     R = eltype(raw_joint)
     T = R <: Integer ? Rational{promote_type(Int, R)} : R
     joint = T === R ? raw_joint : T.(raw_joint)
-    marginal = vec(sum(joint; dims=2))
-    posteriors = Union{Nothing,FiniteBelief{T}}[]
+    marginal = vec(sum(joint; dims = 2))
+    posteriors = Union{Nothing, FiniteBelief{T}}[]
     for z in eachindex(marginal)
         if iszero(marginal[z])
             push!(posteriors, nothing)
         else
             # Normalise by the row's own sum so that rounding cannot fail the check.
             probs = _is_exact(T) ? [joint[z, j] // marginal[z] for j in axes(joint, 2)] :
-                    joint[z, :] ./ marginal[z]
+                joint[z, :] ./ marginal[z]
             push!(posteriors, FiniteBelief(prior.states, probs))
         end
     end
-    return BayesianInversion{T}(experiment.signals, prior.states, joint, marginal,
-                                posteriors)
+    return BayesianInversion{T}(
+        experiment.signals, prior.states, joint, marginal,
+        posteriors
+    )
 end
 
 function bayes_invert(prior::AbstractVector{<:Real}, experiment::Experiment)
     states = experiment.states === nothing ? _default_labels("s", length(prior)) :
-             experiment.states
+        experiment.states
     return bayes_invert(FiniteBelief(states, prior), experiment)
 end
 
@@ -310,26 +350,42 @@ decision-maker with a single prior; see [`evsi`](@ref).
 `G` that is not column-stochastic, or has the wrong number of columns, throws
 [`InvalidExperimentError`](@ref).
 """
-function garble(experiment::Experiment, G::AbstractMatrix{<:Real};
-                signals=_default_labels("z", size(G, 1)), cost::Real=experiment.cost,
-                atol::Real=_default_atol(promote_type(eltype(G), eltype(experiment))))
+function garble(
+        experiment::Experiment, G::AbstractMatrix{<:Real};
+        signals = _default_labels("z", size(G, 1)), cost::Real = experiment.cost,
+        atol::Real = _default_atol(promote_type(eltype(G), eltype(experiment)))
+    )
     size(G, 2) == length(experiment.signals) ||
-        throw(InvalidExperimentError("the garbling matrix has $(size(G, 2)) columns for " *
-                                     "the $(length(experiment.signals)) signals of the " *
-                                     "experiment"))
+        throw(
+        InvalidExperimentError(
+            "the garbling matrix has $(size(G, 2)) columns for " *
+                "the $(length(experiment.signals)) signals of the " *
+                "experiment"
+        )
+    )
     defect = isempty(G) ? "it is empty" : _stochastic_defect(G, atol)
     defect === nothing ||
-        throw(InvalidExperimentError("the garbling matrix must have rows = new " *
-                                     "signals and columns = old signals, each column a " *
-                                     "probability vector, but $defect"))
-    return Experiment(G * experiment.likelihood; signals, states=experiment.states, cost,
-                      atol)
+        throw(
+        InvalidExperimentError(
+            "the garbling matrix must have rows = new " *
+                "signals and columns = old signals, each column a " *
+                "probability vector, but $defect"
+        )
+    )
+    return Experiment(
+        G * experiment.likelihood; signals, states = experiment.states, cost,
+        atol
+    )
 end
 
 function _check_same_states(e::Experiment, f::Experiment)
     size(e.likelihood, 2) == size(f.likelihood, 2) ||
-        throw(InvalidExperimentError("the experiments have $(size(e.likelihood, 2)) " *
-                                     "and $(size(f.likelihood, 2)) states"))
+        throw(
+        InvalidExperimentError(
+            "the experiments have $(size(e.likelihood, 2)) " *
+                "and $(size(f.likelihood, 2)) states"
+        )
+    )
     if e.states !== nothing && f.states !== nothing && e.states != f.states
         throw(LabelMismatchError("states of two experiments", e.states, f.states))
     end
@@ -338,8 +394,10 @@ end
 
 # Solve the deficiency programme: returns `d` (twice the deficiency), the minimising
 # garbling matrix and the solution's `exact` flag and route.
-function _deficiency_solution(source::Experiment, target::Experiment; optimizer=nothing,
-                              rounding_tol=_ROUNDING_TOLS)
+function _deficiency_solution(
+        source::Experiment, target::Experiment; optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     sol = solve_program(deficiency_model(source, target); optimizer, rounding_tol)
     sol.status === :optimal || throw(LinearProgramError(:deficiency, sol.status))
     return sol.objective, sol.values.G, sol.exact, sol.route
@@ -385,14 +443,20 @@ julia> deficiency(e, noisy), deficiency(noisy, e)
 (0//1, 3//20)
 ```
 """
-function deficiency(e::Experiment, e′::Experiment; optimizer=nothing,
-                    rounding_tol=_ROUNDING_TOLS)
+function deficiency(
+        e::Experiment, e′::Experiment; optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     T = promote_type(eltype(e), eltype(e′))
     d, _, exact, _ = _deficiency_solution(e, e′; optimizer, rounding_tol)
     _is_exact(T) && !exact &&
-        throw(ExactVerificationError(:deficiency,
-                                     "the rounded solution of the floating-point " *
-                                     "optimiser is not certified optimal"))
+        throw(
+        ExactVerificationError(
+            :deficiency,
+            "the rounded solution of the floating-point " *
+                "optimiser is not certified optimal"
+        )
+    )
     return _from_big(T, d / 2)
 end
 
@@ -422,7 +486,7 @@ What [`garbling_result`](@ref) returns. Fields:
   the file written by [`export_not_garbling_witness`](@ref). `nothing` when the
   answer is yes, when it is numerical, or when `separating = false` was passed.
 """
-struct GarblingResult{M<:Union{Nothing,Matrix},P<:Union{Nothing,DecisionProblem}}
+struct GarblingResult{M <: Union{Nothing, Matrix}, P <: Union{Nothing, DecisionProblem}}
     is_garbling::Bool
     witness::M
     exact::Bool
@@ -438,14 +502,14 @@ function _separating_problem(found, e′::Experiment, e::Experiment)
     found === nothing && return nothing
     V, prior = found
     states = e′.states !== nothing ? e′.states :
-             e.states !== nothing ? e.states : _default_labels("s", size(V, 2))
+        e.states !== nothing ? e.states : _default_labels("s", size(V, 2))
     actions = [Symbol("act_on_", z) for z in e′.signals]
     allunique(actions) || (actions = _default_labels("a", size(V, 1)))
     return DecisionProblem(PayoffTable(actions, states, V), FiniteBelief(states, prior))
 end
 
 function _is_garbling_witness(G::AbstractMatrix, L::AbstractMatrix, Lt::AbstractMatrix)
-    return all(>=(0), G) && all(isone, sum(G; dims=1)) && G * L == Lt
+    return all(>=(0), G) && all(isone, sum(G; dims = 1)) && G * L == Lt
 end
 
 """
@@ -476,10 +540,12 @@ numerical.
 
 `optimizer` and `rounding_tol` are those of [`solve_program`](@ref).
 """
-function garbling_result(e′::Experiment, e::Experiment;
-                         atol::Real=_default_atol(promote_type(eltype(e), eltype(e′))),
-                         optimizer=nothing, rounding_tol=_ROUNDING_TOLS,
-                         separating::Bool=true)
+function garbling_result(
+        e′::Experiment, e::Experiment;
+        atol::Real = _default_atol(promote_type(eltype(e), eltype(e′))),
+        optimizer = nothing, rounding_tol = _ROUNDING_TOLS,
+        separating::Bool = true
+    )
     T = promote_type(eltype(e), eltype(e′))
     if !(_is_exact(T) && iszero(atol))
         d, G, _, route = _deficiency_solution(e, e′; optimizer, rounding_tol)
@@ -491,20 +557,30 @@ function garbling_result(e′::Experiment, e::Experiment;
         # A "no" from a floating-point optimiser is exact once a separating payoff
         # table passes the exact check.
         found = separating || !sol.exact ?
-                _separating_problem(_separating_payoff(e′, e; optimizer, rounding_tol),
-                                    e′, e) : nothing
-        return GarblingResult(false, nothing, sol.exact || found !== nothing, sol.route,
-                              found)
+            _separating_problem(
+                _separating_payoff(e′, e; optimizer, rounding_tol),
+                e′, e
+            ) : nothing
+        return GarblingResult(
+            false, nothing, sol.exact || found !== nothing, sol.route,
+            found
+        )
     end
     sol.status === :optimal || throw(LinearProgramError(:garbling, sol.status))
     G = sol.exact ? sol.values.G : _clean_columns(sol.values.G)
-    (G !== nothing &&
-     _is_garbling_witness(G, _BigRat.(e.likelihood), _BigRat.(e′.likelihood))) ||
-        throw(ExactVerificationError(:garbling,
-                                     "the optimiser reports a garbling, but the " *
-                                     "matrix found is not exactly one (nonnegative, " *
-                                     "columns summing to one, product equal to the " *
-                                     "garbled likelihood)"))
+    (
+        G !== nothing &&
+            _is_garbling_witness(G, _BigRat.(e.likelihood), _BigRat.(e′.likelihood))
+    ) ||
+        throw(
+        ExactVerificationError(
+            :garbling,
+            "the optimiser reports a garbling, but the " *
+                "matrix found is not exactly one (nonnegative, " *
+                "columns summing to one, product equal to the " *
+                "garbled likelihood)"
+        )
+    )
     return GarblingResult(true, Matrix(G), true, sol.route)
 end
 
@@ -529,10 +605,12 @@ This is `garbling_result(e′, e; ...).witness`. With a floating-point `optimize
 rational likelihoods a matrix that is returned has still been verified exactly, but a
 `nothing` is then numerical; [`garbling_result`](@ref) says which.
 """
-function is_garbling_of(e′::Experiment, e::Experiment;
-                        atol::Real=_default_atol(promote_type(eltype(e), eltype(e′))),
-                        optimizer=nothing, rounding_tol=_ROUNDING_TOLS)
-    return garbling_result(e′, e; atol, optimizer, rounding_tol, separating=false).witness
+function is_garbling_of(
+        e′::Experiment, e::Experiment;
+        atol::Real = _default_atol(promote_type(eltype(e), eltype(e′))),
+        optimizer = nothing, rounding_tol = _ROUNDING_TOLS
+    )
+    return garbling_result(e′, e; atol, optimizer, rounding_tol, separating = false).witness
 end
 
 """
@@ -546,9 +624,11 @@ This is an alias for [`is_garbling_of`](@ref). For a `Bool` predicate see
 [`is_garbling`](@ref); for exactness metadata and a separating decision problem when the
 answer is negative, see [`garbling_result`](@ref).
 """
-function garbling_witness(e′::Experiment, e::Experiment;
-                          atol::Real=_default_atol(promote_type(eltype(e), eltype(e′))),
-                          optimizer=nothing, rounding_tol=_ROUNDING_TOLS)
+function garbling_witness(
+        e′::Experiment, e::Experiment;
+        atol::Real = _default_atol(promote_type(eltype(e), eltype(e′))),
+        optimizer = nothing, rounding_tol = _ROUNDING_TOLS
+    )
     return is_garbling_of(e′, e; atol, optimizer, rounding_tol)
 end
 
@@ -564,9 +644,13 @@ garbling matrix witness `G`, see [`garbling_witness`](@ref) (or
 [`is_garbling_of`](@ref)); for exactness metadata and a separating decision problem when
 the answer is `false`, see [`garbling_result`](@ref).
 """
-function is_garbling(e′::Experiment, e::Experiment;
-                     atol::Real=_default_atol(promote_type(eltype(e), eltype(e′))),
-                     optimizer=nothing, rounding_tol=_ROUNDING_TOLS)::Bool
-    return garbling_result(e′, e; atol, optimizer, rounding_tol,
-                           separating=false).is_garbling
+function is_garbling(
+        e′::Experiment, e::Experiment;
+        atol::Real = _default_atol(promote_type(eltype(e), eltype(e′))),
+        optimizer = nothing, rounding_tol = _ROUNDING_TOLS
+    )::Bool
+    return garbling_result(
+        e′, e; atol, optimizer, rounding_tol,
+        separating = false
+    ).is_garbling
 end

@@ -56,14 +56,22 @@ end
 
 function _merge_params(p::AbstractVector, nt::NamedTuple)
     haskey(nt, :p) && return collect(nt.p)
-    return throw(ArgumentError("vector-parameterised SciML problems require a `:p` column in the draw " *
-                               "(or a NamedTuple/Dict parameter container)"))
+    return throw(
+        ArgumentError(
+            "vector-parameterised SciML problems require a `:p` column in the draw " *
+                "(or a NamedTuple/Dict parameter container)"
+        )
+    )
 end
 
 function _merge_params(p, nt::NamedTuple)
     haskey(nt, :p) && return nt.p
-    return throw(ArgumentError("cannot update parameters of type $(typeof(p)) from draw keys $(keys(nt)); " *
-                               "pass a NamedTuple or Dict as `prob.p`, or supply a `:p` field in the draw"))
+    return throw(
+        ArgumentError(
+            "cannot update parameters of type $(typeof(p)) from draw keys $(keys(nt)); " *
+                "pass a NamedTuple or Dict as `prob.p`, or supply a `:p` field in the draw"
+        )
+    )
 end
 
 function DecisionAnalysis.with_parameters(prob::SciMLBase.AbstractSciMLProblem, θ)
@@ -83,11 +91,13 @@ function DecisionAnalysis.with_parameters(prob::SciMLBase.AbstractSciMLProblem, 
     new_p = has_p ? _merge_params(prob.p, nt) : prob.p
     new_u0 = has_u0 ? nt.u0 : prob.u0
     new_tspan = has_tspan ? nt.tspan : prob.tspan
-    return SciMLBase.remake(prob; u0=new_u0, tspan=new_tspan, p=new_p)
+    return SciMLBase.remake(prob; u0 = new_u0, tspan = new_tspan, p = new_p)
 end
 
-function DecisionAnalysis.apply_action(prob::SciMLBase.AbstractSciMLProblem,
-                                       ::NoIntervention)
+function DecisionAnalysis.apply_action(
+        prob::SciMLBase.AbstractSciMLProblem,
+        ::NoIntervention
+    )
     return prob
 end
 
@@ -95,10 +105,14 @@ function DecisionAnalysis.apply_action(prob::SciMLBase.AbstractSciMLProblem, act
     (action === nothing || action == (;)) && return prob
     action isa Function && return action(prob)
     action isa NamedTuple ||
-        throw(ArgumentError("an action for a SciML problem is `nothing`, `(;)`, " *
-                            "`no_intervention`, a function `prob -> prob′`, or a " *
-                            "NamedTuple with any of (:p, :u0, :tspan, :callback, :kwargs); " *
-                            "got $(typeof(action))"))
+        throw(
+        ArgumentError(
+            "an action for a SciML problem is `nothing`, `(;)`, " *
+                "`no_intervention`, a function `prob -> prob′`, or a " *
+                "NamedTuple with any of (:p, :u0, :tspan, :callback, :kwargs); " *
+                "got $(typeof(action))"
+        )
+    )
     allowed = (:p, :u0, :tspan, :callback, :kwargs)
     for k in keys(action)
         k in allowed ||
@@ -107,7 +121,7 @@ function DecisionAnalysis.apply_action(prob::SciMLBase.AbstractSciMLProblem, act
     new_p = if haskey(action, :p)
         ap = action.p
         (prob.p isa NamedTuple && ap isa NamedTuple) ? merge(prob.p, ap) :
-        (prob.p isa AbstractDict && ap isa NamedTuple) ? _merge_params(prob.p, ap) : ap
+            (prob.p isa AbstractDict && ap isa NamedTuple) ? _merge_params(prob.p, ap) : ap
     else
         prob.p
     end
@@ -117,28 +131,28 @@ function DecisionAnalysis.apply_action(prob::SciMLBase.AbstractSciMLProblem, act
     if haskey(action, :callback)
         cbs = Any[]
         existing_cb = hasproperty(prob, :kwargs) ? get(prob.kwargs, :callback, nothing) :
-                      nothing
+            nothing
         existing_cb === nothing || push!(cbs, existing_cb)
         kw_cb = get(extra_nt, :callback, nothing)
         kw_cb === nothing || push!(cbs, kw_cb)
         action.callback === nothing || push!(cbs, action.callback)
         if !isempty(cbs)
             merged_cb = length(cbs) == 1 ? first(cbs) : SciMLBase.CallbackSet(cbs...)
-            extra_nt = merge(extra_nt, (; callback=merged_cb))
+            extra_nt = merge(extra_nt, (; callback = merged_cb))
         end
     end
-    return SciMLBase.remake(prob; u0=new_u0, tspan=new_tspan, p=new_p, pairs(extra_nt)...)
+    return SciMLBase.remake(prob; u0 = new_u0, tspan = new_tspan, p = new_p, pairs(extra_nt)...)
 end
 
 function _is_stochastic_sciml(prob::SciMLBase.AbstractSciMLProblem)
     return prob isa SciMLBase.AbstractSDEProblem ||
-           prob isa SciMLBase.AbstractJumpProblem ||
-           hasproperty(prob, :seed)
+        prob isa SciMLBase.AbstractJumpProblem ||
+        hasproperty(prob, :seed)
 end
 
 function DecisionAnalysis.simulate(prob::SciMLBase.AbstractSciMLProblem; rng::AbstractRNG)
     if _is_stochastic_sciml(prob)
-        return SciMLBase.solve(prob; seed=rand(rng, UInt64))
+        return SciMLBase.solve(prob; seed = rand(rng, UInt64))
     end
     return SciMLBase.solve(prob)
 end
@@ -148,7 +162,7 @@ function DecisionAnalysis.outcome(sol::SciMLBase.AbstractSciMLSolution)
         throw(ErrorException("SciML solve did not succeed (retcode = $(sol.retcode))"))
     u_end = sol.u[end]
     if u_end isa Real
-        return (; final=float(u_end))
+        return (; final = float(u_end))
     elseif u_end isa AbstractVector{<:Real}
         n = length(u_end)
         names = (ntuple(i -> Symbol(:u, i), n)..., :total)
@@ -157,11 +171,17 @@ function DecisionAnalysis.outcome(sol::SciMLBase.AbstractSciMLSolution)
     elseif u_end isa AbstractArray{<:Real}
         isempty(u_end) &&
             throw(ArgumentError("default SciML outcome cannot summarise an empty array final state"))
-        return (; total=float(sum(u_end)), mean=float(mean(u_end)),
-                min=float(minimum(u_end)), max=float(maximum(u_end)))
+        return (;
+            total = float(sum(u_end)), mean = float(mean(u_end)),
+            min = float(minimum(u_end)), max = float(maximum(u_end)),
+        )
     else
-        throw(ArgumentError("default SciML outcome expects a real scalar, vector, or array final state, " *
-                            "got $(typeof(u_end)); define a custom `DecisionAnalysis.outcome` method"))
+        throw(
+            ArgumentError(
+                "default SciML outcome expects a real scalar, vector, or array final state, " *
+                    "got $(typeof(u_end)); define a custom `DecisionAnalysis.outcome` method"
+            )
+        )
     end
 end
 

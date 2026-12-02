@@ -5,3 +5,11 @@
 
 parameter_draws(b::SampleBelief) = b.draws
 draw_weights(b::SampleBelief) = b.weights
+
+# Private abstract stub so static analysis sees the open adapter verbs (`with_parameters`,
+# `simulate`) as extensible even when no model package or extension is loaded.
+abstract type _AbstractAdapterModel end
+@noinline with_parameters(m::_AbstractAdapterModel, θ) =
+    throw(MethodError(with_parameters, (m, θ)))
+@noinline simulate(m::_AbstractAdapterModel; rng::AbstractRNG) =
+    throw(MethodError(simulate, (m,)))

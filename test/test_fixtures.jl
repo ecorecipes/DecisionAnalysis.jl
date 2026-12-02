@@ -3,16 +3,22 @@
 # rationals and approximately in Float64.
 
 function fixture_problem(ex, convert_number)
-    payoff = PayoffTable(symbols(ex["actions"]), symbols(ex["states"]),
-                         convert_number.(rational_matrix(ex["payoff"])))
-    return DecisionProblem(payoff, convert_number.(rational_vector(ex["prior"]));
-                           baseline=ex["baseline"])
+    payoff = PayoffTable(
+        symbols(ex["actions"]), symbols(ex["states"]),
+        convert_number.(rational_matrix(ex["payoff"]))
+    )
+    return DecisionProblem(
+        payoff, convert_number.(rational_vector(ex["prior"]));
+        baseline = ex["baseline"]
+    )
 end
 
 function fixture_experiment(spec, convert_number)
     cost = haskey(spec, "cost") ? convert_number(parse_rational(spec["cost"])) : 0
-    return Experiment(convert_number.(rational_matrix(spec["likelihood"]));
-                      signals=symbols(spec["signals"]), cost)
+    return Experiment(
+        convert_number.(rational_matrix(spec["likelihood"]));
+        signals = symbols(spec["signals"]), cost
+    )
 end
 
 @testset "worked examples" begin
@@ -45,11 +51,13 @@ end
         @test all(iszero, gain_over_baseline(problem).Q[1, :])
         @test expected_gain_over_baseline(problem) == eu.scores .- eu.scores[1]
 
-        experiments = Dict(name => fixture_experiment(spec, identity)
-                           for (name, spec) in ex["experiments"])
+        experiments = Dict(
+            name => fixture_experiment(spec, identity)
+                for (name, spec) in ex["experiments"]
+        )
         for (name, e) in experiments
             @test value_with_information(problem, e) ==
-                  parse_rational(want["value_with_information"][name])
+                parse_rational(want["value_with_information"][name])
             @test evsi(problem, e) == parse_rational(want["evsi"][name])
             @test 0 <= evsi(problem, e) <= evpi(problem)
             spec = ex["experiments"][name]
@@ -68,14 +76,16 @@ end
         end
 
         if haskey(ex, "credal")
-            credal = CredalSet(problem.payoff.states,
-                               [rational_vector(q) for q in ex["credal"]])
+            credal = CredalSet(
+                problem.payoff.states,
+                [rational_vector(q) for q in ex["credal"]]
+            )
             robust = DecisionProblem(problem.payoff, credal)
             gm = decide(robust, GammaMaximin())
             @test gm.scores == rational_vector(want["lower_expected_utility"])
             @test chosen_indices(gm) == one_based(want["gamma_maximin_actions"])
             @test chosen_indices(decide(robust, EAdmissible())) ==
-                  one_based(want["e_admissible"])
+                one_based(want["e_admissible"])
         end
     end
 
@@ -84,7 +94,7 @@ end
         problem = fixture_problem(ex, Float64)
         want = ex["expected"]
         @test eltype(problem.payoff) == Float64
-        approx(x, y) = isapprox(x, Float64.(y); atol=1e-9)
+        approx(x, y) = isapprox(x, Float64.(y); atol = 1.0e-9)
         eu = decide(problem, MaxExpectedUtility())
         @test approx(eu.scores, rational_vector(want["expected_utility"]))
         @test chosen_indices(eu) == one_based(want["bayes_actions"])
@@ -94,10 +104,12 @@ end
         @test approx(mr.scores, rational_vector(want["max_regret"]))
         @test chosen_indices(mr) == one_based(want["minimax_regret_actions"])
         @test chosen_indices(decide(problem, Maximin())) ==
-              one_based(want["maximin_actions"])
+            one_based(want["maximin_actions"])
         @test approx(evpi(problem), parse_rational(want["evpi"]))
-        @test approx(expected_gain_over_baseline(problem),
-                     expected_gain_over_baseline(exact))
+        @test approx(
+            expected_gain_over_baseline(problem),
+            expected_gain_over_baseline(exact)
+        )
         for (name, spec) in ex["experiments"]
             e = fixture_experiment(spec, Float64)
             @test approx(evsi(problem, e), parse_rational(want["evsi"][name]))
@@ -106,19 +118,21 @@ end
             if haskey(spec, "garbling")
                 source = fixture_experiment(ex["experiments"][spec["garbling_of"]], Float64)
                 @test is_garbling_of(e, source) ≈
-                      Float64.(rational_matrix(spec["garbling"])) atol = 1e-6
+                    Float64.(rational_matrix(spec["garbling"])) atol = 1.0e-6
                 @test is_garbling_of(source, e) === nothing
             end
         end
         if haskey(ex, "credal")
-            credal = CredalSet(problem.payoff.states,
-                               [Float64.(rational_vector(q)) for q in ex["credal"]])
+            credal = CredalSet(
+                problem.payoff.states,
+                [Float64.(rational_vector(q)) for q in ex["credal"]]
+            )
             robust = DecisionProblem(problem.payoff, credal)
             gm = decide(robust, GammaMaximin())
             @test approx(gm.scores, rational_vector(want["lower_expected_utility"]))
             @test chosen_indices(gm) == one_based(want["gamma_maximin_actions"])
             @test chosen_indices(decide(robust, EAdmissible())) ==
-                  one_based(want["e_admissible"])
+                one_based(want["e_admissible"])
         end
     end
 

@@ -14,7 +14,7 @@
         @test_throws InvalidBeliefError FiniteBelief(Float64[])
         @test_throws InvalidBeliefError FiniteBelief([:a, :a], [0.5, 0.5])
         @test_throws InvalidBeliefError FiniteBelief([:a], [0.5, 0.5])
-        @test FiniteBelief([0.5, 0.5 + 1e-10]) isa FiniteBelief
+        @test FiniteBelief([0.5, 0.5 + 1.0e-10]) isa FiniteBelief
     end
 
     @testset "from a FiniteKernels state" begin
@@ -47,8 +47,12 @@
         @test_throws InvalidBeliefError CredalSet([:a, :b], Vector{Float64}[])
         @test_throws InvalidBeliefError CredalSet([:a, :b], [[0.5, 0.5], [0.5, 0.6]])
         @test_throws InvalidBeliefError CredalSet([:a, :b], [[1.0]])
-        @test_throws LabelMismatchError CredalSet([FiniteBelief([:a, :b], [0.5, 0.5]),
-                                                   FiniteBelief([:a, :c], [0.5, 0.5])])
+        @test_throws LabelMismatchError CredalSet(
+            [
+                FiniteBelief([:a, :b], [0.5, 0.5]),
+                FiniteBelief([:a, :c], [0.5, 0.5]),
+            ]
+        )
         @test state_labels(ScenarioSet(["a", "b"])) == [:a, :b]
         @test_throws InvalidBeliefError ScenarioSet(Symbol[])
         @test_throws InvalidBeliefError ScenarioSet([:a, :a])
@@ -56,11 +60,11 @@
     end
 
     @testset "random generators are seeded and valid" begin
-        a = random_belief(Random.Xoshiro(1), 5; T=BigRat)
-        @test a == random_belief(Random.Xoshiro(1), 5; T=BigRat)
+        a = random_belief(Random.Xoshiro(1), 5; T = BigRat)
+        @test a == random_belief(Random.Xoshiro(1), 5; T = BigRat)
         @test sum(probabilities(a)) == 1
         @test all(>(0), probabilities(random_belief(Random.Xoshiro(2), 4)))
-        c = random_credal_set(Random.Xoshiro(3), 4, 3; T=BigRat)
+        c = random_credal_set(Random.Xoshiro(3), 4, 3; T = BigRat)
         @test length(extreme_points(c)) == 3
         @test_throws ArgumentError random_credal_set(Random.Xoshiro(3), 4, 0)
     end

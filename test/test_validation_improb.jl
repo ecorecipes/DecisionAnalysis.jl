@@ -13,8 +13,8 @@
     # The fixture must be about the same problems as the scipy one.
     finite = JSON.parsefile(joinpath(VALIDATION, "finite_reference.json"))
     @test [(p["name"], p["payoff"], p["credal"]) for p in reference["problems"]] ==
-          [(p["name"], p["payoff"], p["credal"]) for p in finite["problems"]]
-    separated = (; e_admissible=Ref(0), interval=Ref(0), ties=Ref(0), redundant=Ref(0))
+        [(p["name"], p["payoff"], p["credal"]) for p in finite["problems"]]
+    separated = (; e_admissible = Ref(0), interval = Ref(0), ties = Ref(0), redundant = Ref(0))
     for ex in reference["problems"]
         Q = fixture_matrix(ex["payoff"])
         points = [fixture_rationals(p) for p in ex["credal"]]

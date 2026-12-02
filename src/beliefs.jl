@@ -19,15 +19,15 @@ _is_exact(::Type) = false
 function _div(a::Real, b::Real)
     return (_is_exact(typeof(a)) && _is_exact(typeof(b))) ? (a // b) : (a / b)
 end
-function _div_type(::Type{A}, ::Type{B}) where {A<:Real,B<:Real}
+function _div_type(::Type{A}, ::Type{B}) where {A <: Real, B <: Real}
     return (_is_exact(A) && _is_exact(B)) ? typeof(one(A) // one(B)) :
-           Base.promote_op(/, A, B)
+        Base.promote_op(/, A, B)
 end
 
 # Tolerance on "sums to one" and "is nonnegative": none in exact arithmetic.
-_default_atol(::Type{T}) where {T} = _is_exact(T) ? 0 : 1e-8
+_default_atol(::Type{T}) where {T} = _is_exact(T) ? 0 : 1.0e-8
 # Relative tolerance on ties between scores: none in exact arithmetic.
-_default_rtol(::Type{T}) where {T<:AbstractFloat} = sqrt(eps(T))
+_default_rtol(::Type{T}) where {T <: AbstractFloat} = sqrt(eps(T))
 _default_rtol(::Type) = 0
 
 # `nothing` if `p` is a probability vector within `atol`, otherwise the reason.
@@ -70,7 +70,7 @@ julia> PointBelief(:high).state
 """
 struct PointBelief <: AbstractBelief
     state::Symbol
-    PointBelief(state::Union{Symbol,AbstractString}) = new(Symbol(state))
+    PointBelief(state::Union{Symbol, AbstractString}) = new(Symbol(state))
 end
 
 """
@@ -97,16 +97,22 @@ julia> probabilities(b)
  2//5
 ```
 """
-struct FiniteBelief{T<:Real} <: AbstractBelief
+struct FiniteBelief{T <: Real} <: AbstractBelief
     states::Vector{Symbol}
     probabilities::Vector{T}
-    function FiniteBelief{T}(states::Vector{Symbol}, probabilities::Vector{T};
-                             atol::Real=_default_atol(T)) where {T<:Real}
+    function FiniteBelief{T}(
+            states::Vector{Symbol}, probabilities::Vector{T};
+            atol::Real = _default_atol(T)
+        ) where {T <: Real}
         allunique(states) ||
             throw(InvalidBeliefError("state labels must be distinct, got $states"))
         length(states) == length(probabilities) ||
-            throw(InvalidBeliefError("$(length(states)) state labels for " *
-                                     "$(length(probabilities)) probabilities"))
+            throw(
+            InvalidBeliefError(
+                "$(length(states)) state labels for " *
+                    "$(length(probabilities)) probabilities"
+            )
+        )
         defect = _probability_defect(probabilities, atol)
         defect === nothing ||
             throw(InvalidBeliefError("the probability vector $defect"))
@@ -114,7 +120,7 @@ struct FiniteBelief{T<:Real} <: AbstractBelief
     end
 end
 
-function FiniteBelief(states, probabilities::AbstractVector{T}; kw...) where {T<:Real}
+function FiniteBelief(states, probabilities::AbstractVector{T}; kw...) where {T <: Real}
     E = T === Bool ? Int : T
     return FiniteBelief{E}(_labels(states), collect(E, probabilities); kw...)
 end
@@ -144,19 +150,25 @@ julia> length(extreme_points(c))
 2
 ```
 """
-struct CredalSet{T<:Real} <: AbstractBelief
+struct CredalSet{T <: Real} <: AbstractBelief
     states::Vector{Symbol}
     points::Vector{Vector{T}}
-    function CredalSet{T}(states::Vector{Symbol}, points::Vector{Vector{T}};
-                          atol::Real=_default_atol(T)) where {T<:Real}
+    function CredalSet{T}(
+            states::Vector{Symbol}, points::Vector{Vector{T}};
+            atol::Real = _default_atol(T)
+        ) where {T <: Real}
         allunique(states) ||
             throw(InvalidBeliefError("state labels must be distinct, got $states"))
         isempty(points) &&
             throw(InvalidBeliefError("a credal set needs at least one point"))
         for (k, p) in enumerate(points)
             length(p) == length(states) ||
-                throw(InvalidBeliefError("point $k of the credal set has length " *
-                                         "$(length(p)) for $(length(states)) states"))
+                throw(
+                InvalidBeliefError(
+                    "point $k of the credal set has length " *
+                        "$(length(p)) for $(length(states)) states"
+                )
+            )
             defect = _probability_defect(p, atol)
             defect === nothing ||
                 throw(InvalidBeliefError("point $k of the credal set $defect"))
@@ -181,8 +193,12 @@ function CredalSet(beliefs::AbstractVector{<:FiniteBelief}; kw...)
     states = first(beliefs).states
     for b in beliefs
         b.states == states ||
-            throw(LabelMismatchError("states of the members of a credal set", states,
-                                     b.states))
+            throw(
+            LabelMismatchError(
+                "states of the members of a credal set", states,
+                b.states
+            )
+        )
     end
     return CredalSet(states, [b.probabilities for b in beliefs]; kw...)
 end
@@ -262,12 +278,14 @@ A random belief over `n` states with full support, for tests and examples. With 
 `Rational` element type `T` the probabilities are exact (integer weights from `1:9`,
 normalised); otherwise they are normalised uniform draws.
 """
-function random_belief(rng::AbstractRNG, n::Integer; T::Type{<:Real}=Float64,
-                       states=_default_labels("s", n))
+function random_belief(
+        rng::AbstractRNG, n::Integer; T::Type{<:Real} = Float64,
+        states = _default_labels("s", n)
+    )
     return FiniteBelief(states, _random_probabilities(rng, T, n))
 end
 
-function _random_probabilities(rng::AbstractRNG, ::Type{T}, n::Integer) where {T<:Real}
+function _random_probabilities(rng::AbstractRNG, ::Type{T}, n::Integer) where {T <: Real}
     if T <: Rational
         w = rand(rng, 1:9, n)
         return T[T(x, sum(w)) for x in w]
@@ -282,8 +300,10 @@ end
 A credal set over `n` states generated by `k` random points, each drawn as in
 [`random_belief`](@ref).
 """
-function random_credal_set(rng::AbstractRNG, n::Integer, k::Integer;
-                           T::Type{<:Real}=Float64, states=_default_labels("s", n))
+function random_credal_set(
+        rng::AbstractRNG, n::Integer, k::Integer;
+        T::Type{<:Real} = Float64, states = _default_labels("s", n)
+    )
     k >= 1 || throw(ArgumentError("a credal set needs at least one point, got k = $k"))
     return CredalSet(states, [_random_probabilities(rng, T, n) for _ in 1:k])
 end
@@ -295,8 +315,12 @@ end
 function _normalise_weights(w::AbstractVector{<:Real})
     isempty(w) && throw(InvalidBeliefError("a sample needs at least one draw"))
     for (i, v) in enumerate(w)
-        isfinite(v) || throw(InvalidBeliefError("the weight of draw $i is $v, which is " *
-                                                "not finite"))
+        isfinite(v) || throw(
+            InvalidBeliefError(
+                "the weight of draw $i is $v, which is " *
+                    "not finite"
+            )
+        )
         v >= 0 ||
             throw(InvalidBeliefError("the weight of draw $i is $v, which is negative"))
     end
@@ -309,8 +333,12 @@ end
 function _column_table(table)
     table isa NamedTuple && isempty(table) && return (;)
     Tables.istable(table) ||
-        throw(ArgumentError("expected a Tables.jl table (for example a named tuple of " *
-                            "vectors or a vector of named tuples), got $(typeof(table))"))
+        throw(
+        ArgumentError(
+            "expected a Tables.jl table (for example a named tuple of " *
+                "vectors or a vector of named tuples), got $(typeof(table))"
+        )
+    )
     columns = Tables.columntable(table)
     return map(collect, columns)
 end
@@ -318,8 +346,12 @@ end
 # The column `name` of a table of draws and the table without it.
 function _take_column(columns::NamedTuple, name::Symbol, what::AbstractString)
     haskey(columns, name) ||
-        throw(ArgumentError("the draws have no column $name to use as $what; " *
-                            "columns: $(collect(keys(columns)))"))
+        throw(
+        ArgumentError(
+            "the draws have no column $name to use as $what; " *
+                "columns: $(collect(keys(columns)))"
+        )
+    )
     return columns[name], Base.structdiff(columns, NamedTuple{(name,)})
 end
 
@@ -374,12 +406,14 @@ julia> effective_sample_size(b)
 8//3
 ```
 """
-struct SampleBelief{T<:Real,C<:NamedTuple} <: AbstractBelief
+struct SampleBelief{T <: Real, C <: NamedTuple} <: AbstractBelief
     states::Vector{Symbol}
     draws::C
     weights::Vector{T}
-    function SampleBelief(states::Vector{Symbol}, draws::C,
-                          weights::Vector{T}) where {T<:Real,C<:NamedTuple}
+    function SampleBelief(
+            states::Vector{Symbol}, draws::C,
+            weights::Vector{T}
+        ) where {T <: Real, C <: NamedTuple}
         n = length(weights)
         length(states) == n ||
             throw(InvalidBeliefError("$(length(states)) labels for $n draws"))
@@ -387,32 +421,40 @@ struct SampleBelief{T<:Real,C<:NamedTuple} <: AbstractBelief
             throw(InvalidBeliefError("the labels of the draws must be distinct"))
         for (name, column) in pairs(draws)
             length(column) == n ||
-                throw(InvalidBeliefError("parameter $name has $(length(column)) values " *
-                                         "for $n draws"))
+                throw(
+                InvalidBeliefError(
+                    "parameter $name has $(length(column)) values " *
+                        "for $n draws"
+                )
+            )
         end
         defect = _probability_defect(weights, _default_atol(T))
         defect === nothing ||
             throw(InvalidBeliefError("the weight vector of the sample $defect"))
-        return new{T,C}(states, draws, weights)
+        return new{T, C}(states, draws, weights)
     end
 end
 
-function SampleBelief(draws; weights=nothing, labels=nothing)
+function SampleBelief(draws; weights = nothing, labels = nothing)
     all_columns = _column_table(draws)
     w, without_weights = weights isa Symbol ?
-                         _take_column(all_columns, weights, "weights") :
-                         (weights, all_columns)
+        _take_column(all_columns, weights, "weights") :
+        (weights, all_columns)
     l, columns = labels isa Symbol ? _take_column(without_weights, labels, "labels") :
-                 (labels, without_weights)
+        (labels, without_weights)
     n = w !== nothing ? length(w) :
         l !== nothing ? length(l) :
         isempty(columns) ?
-        throw(ArgumentError("draws with no column: give the number of draws, " *
-                            "SampleBelief(n)")) : length(first(columns))
+        throw(
+            ArgumentError(
+                "draws with no column: give the number of draws, " *
+                "SampleBelief(n)"
+            )
+        ) : length(first(columns))
     return _sample_belief(columns, n, w, l)
 end
 
-function SampleBelief(n::Integer; weights=nothing, labels=nothing)
+function SampleBelief(n::Integer; weights = nothing, labels = nothing)
     n >= 1 || throw(InvalidBeliefError("a sample needs at least one draw"))
     return _sample_belief((;), n, weights, labels)
 end
@@ -475,7 +517,7 @@ function _from_big_ess(::Type{T}, x::Rational{BigInt}) where {T}
     R = T <: Rational ? T : Rational{Int}
     S = typeof(numerator(zero(R)))
     if typemin(S) <= numerator(x) <= typemax(S) &&
-       typemin(S) <= denominator(x) <= typemax(S)
+            typemin(S) <= denominator(x) <= typemax(S)
         return S(numerator(x)) // S(denominator(x))
     end
     return x

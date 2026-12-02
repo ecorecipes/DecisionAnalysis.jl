@@ -21,17 +21,17 @@ end
 
 function _infer_marginal(model::BayesModel, query::Vector{Symbol}; atol::Real)
     exact = _all_exact_kernels(model) &&
-            hasmethod(BNI.compile, Tuple{BayesModel}, (:atol, :exact))
+        hasmethod(BNI.compile, Tuple{BayesModel}, (:atol, :exact))
     if isempty(query)
         return exact ? fill(one(Rational{BigInt})) : fill(1.0)
     end
     fac, _ = exact ?
-             BNI.infer(model, query; backend=BNI.VariableElimination(), atol, exact=true) :
-             BNI.infer(model, query; backend=BNI.VariableElimination(), atol)
+        BNI.infer(model, query; backend = BNI.VariableElimination(), atol, exact = true) :
+        BNI.infer(model, query; backend = BNI.VariableElimination(), atol)
     if fac.vars == query
         return fac.table
     end
-    pos = Dict{Symbol,Int}(x => i for (i, x) in enumerate(fac.vars))
+    pos = Dict{Symbol, Int}(x => i for (i, x) in enumerate(fac.vars))
     perm = Tuple(pos[x] for x in query)
     return permutedims(fac.table, perm)
 end

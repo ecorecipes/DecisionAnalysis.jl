@@ -5,8 +5,10 @@
 using Random
 rng = Xoshiro(20261123)
 n = 2000
-columns = [1 .+ randn(rng, n), 2 .* randn(rng, n), randn(rng, n), randn(rng, n),
-           randn(rng, n), randn(rng, n)]
+columns = [
+    1 .+ randn(rng, n), 2 .* randn(rng, n), randn(rng, n), randn(rng, n),
+    randn(rng, n), randn(rng, n),
+]
 open(joinpath(@__DIR__, "..", "test", "fixtures", "voi", "normal_sample.csv"), "w") do io
     println(io, "p1,p2,x3,x4,x5,x6")
     for i in 1:n

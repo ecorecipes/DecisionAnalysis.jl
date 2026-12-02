@@ -18,7 +18,7 @@ julia> IndividualsUtility(:frogs)((; frogs=12, eggs=300))
 """
 struct IndividualsUtility <: AbstractUtility
     name::Symbol
-    IndividualsUtility(name::Union{Symbol,AbstractString}) = new(Symbol(name))
+    IndividualsUtility(name::Union{Symbol, AbstractString}) = new(Symbol(name))
 end
 
 """
@@ -45,17 +45,19 @@ julia> InfectionUtility(; weight=1 // 2)((; uninfected=40, infected=6))
 37//1
 ```
 """
-struct InfectionUtility{W<:Real} <: AbstractUtility
+struct InfectionUtility{W <: Real} <: AbstractUtility
     uninfected::Symbol
     infected::Symbol
     weight::W
-    function InfectionUtility(uninfected::Symbol, infected::Symbol,
-                              weight::W) where {W<:Real}
+    function InfectionUtility(
+            uninfected::Symbol, infected::Symbol,
+            weight::W
+        ) where {W <: Real}
         weight >= 0 || throw(ArgumentError("the weight must be nonnegative, got $weight"))
         return new{W}(uninfected, infected, weight)
     end
 end
-function InfectionUtility(; uninfected=:uninfected, infected=:infected, weight::Real=1)
+function InfectionUtility(; uninfected = :uninfected, infected = :infected, weight::Real = 1)
     return InfectionUtility(Symbol(uninfected), Symbol(infected), weight)
 end
 
@@ -65,7 +67,7 @@ _terms(u::InfectionUtility) = [u.uninfected => 1, u.infected => -u.weight]
 _count_words(::IndividualsUtility, ::Symbol) = "individuals"
 function _count_words(u::InfectionUtility, name::Symbol)
     return name == u.uninfected ? "uninfected" :
-           "infected"
+        "infected"
 end
 
 function _outcome_value(o::NamedTuple, name::Symbol)
@@ -74,31 +76,43 @@ function _outcome_value(o::NamedTuple, name::Symbol)
     return o[name]
 end
 
-function (u::Union{IndividualsUtility,InfectionUtility})(o::NamedTuple)
+function (u::Union{IndividualsUtility, InfectionUtility})(o::NamedTuple)
     return sum(_terms(u)) do (name, coefficient)
         v = _outcome_value(o, name)
-        v >= 0 || throw(InvalidOutcomeError("the $(_count_words(u, name)) count is $v; " *
-                                            "a count cannot be negative"))
+        v >= 0 || throw(
+            InvalidOutcomeError(
+                "the $(_count_words(u, name)) count is $v; " *
+                    "a count cannot be negative"
+            )
+        )
         return coefficient * v
     end
 end
 
 # The same utility applied to tables of counts: the implementation behind
 # `individuals_payoff` and `infection_payoff` on payoff tables.
-function _linear_payoff(u::Union{IndividualsUtility,InfectionUtility}, table_of)
-    return reduce(+,
-                  (coefficient * _count_table(table_of(name), _count_words(u, name))
-                   for (name, coefficient) in _terms(u)))
+function _linear_payoff(u::Union{IndividualsUtility, InfectionUtility}, table_of)
+    return reduce(
+        +,
+        (
+            coefficient * _count_table(table_of(name), _count_words(u, name))
+                for (name, coefficient) in _terms(u)
+        )
+    )
 end
 
 # Utility of every usable run: U[action, draw, replicate] and the mask of usable runs.
-function _run_utilities(t::OutcomeTable, u::Union{IndividualsUtility,InfectionUtility})
+function _run_utilities(t::OutcomeTable, u::Union{IndividualsUtility, InfectionUtility})
     terms = _terms(u)
     index = map(terms) do (name, _)
         k = findfirst(==(name), t.outcomes)
         k === nothing &&
-            throw(InvalidOutcomeError("there is no outcome named $name among " *
-                                      "$(t.outcomes)"))
+            throw(
+            InvalidOutcomeError(
+                "there is no outcome named $name among " *
+                    "$(t.outcomes)"
+            )
+        )
         return k
     end
     ok = t.status .== _OK
@@ -106,12 +120,18 @@ function _run_utilities(t::OutcomeTable, u::Union{IndividualsUtility,InfectionUt
         slice = view(t.values, :, :, :, k)
         i = findfirst(i -> ok[i] && slice[i] < 0, CartesianIndices(ok))
         i === nothing ||
-            throw(InvalidOutcomeError("the $(_count_words(u, name)) count of action " *
-                                      "$(t.actions[i[1]]) at draw $(t.draws[i[2]]) is " *
-                                      "$(slice[i]); a count cannot be negative"))
+            throw(
+            InvalidOutcomeError(
+                "the $(_count_words(u, name)) count of action " *
+                    "$(t.actions[i[1]]) at draw $(t.draws[i[2]]) is " *
+                    "$(slice[i]); a count cannot be negative"
+            )
+        )
     end
-    U = sum(coefficient .* view(t.values, :, :, :, k)
-            for ((_, coefficient), k) in zip(terms, index))
+    U = sum(
+        coefficient .* view(t.values, :, :, :, k)
+            for ((_, coefficient), k) in zip(terms, index)
+    )
     return U, ok
 end
 
@@ -125,9 +145,13 @@ function _run_utilities(t::OutcomeTable, u::AbstractUtility)
         ok[i] || continue
         v = u(NamedTuple{names}(Tuple(view(t.values, i, :))))
         (v isa Real && isfinite(v)) ||
-            throw(InvalidOutcomeError("the utility of action $(t.actions[i[1]]) at draw " *
-                                      "$(t.draws[i[2]]), replicate $(t.replicates[i[3]]) " *
-                                      "is $(repr(v)), not a finite number"))
+            throw(
+            InvalidOutcomeError(
+                "the utility of action $(t.actions[i[1]]) at draw " *
+                    "$(t.draws[i[2]]), replicate $(t.replicates[i[3]]) " *
+                    "is $(repr(v)), not a finite number"
+            )
+        )
         if U === nothing
             T = typeof(v) === Bool ? Int : typeof(v)
             U = zeros(T, size(ok))
@@ -137,7 +161,7 @@ function _run_utilities(t::OutcomeTable, u::AbstractUtility)
         else
             T = promote_type(eltype(U), typeof(v))
             T === Bool && (T = Int)
-            U = Array{T,3}(U)
+            U = Array{T, 3}(U)
             U[i] = v
         end
     end
@@ -145,11 +169,11 @@ function _run_utilities(t::OutcomeTable, u::AbstractUtility)
     return U, ok
 end
 
-_exact_mean_div(s::Union{Integer,Rational}, n::Int) = s // n
+_exact_mean_div(s::Union{Integer, Rational}, n::Int) = s // n
 _exact_mean_div(s::Real, n::Int) = s / n
-_exact_mean_type(::Type{T}) where {T<:Union{Integer,Rational}} = typeof(zero(T) // 1)
-_exact_mean_type(::Type{T}) where {T<:Real} = typeof(zero(T) / 1)
-_exact_mean(x::AbstractVector{<:Union{Integer,Rational}}) = sum(x) // length(x)
+_exact_mean_type(::Type{T}) where {T <: Union{Integer, Rational}} = typeof(zero(T) // 1)
+_exact_mean_type(::Type{T}) where {T <: Real} = typeof(zero(T) / 1)
+_exact_mean(x::AbstractVector{<:Union{Integer, Rational}}) = sum(x) // length(x)
 _exact_mean(x::AbstractVector) = sum(x) / length(x)
 
 """
@@ -201,7 +225,7 @@ julia> payoff_table(t, InfectionUtility(; weight=1); baseline=:none).Q
  6  6
 ```
 """
-function payoff_table(t::OutcomeTable, u::AbstractUtility; baseline=nothing)
+function payoff_table(t::OutcomeTable, u::AbstractUtility; baseline = nothing)
     raw, usable = _run_utilities(t, u)
     b = baseline === nothing ? nothing : findfirst(==(Symbol(baseline)), t.actions)
     baseline !== nothing && b === nothing &&
@@ -222,12 +246,19 @@ function payoff_table(t::OutcomeTable, u::AbstractUtility; baseline=nothing)
     end
     if min_count == 0
         i = findfirst(iszero, counts)
-        throw(InvalidOutcomeError("action $(t.actions[i[1]]) at draw $(t.draws[i[2]]) " *
-                                  "has no usable run" *
-                                  (baseline === nothing ? "" :
-                                   " shared with the baseline") *
-                                  ", so its conditional expected utility cannot be " *
-                                  "estimated"))
+        i === nothing && throw(InvalidOutcomeError("the table has no usable run"))
+        throw(
+            InvalidOutcomeError(
+                "action $(t.actions[i[1]]) at draw $(t.draws[i[2]]) " *
+                    "has no usable run" *
+                    (
+                    baseline === nothing ? "" :
+                        " shared with the baseline"
+                ) *
+                    ", so its conditional expected utility cannot be " *
+                    "estimated"
+            )
+        )
     end
     need_se = min_count >= 2
     TU = eltype(U) === Bool ? Int : eltype(U)
@@ -272,12 +303,14 @@ function payoff_table(t::OutcomeTable, u::AbstractUtility; baseline=nothing)
         ρ = _crn_correlation(U, ok)
         isfinite(ρ) && (nc = clamp(ρ, -1.0, 1.0))
     end
-    return PayoffTable(t.actions, t.draws, Q; standard_errors=se, replicates=counts,
-                       noise_correlation=nc)
+    return PayoffTable(
+        t.actions, t.draws, Q; standard_errors = se, replicates = counts,
+        noise_correlation = nc
+    )
 end
 payoff_table(t::OutcomeTable, f; kw...) = payoff_table(t, FunctionUtility(f); kw...)
 
-function _crn_correlation(U::AbstractArray{<:Real,3}, ok::AbstractArray{Bool,3})
+function _crn_correlation(U::AbstractArray{<:Real, 3}, ok::AbstractArray{Bool, 3})
     na, nd, nr = size(ok)
     covariance = 0.0
     scale = 0.0
@@ -322,8 +355,10 @@ function _standard_error(x::AbstractVector)
 end
 
 individuals_payoff(t::OutcomeTable, name) = payoff_table(t, IndividualsUtility(name))
-function infection_payoff(t::OutcomeTable; uninfected=:uninfected, infected=:infected,
-                          weight::Real=1)
+function infection_payoff(
+        t::OutcomeTable; uninfected = :uninfected, infected = :infected,
+        weight::Real = 1
+    )
     return payoff_table(t, InfectionUtility(; uninfected, infected, weight))
 end
 
@@ -335,7 +370,7 @@ The decision problem of an outcome table under a utility: the payoff table
 table (its draws and their weights). `baseline` names the no-intervention action, as
 for any problem; the payoffs are kept as payoffs, not as gains.
 """
-function DecisionProblem(t::OutcomeTable, utility; feasible=nothing, baseline=nothing)
+function DecisionProblem(t::OutcomeTable, utility; feasible = nothing, baseline = nothing)
     return DecisionProblem(payoff_table(t, utility), SampleBelief(t); feasible, baseline)
 end
 
@@ -365,14 +400,18 @@ function _check_scale(worst, best)
         throw(ArgumentError("give both `worst` and `best`, or neither"))
     worst === nothing && return nothing, nothing
     (worst isa Real && best isa Real && isfinite(worst) && isfinite(best)) ||
-        throw(ArgumentError("`worst` and `best` must be finite numbers, got $worst and " *
-                            "$best"))
+        throw(
+        ArgumentError(
+            "`worst` and `best` must be finite numbers, got $worst and " *
+                "$best"
+        )
+    )
     worst != best ||
         throw(ArgumentError("`worst` and `best` must differ, got $worst twice"))
     return promote(worst, best)
 end
 
-_exact_ratio(a::Union{Integer,Rational}, b::Union{Integer,Rational}) = a // b
+_exact_ratio(a::Union{Integer, Rational}, b::Union{Integer, Rational}) = a // b
 _exact_ratio(a::Real, b::Real) = a / b
 
 """
@@ -401,12 +440,12 @@ julia> certainty_equivalent(u, [10, 30])
 20//1
 ```
 """
-struct LinearUtility{B<:Union{Nothing,Real}} <: AbstractUtility
+struct LinearUtility{B <: Union{Nothing, Real}} <: AbstractUtility
     name::Symbol
     worst::B
     best::B
 end
-function LinearUtility(name::Union{Symbol,AbstractString}; worst=nothing, best=nothing)
+function LinearUtility(name::Union{Symbol, AbstractString}; worst = nothing, best = nothing)
     return LinearUtility(Symbol(name), _check_scale(worst, best)...)
 end
 
@@ -441,18 +480,22 @@ julia> round(certainty_equivalent(u, [0, 40]); digits=3)   # the mean is 20
 11.324
 ```
 """
-struct ExponentialUtility{B<:Union{Nothing,Real}} <: AbstractUtility
+struct ExponentialUtility{B <: Union{Nothing, Real}} <: AbstractUtility
     name::Symbol
     risk_aversion::Float64
     worst::B
     best::B
 end
-function ExponentialUtility(name::Union{Symbol,AbstractString}; risk_aversion::Real,
-                            worst=nothing, best=nothing)
+function ExponentialUtility(
+        name::Union{Symbol, AbstractString}; risk_aversion::Real,
+        worst = nothing, best = nothing
+    )
     isfinite(risk_aversion) ||
         throw(ArgumentError("the risk aversion must be finite, got $risk_aversion"))
-    return ExponentialUtility(Symbol(name), Float64(risk_aversion),
-                              _check_scale(worst, best)...)
+    return ExponentialUtility(
+        Symbol(name), Float64(risk_aversion),
+        _check_scale(worst, best)...
+    )
 end
 
 """
@@ -484,29 +527,39 @@ julia> round(certainty_equivalent(u, [0, 40]); digits=6)     # the mean is 20
 10.0
 ```
 """
-struct PowerUtility{B<:Union{Nothing,Real}} <: AbstractUtility
+struct PowerUtility{B <: Union{Nothing, Real}} <: AbstractUtility
     name::Symbol
     risk_aversion::Float64
     worst::B
     best::B
 end
-function PowerUtility(name::Union{Symbol,AbstractString}; risk_aversion::Real,
-                      worst=nothing, best=nothing)
+function PowerUtility(
+        name::Union{Symbol, AbstractString}; risk_aversion::Real,
+        worst = nothing, best = nothing
+    )
     isfinite(risk_aversion) ||
         throw(ArgumentError("the risk aversion must be finite, got $risk_aversion"))
     worst, best = _check_scale(worst, best)
     if worst !== nothing
         0 <= worst < best ||
-            throw(ArgumentError("a scaled PowerUtility needs 0 ≤ worst < best, got " *
-                                "worst = $worst and best = $best"))
+            throw(
+            ArgumentError(
+                "a scaled PowerUtility needs 0 ≤ worst < best, got " *
+                    "worst = $worst and best = $best"
+            )
+        )
         risk_aversion < 1 || worst > 0 ||
-            throw(ArgumentError("with risk aversion ≥ 1 the utility of zero is −∞, so " *
-                                "`worst` must be positive"))
+            throw(
+            ArgumentError(
+                "with risk aversion ≥ 1 the utility of zero is −∞, so " *
+                    "`worst` must be positive"
+            )
+        )
     end
     return PowerUtility(Symbol(name), Float64(risk_aversion), worst, best)
 end
 
-const _AttributeUtility = Union{LinearUtility,ExponentialUtility,PowerUtility}
+const _AttributeUtility = Union{LinearUtility, ExponentialUtility, PowerUtility}
 
 # +1 when more of the outcome is better, −1 when it counts against.
 _direction(u::_AttributeUtility) = u.worst === nothing || u.best > u.worst ? 1 : -1
@@ -522,16 +575,24 @@ function _natural_inverse(u::ExponentialUtility, y::Real)
     r = u.risk_aversion
     iszero(r) && return float(y)
     r * y < 1 ||
-        throw(ArgumentError("no outcome has utility $y under this exponential utility " *
-                            "(its utilities are below $(1 / r))"))
+        throw(
+        ArgumentError(
+            "no outcome has utility $y under this exponential utility " *
+                "(its utilities are below $(1 / r))"
+        )
+    )
     return -log1p(-r * y) / r
 end
 function _natural(u::PowerUtility, x::Real)
     ρ = u.risk_aversion
     (x > 0 || (x == 0 && ρ < 1)) ||
-        throw(InvalidOutcomeError("the outcome $(u.name) is $x; a power utility with " *
-                                  "risk aversion $ρ needs a " *
-                                  (ρ < 1 ? "nonnegative" : "positive") * " outcome"))
+        throw(
+        InvalidOutcomeError(
+            "the outcome $(u.name) is $x; a power utility with " *
+                "risk aversion $ρ needs a " *
+                (ρ < 1 ? "nonnegative" : "positive") * " outcome"
+        )
+    )
     return isone(ρ) ? log(x) : float(x)^(1 - ρ) / (1 - ρ)
 end
 function _natural_inverse(u::PowerUtility, y::Real)
@@ -543,7 +604,7 @@ function _natural_inverse(u::PowerUtility, y::Real)
 end
 
 # Linear and exponential utilities are scaled along the improvement from `worst`.
-function _value(u::Union{LinearUtility,ExponentialUtility}, x::Real)
+function _value(u::Union{LinearUtility, ExponentialUtility}, x::Real)
     u.worst === nothing && return _natural(u, x)
     σ = _direction(u)
     u isa LinearUtility && return _exact_ratio(σ * (x - u.worst), σ * (u.best - u.worst))
@@ -551,9 +612,10 @@ function _value(u::Union{LinearUtility,ExponentialUtility}, x::Real)
 end
 function _value(u::PowerUtility, x::Real)
     v = _natural(u, x)
-    u.worst === nothing && return v
-    lo = _natural(u, u.worst)
-    return (v - lo) / (_natural(u, u.best) - lo)
+    worst, best = u.worst, u.best
+    (worst === nothing || best === nothing) && return v
+    lo = _natural(u, worst)
+    return (v - lo) / (_natural(u, best) - lo)
 end
 
 (u::_AttributeUtility)(x::Real) = _value(u, x)
@@ -571,19 +633,27 @@ function _run_utilities(t::OutcomeTable, u::_AttributeUtility)
     first_i === nothing && throw(InvalidOutcomeError("the table has no usable run"))
     v1 = _value(u, slice[first_i])
     (v1 isa Real && isfinite(v1)) ||
-        throw(InvalidOutcomeError("the utility of action $(t.actions[first_i[1]]) at draw " *
-                                  "$(t.draws[first_i[2]]), replicate " *
-                                  "$(t.replicates[first_i[3]]) is $(repr(v1)), not a " *
-                                  "finite number"))
+        throw(
+        InvalidOutcomeError(
+            "the utility of action $(t.actions[first_i[1]]) at draw " *
+                "$(t.draws[first_i[2]]), replicate " *
+                "$(t.replicates[first_i[3]]) is $(repr(v1)), not a " *
+                "finite number"
+        )
+    )
     T = typeof(v1) === Bool ? Int : typeof(v1)
     U = zeros(T, size(ok))
     @inbounds for i in CartesianIndices(ok)
         ok[i] || continue
         v = _value(u, slice[i])
         (v isa Real && isfinite(v)) ||
-            throw(InvalidOutcomeError("the utility of action $(t.actions[i[1]]) at draw " *
-                                      "$(t.draws[i[2]]), replicate $(t.replicates[i[3]]) " *
-                                      "is $(repr(v)), not a finite number"))
+            throw(
+            InvalidOutcomeError(
+                "the utility of action $(t.actions[i[1]]) at draw " *
+                    "$(t.draws[i[2]]), replicate $(t.replicates[i[3]]) " *
+                    "is $(repr(v)), not a finite number"
+            )
+        )
         U[i] = v
     end
     return U, ok
@@ -604,7 +674,7 @@ julia> u = PowerUtility(:frogs; risk_aversion=0.5); inverse_utility(u, u(16))
 ```
 """
 inverse_utility(::IndividualsUtility, value::Real) = value
-function inverse_utility(u::Union{LinearUtility,ExponentialUtility}, value::Real)
+function inverse_utility(u::Union{LinearUtility, ExponentialUtility}, value::Real)
     u.worst === nothing && return _natural_inverse(u, value)
     σ = _direction(u)
     span = σ * (u.best - u.worst)
@@ -612,13 +682,18 @@ function inverse_utility(u::Union{LinearUtility,ExponentialUtility}, value::Real
     return u.worst + σ * _natural_inverse(u, value * _natural(u, span))
 end
 function inverse_utility(u::PowerUtility, value::Real)
-    u.worst === nothing && return _natural_inverse(u, value)
-    lo = _natural(u, u.worst)
-    return _natural_inverse(u, lo + value * (_natural(u, u.best) - lo))
+    worst, best = u.worst, u.best
+    (worst === nothing || best === nothing) && return _natural_inverse(u, value)
+    lo = _natural(u, worst)
+    return _natural_inverse(u, lo + value * (_natural(u, best) - lo))
 end
 function inverse_utility(u::AbstractUtility, ::Real)
-    return throw(ArgumentError("$(nameof(typeof(u))) is not a utility of a single outcome, so " *
-                               "it has no inverse and no certainty equivalent"))
+    return throw(
+        ArgumentError(
+            "$(nameof(typeof(u))) is not a utility of a single outcome, so " *
+                "it has no inverse and no certainty equivalent"
+        )
+    )
 end
 
 _direction(::AbstractUtility) = 1
@@ -638,15 +713,19 @@ end
 
 # Shift-invariant certainty equivalent for ExponentialUtility via log-sum-exp, avoiding
 # expm1 saturation on large outcome scales.
-function _exp_certainty_equivalent(u::ExponentialUtility, xs::AbstractVector{<:Real},
-                                   ws::AbstractVector{<:Real})
+function _exp_certainty_equivalent(
+        u::ExponentialUtility, xs::AbstractVector{<:Real},
+        ws::AbstractVector{<:Real}
+    )
     r = u.risk_aversion
     iszero(r) && return sum(Float64(ws[i]) * Float64(xs[i]) for i in eachindex(xs))
     α = -r * _direction(u)
     xstar = α < 0 ? minimum(Float64(xs[i]) for i in eachindex(xs) if ws[i] > 0) :
-            maximum(Float64(xs[i]) for i in eachindex(xs) if ws[i] > 0)
-    total = sum(Float64(ws[i]) * exp(α * (Float64(xs[i]) - xstar))
-                for i in eachindex(xs) if ws[i] > 0)
+        maximum(Float64(xs[i]) for i in eachindex(xs) if ws[i] > 0)
+    total = sum(
+        Float64(ws[i]) * exp(α * (Float64(xs[i]) - xstar))
+            for i in eachindex(xs) if ws[i] > 0
+    )
     return xstar + log(total) / α
 end
 
@@ -684,13 +763,19 @@ julia> round(certainty_equivalent(u, [0, 40]; weights=[1, 3]); digits=3)   # the
 20.911
 ```
 """
-function certainty_equivalent(u::AbstractUtility, lottery::AbstractVector{<:Real};
-                              weights::Union{Nothing,AbstractVector{<:Real}}=nothing)
+function certainty_equivalent(
+        u::AbstractUtility, lottery::AbstractVector{<:Real};
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
     w = _lottery_weights(lottery, weights)
     u isa ExponentialUtility && return _exp_certainty_equivalent(u, lottery, w)
-    return inverse_utility(u,
-                           sum(w[i] * _lottery_value(u, lottery[i])
-                               for i in eachindex(lottery)))
+    return inverse_utility(
+        u,
+        sum(
+            w[i] * _lottery_value(u, lottery[i])
+                for i in eachindex(lottery)
+        )
+    )
 end
 
 """
@@ -711,15 +796,17 @@ julia> round(risk_premium(PowerUtility(:frogs; risk_aversion=0.5), [0, 40]); dig
 10.0
 ```
 """
-function risk_premium(u::AbstractUtility, lottery::AbstractVector{<:Real};
-                      weights::Union{Nothing,AbstractVector{<:Real}}=nothing)
+function risk_premium(
+        u::AbstractUtility, lottery::AbstractVector{<:Real};
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
     w = _lottery_weights(lottery, weights)
     ce = certainty_equivalent(u, lottery; weights)
     return _direction(u) * (sum(w[i] * lottery[i] for i in eachindex(lottery)) - ce)
 end
 
 function certainty_equivalent(t::OutcomeTable, u::AbstractUtility)
-    u isa Union{_AttributeUtility,IndividualsUtility} || inverse_utility(u, 0)
+    u isa Union{_AttributeUtility, IndividualsUtility} || inverse_utility(u, 0)
     U, ok = _run_utilities(t, u)
     k = findfirst(==(u.name), t.outcomes)
     w = SampleBelief(t).weights
@@ -731,8 +818,12 @@ function certainty_equivalent(t::OutcomeTable, u::AbstractUtility)
         for d in eachindex(t.draws)
             runs = findall(view(ok, a, d, :))
             isempty(runs) &&
-                throw(InvalidOutcomeError("action $action at draw $(t.draws[d]) has no " *
-                                          "usable run"))
+                throw(
+                InvalidOutcomeError(
+                    "action $action at draw $(t.draws[d]) has no " *
+                        "usable run"
+                )
+            )
             eu += w[d] * _exact_mean(U[a, d, runs])
             ex += w[d] * _exact_mean(t.values[a, d, runs, k])
             if xs !== nothing
@@ -744,8 +835,10 @@ function certainty_equivalent(t::OutcomeTable, u::AbstractUtility)
             end
         end
         ce = xs !== nothing ? _exp_certainty_equivalent(u, xs, ws) : inverse_utility(u, eu)
-        return (; action, expected_utility=eu, certainty_equivalent=ce,
-                expected_outcome=ex, risk_premium=_direction(u) * (ex - ce))
+        return (;
+            action, expected_utility = eu, certainty_equivalent = ce,
+            expected_outcome = ex, risk_premium = _direction(u) * (ex - ce),
+        )
     end
 end
 
@@ -757,7 +850,7 @@ function _attribute_pairs(pairs)
     components = map(pairs) do pair
         u = first(pair)
         return u isa AbstractUtility ? u :
-               u isa Union{Symbol,AbstractString} ? LinearUtility(u) : FunctionUtility(u)
+            u isa Union{Symbol, AbstractString} ? LinearUtility(u) : FunctionUtility(u)
     end
     weights = map(last, pairs)
     all(k -> k isa Real && isfinite(k), weights) ||
@@ -805,15 +898,19 @@ julia> AdditiveUtility(:uninfected => 1, :infected => -1 // 2)((; uninfected=40,
 37//1
 ```
 """
-struct AdditiveUtility{U<:Tuple,W<:Tuple} <: AbstractUtility
+struct AdditiveUtility{U <: Tuple, W <: Tuple} <: AbstractUtility
     utilities::U
     weights::W
 end
 AdditiveUtility(pairs::Pair...) = AdditiveUtility(_attribute_pairs(pairs)...)
-function AdditiveUtility(utilities::Union{Tuple,AbstractVector}; weights)
+function AdditiveUtility(utilities::Union{Tuple, AbstractVector}; weights)
     length(utilities) == length(weights) ||
-        throw(ArgumentError("$(length(weights)) weights for $(length(utilities)) " *
-                            "attributes"))
+        throw(
+        ArgumentError(
+            "$(length(weights)) weights for $(length(utilities)) " *
+                "attributes"
+        )
+    )
     return AdditiveUtility((u => k for (u, k) in zip(utilities, weights))...)
 end
 function (u::AdditiveUtility)(o::NamedTuple)
@@ -915,7 +1012,7 @@ julia> round(u((; uninfected=50, infected=0)); digits=4)    # both
 1.0
 ```
 """
-struct MultiplicativeUtility{U<:Tuple,W<:Tuple,K<:Real} <: AbstractUtility
+struct MultiplicativeUtility{U <: Tuple, W <: Tuple, K <: Real} <: AbstractUtility
     utilities::U
     weights::W
     interaction::K
@@ -925,28 +1022,44 @@ function MultiplicativeUtility(pairs::Pair...)
     length(utilities) >= 2 ||
         throw(ArgumentError("a multiplicative utility needs at least two attributes"))
     all(k -> 0 < k < 1, weights) ||
-        throw(ArgumentError("the weights of a multiplicative utility must lie strictly " *
-                            "between 0 and 1, got $(collect(weights))"))
+        throw(
+        ArgumentError(
+            "the weights of a multiplicative utility must lie strictly " *
+                "between 0 and 1, got $(collect(weights))"
+        )
+    )
     for u in utilities
         u isa _AttributeUtility && u.worst === nothing &&
-            throw(ArgumentError("the utility of $(u.name) is not scaled to [0, 1]; " *
-                                "give it `worst` and `best`"))
+            throw(
+            ArgumentError(
+                "the utility of $(u.name) is not scaled to [0, 1]; " *
+                    "give it `worst` and `best`"
+            )
+        )
     end
     return MultiplicativeUtility(utilities, weights, _interaction_constant(weights))
 end
-function MultiplicativeUtility(utilities::Union{Tuple,AbstractVector}; weights)
+function MultiplicativeUtility(utilities::Union{Tuple, AbstractVector}; weights)
     length(utilities) == length(weights) ||
-        throw(ArgumentError("$(length(weights)) weights for $(length(utilities)) " *
-                            "attributes"))
+        throw(
+        ArgumentError(
+            "$(length(weights)) weights for $(length(utilities)) " *
+                "attributes"
+        )
+    )
     return MultiplicativeUtility((u => k for (u, k) in zip(utilities, weights))...)
 end
 function (u::MultiplicativeUtility)(o::NamedTuple)
     values = map(u.utilities) do c
         v = c(o)
-        -1e-12 <= v <= 1 + 1e-12 ||
-            throw(InvalidOutcomeError("an attribute utility is $v, outside [0, 1]: an " *
-                                      "outcome lies beyond the `worst` or `best` of its " *
-                                      "utility"))
+        -1.0e-12 <= v <= 1 + 1.0e-12 ||
+            throw(
+            InvalidOutcomeError(
+                "an attribute utility is $v, outside [0, 1]: an " *
+                    "outcome lies beyond the `worst` or `best` of its " *
+                    "utility"
+            )
+        )
         return v
     end
     K = u.interaction

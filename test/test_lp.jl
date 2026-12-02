@@ -5,7 +5,7 @@ using LinearAlgebra: rank
 function oracle_lp_minimum(c, A, b)
     m, n = size(A)
     best = nothing
-    for mask in 0:(2 ^ n - 1)
+    for mask in 0:(2^n - 1)
         cols = [j for j in 1:n if (mask >> (j - 1)) & 1 == 1]
         length(cols) == m || continue
         B = A[:, cols]
@@ -30,12 +30,12 @@ end
         @test sol.x == [3, 1]
         # Infeasible: x <= -1 with x >= 0.
         @test solve([1], zeros(Int, 0, 1), Int[], reshape([1], 1, 1), [-1]).status ===
-              :infeasible
+            :infeasible
         # Unbounded: minimise -x with no upper bound.
         @test solve([-1], zeros(Int, 0, 1), Int[], reshape([-1], 1, 1), [0]).status ===
-              :unbounded
+            :unbounded
         # A free variable: minimise t s.t. t >= -5.
-        sol = solve([1], zeros(Int, 0, 1), Int[], reshape([-1], 1, 1), [5]; free=[1])
+        sol = solve([1], zeros(Int, 0, 1), Int[], reshape([-1], 1, 1), [5]; free = [1])
         @test sol.status === :optimal && sol.x == [-5]
         # Redundant equality rows are dropped, not reported infeasible.
         sol = solve([1, 2], [1 1; 2 2], [1, 2], zeros(Int, 0, 2), Int[])

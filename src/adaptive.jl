@@ -7,22 +7,28 @@
 # The experiment that goes with each feasible action; `nothing` where the action
 # reveals nothing.
 function _action_experiments(problem::DecisionProblem, ::Nothing)
-    return Union{Nothing,Experiment}[nothing for _ in feasible_actions(problem)]
+    return Union{Nothing, Experiment}[nothing for _ in feasible_actions(problem)]
 end
 function _action_experiments(problem::DecisionProblem, experiment::Experiment)
     _check_states(experiment, problem.payoff.states, "payoff table")
-    return Union{Nothing,Experiment}[experiment for _ in feasible_actions(problem)]
+    return Union{Nothing, Experiment}[experiment for _ in feasible_actions(problem)]
 end
 function _action_experiments(problem::DecisionProblem, experiments)
     named = Dict(_named_items(experiments, Experiment, "experiments"))
     for (a, e) in named
         a in problem.payoff.actions ||
-            throw(ArgumentError("experiments names $a, which is not an action of the " *
-                                "payoff table"))
+            throw(
+            ArgumentError(
+                "experiments names $a, which is not an action of the " *
+                    "payoff table"
+            )
+        )
         _check_states(e, problem.payoff.states, "payoff table")
     end
-    return Union{Nothing,Experiment}[get(named, a, nothing)
-                                     for a in feasible_actions(problem)]
+    return Union{Nothing, Experiment}[
+        get(named, a, nothing)
+            for a in feasible_actions(problem)
+    ]
 end
 
 _is_period_schedule(x) = x isa AbstractVector && !isempty(x) && !(first(x) isa Pair)
@@ -30,8 +36,12 @@ _is_period_schedule(x) = x isa AbstractVector && !isempty(x) && !(first(x) isa P
 function _schedule_experiments(problem::DecisionProblem, experiments, horizon::Integer)
     if _is_period_schedule(experiments)
         length(experiments) == horizon ||
-            throw(ArgumentError("time-varying experiments has length " *
-                                "$(length(experiments)) for horizon $horizon"))
+            throw(
+            ArgumentError(
+                "time-varying experiments has length " *
+                    "$(length(experiments)) for horizon $horizon"
+            )
+        )
         return [_action_experiments(problem, ex) for ex in experiments]
     end
     return [_action_experiments(problem, experiments)]
@@ -40,20 +50,30 @@ end
 function _schedule_transitions(problem::DecisionProblem, transitions, horizon::Integer)
     if _is_period_schedule(transitions)
         length(transitions) == horizon ||
-            throw(ArgumentError("time-varying transitions has length " *
-                                "$(length(transitions)) for horizon $horizon"))
+            throw(
+            ArgumentError(
+                "time-varying transitions has length " *
+                    "$(length(transitions)) for horizon $horizon"
+            )
+        )
         return [_action_transitions(problem, tr) for tr in transitions]
     end
     return [_action_transitions(problem, transitions)]
 end
 
-function _schedule_payoffs(problem::DecisionProblem,
-                           payoffs::Union{Nothing,AbstractVector{<:PayoffTable}},
-                           horizon::Integer)
+function _schedule_payoffs(
+        problem::DecisionProblem,
+        payoffs::Union{Nothing, AbstractVector{<:PayoffTable}},
+        horizon::Integer
+    )
     payoffs === nothing && return [_feasible_Q(problem)]
     length(payoffs) == horizon ||
-        throw(ArgumentError("time-varying payoffs has length $(length(payoffs)) for " *
-                            "horizon $horizon"))
+        throw(
+        ArgumentError(
+            "time-varying payoffs has length $(length(payoffs)) for " *
+                "horizon $horizon"
+        )
+    )
     return map(payoffs) do tbl
         _check_same_labels(problem.payoff, tbl)
         return _feasible_rows(problem, tbl.Q)
@@ -76,18 +96,28 @@ function _checked_transition(problem::DecisionProblem, T, who::AbstractString)
         throw(ArgumentError("$who must be a matrix of probabilities, got $(typeof(T))"))
     n = length(problem.payoff.states)
     size(M) == (n, n) ||
-        throw(ArgumentError("$who must be $n × $n (next state × present state), " *
-                            "got $(join(size(M), " × "))"))
+        throw(
+        ArgumentError(
+            "$who must be $n × $n (next state × present state), " *
+                "got $(join(size(M), " × "))"
+        )
+    )
     defect = _stochastic_defect(M, _default_atol(eltype(M)))
     defect === nothing ||
-        throw(ArgumentError("$who must have rows = next state and columns = present " *
-                            "state, each column a probability vector, but $defect"))
+        throw(
+        ArgumentError(
+            "$who must have rows = next state and columns = present " *
+                "state, each column a probability vector, but $defect"
+        )
+    )
     return Matrix(M)
 end
 function _action_transitions(problem::DecisionProblem, ::Nothing)
-    return [nothing
+    return [
+        nothing
             for _ in
-                feasible_actions(problem)]
+            feasible_actions(problem)
+    ]
 end
 function _action_transitions(problem::DecisionProblem, transitions)
     if _is_single_transition(transitions)
@@ -97,19 +127,27 @@ function _action_transitions(problem::DecisionProblem, transitions)
     named = Dict(_named_items(transitions, Any, "transition matrices"))
     for a in keys(named)
         a in problem.payoff.actions ||
-            throw(ArgumentError("transitions names $a, which is not an action of the " *
-                                "payoff table"))
+            throw(
+            ArgumentError(
+                "transitions names $a, which is not an action of the " *
+                    "payoff table"
+            )
+        )
     end
     return map(feasible_actions(problem)) do a
         haskey(named, a) ||
-            throw(ArgumentError("transitions has no entry for the action $a; give " *
-                                "one matrix for all actions or one for each"))
+            throw(
+            ArgumentError(
+                "transitions has no entry for the action $a; give " *
+                    "one matrix for all actions or one for each"
+            )
+        )
         return _checked_transition(problem, named[a], "the transition matrix of $a")
     end
 end
 
-_weights_key(w::AbstractVector{<:Union{Integer,Rational}}) = w
-_weights_key(w::AbstractVector) = round.(w; sigdigits=12)
+_weights_key(w::AbstractVector{<:Union{Integer, Rational}}) = w
+_weights_key(w::AbstractVector) = round.(w; sigdigits = 12)
 
 function _horizon_weight(discount, horizon::Integer)
     return sum(discount^k for k in 0:(horizon - 1))
@@ -122,8 +160,8 @@ end
 # variables.
 struct _Sequential{T}
     Qs::Vector{Matrix{T}}
-    likelihoods::Vector{Vector{Union{Nothing,Matrix{T}}}}
-    moves::Vector{Vector{Union{Nothing,Matrix{T}}}}
+    likelihoods::Vector{Vector{Union{Nothing, Matrix{T}}}}
+    moves::Vector{Vector{Union{Nothing, Matrix{T}}}}
     discount::T
     signal_next::Bool
     horizon::Int
@@ -146,7 +184,7 @@ end
 function _updates(m::_Sequential{T}, n::Integer, w::Vector{T}, a::Integer) where {T}
     L = _L_at(m, n, a)
     L === nothing && return [(0, _push_forward(m, n, w, a))]
-    out = Tuple{Int,Vector{T}}[]
+    out = Tuple{Int, Vector{T}}[]
     before = m.signal_next ? _push_forward(m, n, w, a) : w
     for z in axes(L, 1)
         seen = before .* view(L, z, :)
@@ -164,10 +202,10 @@ end
 # (`:vectors`, `:points`). `_best` is the same look-ahead for both.
 
 struct _ByBeliefs{T}
-    memo::Dict{Tuple{Int,Vector{T}},Tuple{T,Int}}
+    memo::Dict{Tuple{Int, Vector{T}}, Tuple{T, Int}}
 end
 struct _BySets{T}
-    sets::Vector{Tuple{Matrix{T},Vector{Int}}}
+    sets::Vector{Tuple{Matrix{T}, Vector{Int}}}
 end
 
 _later(c::_ByBeliefs, m::_Sequential, n::Integer, w) = first(_best(c, m, n, w))
@@ -232,10 +270,10 @@ struct _RepeatPlan end
 # payoffs): the best action for the weights of each period in turn.
 struct _SharedPlan end
 struct _PlanByBeliefs{T}
-    memo::Dict{Tuple{Int,Vector{T}},Tuple{T,Int}}
+    memo::Dict{Tuple{Int, Vector{T}}, Tuple{T, Int}}
 end
 struct _PlanBySets{T}
-    sets::Vector{Tuple{Matrix{T},Vector{Int}}}
+    sets::Vector{Tuple{Matrix{T}, Vector{Int}}}
 end
 
 function _plan(::_RepeatPlan, m::_Sequential{T}, n::Integer, w::Vector{T}) where {T}
@@ -269,8 +307,10 @@ function _plan_look_ahead(p, m::_Sequential{T}, n::Integer, w::Vector{T}) where 
     end
     return value, choice
 end
-function _plan(p::_PlanByBeliefs{T}, m::_Sequential{T}, n::Integer,
-               w::Vector{T}) where {T}
+function _plan(
+        p::_PlanByBeliefs{T}, m::_Sequential{T}, n::Integer,
+        w::Vector{T}
+    ) where {T}
     n == 0 && return (zero(T), 0)
     key = (Int(n), _weights_key(w))
     found = get(p.memo, key, nothing)
@@ -286,8 +326,10 @@ end
 # The passive manager: in each period the first action of the fixed plan for the
 # weights of that period, updated on what is seen. Its value is not a maximum of
 # linear functions, so it is always found by following its beliefs.
-function _replanned!(memo::Dict{Tuple{Int,Vector{T}},T}, p, m::_Sequential{T},
-                     n::Integer, w::Vector{T}) where {T}
+function _replanned!(
+        memo::Dict{Tuple{Int, Vector{T}}, T}, p, m::_Sequential{T},
+        n::Integer, w::Vector{T}
+    ) where {T}
     n == 0 && return zero(T)
     key = (Int(n), _weights_key(w))
     found = get(memo, key, nothing)
@@ -311,17 +353,25 @@ function _seen_value(m::_Sequential{T}, horizon::Integer, w0::Vector{T}) where {
         previous = value
         Q = _Q_at(m, n)
         moves = m.moves[_period(m, n)]
-        value = [maximum(Q[a, t] +
-                         m.discount * (moves[a] === nothing ? previous[t] :
-                                       sum(moves[a][s, t] * previous[s] for s in states))
-                         for a in axes(Q, 1)) for t in states]
+        value = [
+            maximum(
+                Q[a, t] +
+                    m.discount * (
+                    moves[a] === nothing ? previous[t] :
+                        sum(moves[a][s, t] * previous[s] for s in states)
+                )
+                    for a in axes(Q, 1)
+            ) for t in states
+        ]
     end
     return sum(w0 .* value)
 end
 
 # One action in every period.
-function _repeated_value(m::_Sequential{T}, a::Integer, horizon::Integer,
-                         w0::Vector{T}) where {T}
+function _repeated_value(
+        m::_Sequential{T}, a::Integer, horizon::Integer,
+        w0::Vector{T}
+    ) where {T}
     total, w = zero(T), w0
     for t in 1:horizon
         n = horizon - t + 1
@@ -334,23 +384,31 @@ end
 
 # The active policy as a tree to `levels` periods. `signals[p][a]` labels what action `a`
 # shows in period `p`.
-function _policy_node(c, m::_Sequential{T}, signals, actions::Vector{Symbol},
-                      horizon::Integer, n::Integer, w::Vector{T},
-                      levels::Integer) where {T}
+function _policy_node(
+        c, m::_Sequential{T}, signals, actions::Vector{Symbol},
+        horizon::Integer, n::Integer, w::Vector{T},
+        levels::Integer
+    ) where {T}
     value, a = _best(c, m, n, w)
     total = sum(w)
-    branches = Pair{Symbol,Any}[]
+    branches = Pair{Symbol, Any}[]
     per = _period(m, n)
     if levels > 1 && n > 1 && m.likelihoods[per][a] !== nothing
         for (z, next) in _updates(m, n, w, a)
-            push!(branches,
-                  signals[per][a][z] => _policy_node(c, m, signals, actions, horizon,
-                                                     n - 1, next, levels - 1))
+            push!(
+                branches,
+                signals[per][a][z] => _policy_node(
+                    c, m, signals, actions, horizon,
+                    n - 1, next, levels - 1
+                )
+            )
         end
     end
-    return (; period=horizon - n + 1, probability=total,
-            belief=[_div(v, total) for v in w],
-            action=actions[a], value=_div(value, total), branches)
+    return (;
+        period = horizon - n + 1, probability = total,
+        belief = [_div(v, total) for v in w],
+        action = actions[a], value = _div(value, total), branches,
+    )
 end
 
 # Value functions as sets of vectors
@@ -376,8 +434,10 @@ function _kernels(m::_Sequential{T}, n::Integer) where {T}
         move = m.moves[per][a] === nothing ? same : m.moves[per][a]
         L = m.likelihoods[per][a]
         L === nothing && return [move]
-        return [m.signal_next ? Diagonal(L[z, :]) * move : move * Diagonal(L[z, :])
-                for z in axes(L, 1)]
+        return [
+            m.signal_next ? Diagonal(L[z, :]) * move : move * Diagonal(L[z, :])
+                for z in axes(L, 1)
+        ]
     end
 end
 
@@ -393,13 +453,13 @@ function _envelope_ordered(G::AbstractMatrix{T}) where {T}
     m <= 1 && return collect(1:m)
     slope(i) = G[i, 2] - G[i, 1]
     crossing(i, j) = _div(G[i, 1] - G[j, 1], slope(j) - slope(i))
-    order = sort(1:m; by=i -> (slope(i), -G[i, 1], i))
+    order = sort(1:m; by = i -> (slope(i), -G[i, 1], i))
     hull = Int[]
     for i in order
         # Of lines with the same slope only the highest, which comes first, is needed.
         isempty(hull) || slope(hull[end]) != slope(i) || continue
         while length(hull) >= 2 &&
-              crossing(hull[end - 1], i) <= crossing(hull[end - 1], hull[end])
+                crossing(hull[end - 1], i) <= crossing(hull[end - 1], hull[end])
             pop!(hull)
         end
         push!(hull, i)
@@ -425,10 +485,18 @@ function _sum_envelopes(A::Matrix{T}, B::Matrix{T}) where {T}
     if m == 1 && k == 1
         return A .+ B
     end
-    xs = [_div(A[i, 1] - A[i + 1, 1],
-               (A[i + 1, 2] - A[i + 1, 1]) - (A[i, 2] - A[i, 1])) for i in 1:(m - 1)]
-    ys = [_div(B[j, 1] - B[j + 1, 1],
-               (B[j + 1, 2] - B[j + 1, 1]) - (B[j, 2] - B[j, 1])) for j in 1:(k - 1)]
+    xs = [
+        _div(
+            A[i, 1] - A[i + 1, 1],
+            (A[i + 1, 2] - A[i + 1, 1]) - (A[i, 2] - A[i, 1])
+        ) for i in 1:(m - 1)
+    ]
+    ys = [
+        _div(
+            B[j, 1] - B[j + 1, 1],
+            (B[j + 1, 2] - B[j + 1, 1]) - (B[j, 2] - B[j, 1])
+        ) for j in 1:(k - 1)
+    ]
     out = Matrix{T}(undef, m + k - 1, 2)
     idx = 0
     i, j = 1, 1
@@ -455,8 +523,10 @@ end
 
 # One step back, exactly: the vectors for one more period from the set `G` for the
 # periods that follow, each tagged with its action.
-function _backup_vectors(G::AbstractMatrix{T}, Q::AbstractMatrix{T}, kernels,
-                         discount::T) where {T}
+function _backup_vectors(
+        G::AbstractMatrix{T}, Q::AbstractMatrix{T}, kernels,
+        discount::T
+    ) where {T}
     blocks, tags = Matrix{T}[], Int[]
     for a in axes(Q, 1)
         sums = Matrix{T}(reshape(Q[a, :], 1, :))
@@ -480,8 +550,10 @@ function _simplex_grid(::Type{T}, n::Integer, k::Integer) where {T}
     _fill_grid!(grid, zeros(Int, n), 1, k, k, T)
     return grid
 end
-function _fill_grid!(grid::Vector{Vector{T}}, counts::Vector{Int}, position::Integer,
-                     left::Integer, k::Integer, ::Type{T}) where {T}
+function _fill_grid!(
+        grid::Vector{Vector{T}}, counts::Vector{Int}, position::Integer,
+        left::Integer, k::Integer, ::Type{T}
+    ) where {T}
     if position == length(counts)
         counts[position] = left
         maximum(counts) == k || push!(grid, T[T(c) / T(k) for c in counts])
@@ -497,8 +569,10 @@ end
 # One step back at chosen points: for each point, the vector of the best action there,
 # each signal followed by the best vector of `G` at the weights it leads to. The
 # result is a lower bound on the value function, tight at the points if `G` is.
-function _point_backup(G::AbstractMatrix{T}, Q::AbstractMatrix{T}, kernels, discount::T,
-                       points::Vector{Vector{T}}) where {T}
+function _point_backup(
+        G::AbstractMatrix{T}, Q::AbstractMatrix{T}, kernels, discount::T,
+        points::Vector{Vector{T}}
+    ) where {T}
     products = [[G * K for K in ks] for ks in kernels]
     rows, tags, seen = Vector{T}[], Int[], Set{Vector{T}}()
     for q in points
@@ -566,29 +640,41 @@ function _upper_at(u::_UpperBound{T}, n::Integer, w::Vector{T}) where {T}
 end
 
 # The upper bound on the value of `horizon` periods from `w0`.
-function _upper_value(m::_Sequential{T}, points::Vector{Vector{T}}, horizon::Integer,
-                      w0::Vector{T}) where {T}
+function _upper_value(
+        m::_Sequential{T}, points::Vector{Vector{T}}, horizon::Integer,
+        w0::Vector{T}
+    ) where {T}
     u = _UpperBound{T}(points, Vector{T}[], Vector{T}[])
     actions = axes(first(m.Qs), 1)
     cached_succ = m.stationary ? [[_updates(m, 1, q, a) for a in actions] for q in points] :
-                  nothing
+        nothing
     function step(n, q, after)
         Q = _Q_at(m, n)
-        return maximum(dot(view(Q, a, :), q) +
-                       (n == 1 ? zero(T) :
-                        m.discount * sum(_upper_at(u, n - 1, next)
-                                         for (_, next) in after[a]; init=zero(T)))
-                       for a in actions)
+        return maximum(
+            dot(view(Q, a, :), q) +
+                (
+                n == 1 ? zero(T) :
+                    m.discount * sum(
+                        _upper_at(u, n - 1, next)
+                        for (_, next) in after[a]; init = zero(T)
+                    )
+            )
+                for a in actions
+        )
     end
     corners = 1:length(w0)
     for n in 1:(horizon - 1)
         succ = cached_succ === nothing ?
-               [[_updates(m, n, q, a) for a in actions] for q in points] : cached_succ
+            [[_updates(m, n, q, a) for a in actions] for q in points] : cached_succ
         values = [step(n, q, succ[i]) for (i, q) in enumerate(points)]
         push!(u.values, values)
-        push!(u.gaps,
-              [values[i] - sum(q[t] * values[t] for t in corners)
-               for (i, q) in enumerate(points)])
+        push!(
+            u.gaps,
+            [
+                values[i] - sum(q[t] * values[t] for t in corners)
+                    for (i, q) in enumerate(points)
+            ]
+        )
     end
     return step(horizon, w0, [_updates(m, horizon, w0, a) for a in actions])
 end
@@ -730,12 +816,14 @@ julia> [signal => node.action for (signal, node) in r.policy.branches]
  :worked => :risky
 ```
 """
-function adaptive_management(problem::DecisionProblem, experiments; horizon::Integer,
-                             discount::Real=1, depth::Integer=min(horizon, 3),
-                             transitions=nothing, signal_of::Symbol=:current,
-                             method::Symbol=:beliefs,
-                             passive::Bool=method !== :points, grid::Integer=10,
-                             payoffs::Union{Nothing,AbstractVector{<:PayoffTable}}=nothing)
+function adaptive_management(
+        problem::DecisionProblem, experiments; horizon::Integer,
+        discount::Real = 1, depth::Integer = min(horizon, 3),
+        transitions = nothing, signal_of::Symbol = :current,
+        method::Symbol = :beliefs,
+        passive::Bool = method !== :points, grid::Integer = 10,
+        payoffs::Union{Nothing, AbstractVector{<:PayoffTable}} = nothing
+    )
     horizon >= 1 || throw(ArgumentError("the horizon must be at least 1, got $horizon"))
     (isfinite(discount) && discount >= 0) ||
         throw(ArgumentError("the discount must be nonnegative and finite, got $discount"))
@@ -746,8 +834,12 @@ function adaptive_management(problem::DecisionProblem, experiments; horizon::Int
         throw(ArgumentError("method must be :beliefs, :vectors or :points, got :$method"))
     p = _prior(problem, :adaptive_management)
     method === :vectors && length(problem.payoff.states) != 2 &&
-        throw(ArgumentError("method = :vectors needs exactly two states, got " *
-                            "$(length(problem.payoff.states)); use method = :beliefs"))
+        throw(
+        ArgumentError(
+            "method = :vectors needs exactly two states, got " *
+                "$(length(problem.payoff.states)); use method = :beliefs"
+        )
+    )
     method === :points && grid < 1 &&
         throw(ArgumentError("the grid must have at least one division, got $grid"))
     actions = feasible_actions(problem)
@@ -766,47 +858,67 @@ function adaptive_management(problem::DecisionProblem, experiments; horizon::Int
     # where the state stays put or moves in the same way whatever is done.
     plan_known = method !== :points || !moving || shared_moves
     passive && !plan_known &&
-        throw(ArgumentError("with method = :points the passive manager is found only " *
-                            "where the state stays put or moves in the same way " *
-                            "whatever is done; use passive = false"))
-    given = promote_type(eltype(p), typeof(discount), (eltype(Q) for Q in q_sched)...,
-                         (eltype(e.likelihood) for ex in e_sched
-                          for e in ex if e !== nothing)...,
-                         (eltype(M) for tr in t_sched for M in tr if M !== nothing)...)
+        throw(
+        ArgumentError(
+            "with method = :points the passive manager is found only " *
+                "where the state stays put or moves in the same way " *
+                "whatever is done; use passive = false"
+        )
+    )
+    given = promote_type(
+        eltype(p), typeof(discount), (eltype(Q) for Q in q_sched)...,
+        (
+            eltype(e.likelihood) for ex in e_sched
+                for e in ex if e !== nothing
+        )...,
+        (eltype(M) for tr in t_sched for M in tr if M !== nothing)...
+    )
     # The points of a grid are fractions, so integers are carried as rationals.
     T = method === :points && given <: Integer ? Rational{given} : given
     Qs = [Matrix{T}(Q) for Q in q_sched]
-    Ls = [Union{Nothing,Matrix{T}}[e === nothing ? nothing : Matrix{T}(e.likelihood)
-                                   for e in ex] for ex in e_sched]
-    Ms = [Union{Nothing,Matrix{T}}[M === nothing ? nothing : Matrix{T}(M) for M in tr]
-          for tr in t_sched]
-    model = _Sequential{T}(Qs, Ls, Ms, T(discount), signal_of === :next, Int(horizon),
-                           stationary)
+    Ls = [
+        Union{Nothing, Matrix{T}}[
+            e === nothing ? nothing : Matrix{T}(e.likelihood)
+                for e in ex
+        ] for ex in e_sched
+    ]
+    Ms = [
+        Union{Nothing, Matrix{T}}[M === nothing ? nothing : Matrix{T}(M) for M in tr]
+            for tr in t_sched
+    ]
+    model = _Sequential{T}(
+        Qs, Ls, Ms, T(discount), signal_of === :next, Int(horizon),
+        stationary
+    )
     signals = [[e === nothing ? nothing : e.signals for e in ex] for ex in e_sched]
-    return _manage(model, collect(T, p), actions, signals, problem.baseline, horizon, depth,
-                   method, passive, plan_known, moving, shared_moves, grid, discount)
+    return _manage(
+        model, collect(T, p), actions, signals, problem.baseline, horizon, depth,
+        method, passive, plan_known, moving, shared_moves, grid, discount
+    )
 end
 
 # Everything after the checks, with the element type fixed.
-function _manage(m::_Sequential{T}, w0::Vector{T}, actions::Vector{Symbol}, signals,
-                 baseline, horizon::Integer, depth::Integer, method::Symbol,
-                 passive::Bool, plan_known::Bool, moving::Bool, shared_moves::Bool,
-                 grid::Integer, discount) where {T}
+function _manage(
+        m::_Sequential{T}, w0::Vector{T}, actions::Vector{Symbol}, signals,
+        baseline, horizon::Integer, depth::Integer, method::Symbol,
+        passive::Bool, plan_known::Bool, moving::Bool, shared_moves::Bool,
+        grid::Integer, discount
+    ) where {T}
     states = length(w0)
     # The value of the best policy, and of the best fixed plan.
-    sets = Tuple{Matrix{T},Vector{Int}}[]
-    plan_sets = Tuple{Matrix{T},Vector{Int}}[]
+    sets = Tuple{Matrix{T}, Vector{Int}}[]
+    plan_sets = Tuple{Matrix{T}, Vector{Int}}[]
     active_upper = nothing
     if method === :beliefs
-        policy = _ByBeliefs{T}(Dict{Tuple{Int,Vector{T}},Tuple{T,Int}}())
-        plan = moving ? _PlanByBeliefs{T}(Dict{Tuple{Int,Vector{T}},Tuple{T,Int}}()) :
-               (m.stationary ? _RepeatPlan() : _SharedPlan())
+        policy = _ByBeliefs{T}(Dict{Tuple{Int, Vector{T}}, Tuple{T, Int}}())
+        plan = moving ? _PlanByBeliefs{T}(Dict{Tuple{Int, Vector{T}}, Tuple{T, Int}}()) :
+            (m.stationary ? _RepeatPlan() : _SharedPlan())
     else
-        G = zeros(T, 1, states)
+        G = fill(zero(T), 1, states)
         same = Matrix{T}(I, states, states)
         if method === :vectors
             # The fixed plan sees no signal: one kernel for each action, its move.
-            H = zeros(T, 1, states)
+            H = fill(zero(T), 1, states)
             for n in 1:horizon
                 kernels = _kernels(m, n)
                 Q = _Q_at(m, n)
@@ -820,7 +932,7 @@ function _manage(m::_Sequential{T}, w0::Vector{T}, actions::Vector{Symbol}, sign
                 end
             end
             plan = moving ? _PlanBySets{T}(plan_sets) :
-                   (m.stationary ? _RepeatPlan() : _SharedPlan())
+                (m.stationary ? _RepeatPlan() : _SharedPlan())
         else
             # A lower bound, from vectors kept at the points of a grid, each the value
             # of a plan that can be carried out; and an upper bound from the same points.
@@ -835,7 +947,7 @@ function _manage(m::_Sequential{T}, w0::Vector{T}, actions::Vector{Symbol}, sign
             end
             active_upper = _upper_value(m, points, horizon, w0)
             plan = !plan_known ? nothing :
-                   (moving || !m.stationary) ? _SharedPlan() : _RepeatPlan()
+                (moving || !m.stationary) ? _SharedPlan() : _RepeatPlan()
         end
         policy = _BySets{T}(sets)
     end
@@ -858,21 +970,27 @@ function _manage(m::_Sequential{T}, w0::Vector{T}, actions::Vector{Symbol}, sign
             w = _push_forward(m, n, w, a)
         end
         passive &&
-            (passive_value = _replanned!(Dict{Tuple{Int,Vector{T}},T}(), plan, m, horizon,
-                                         w0))
+            (
+            passive_value = _replanned!(
+                Dict{Tuple{Int, Vector{T}}, T}(), plan, m, horizon,
+                w0
+            )
+        )
     end
     tree = depth == 0 ? nothing :
-           _policy_node(policy, m, signals, actions, horizon, horizon, w0, depth)
-    return (; horizon, discount, no_learning, passive=passive_value, active=active_value,
-            active_upper, perfect,
-            value_of_learning=no_learning === nothing ? nothing :
-                              active_value - no_learning,
-            value_of_probing=passive_value === nothing ? nothing :
-                             active_value - passive_value,
-            evpi=no_learning === nothing ? nothing : perfect - no_learning,
-            baseline=baseline_value, act_now_action=act_now,
-            first_action=actions[first_choice], plan=fixed_plan, policy=tree,
-            beliefs_evaluated=method === :beliefs ? length(policy.memo) : nothing,
-            value_function=method === :beliefs ? nothing :
-                           [(; actions=actions[tags], vectors=G) for (G, tags) in sets])
+        _policy_node(policy, m, signals, actions, horizon, horizon, w0, depth)
+    return (;
+        horizon, discount, no_learning, passive = passive_value, active = active_value,
+        active_upper, perfect,
+        value_of_learning = no_learning === nothing ? nothing :
+            active_value - no_learning,
+        value_of_probing = passive_value === nothing ? nothing :
+            active_value - passive_value,
+        evpi = no_learning === nothing ? nothing : perfect - no_learning,
+        baseline = baseline_value, act_now_action = act_now,
+        first_action = actions[first_choice], plan = fixed_plan, policy = tree,
+        beliefs_evaluated = method === :beliefs ? length(policy.memo) : nothing,
+        value_function = method === :beliefs ? nothing :
+            [(; actions = actions[tags], vectors = G) for (G, tags) in sets],
+    )
 end

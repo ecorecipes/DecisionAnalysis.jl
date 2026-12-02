@@ -32,10 +32,14 @@ function total_variation(p::FiniteBelief, q::FiniteBelief)
 end
 
 function total_variation(p::SampleBelief, ::SampleBelief)
-    return throw(BeliefFormError(:total_variation, :SampleBelief,
-                                 "two samples of a continuous distribution share no draw, so " *
-                                 "the distance between their empirical distributions says " *
-                                 "nothing about the distributions"))
+    return throw(
+        BeliefFormError(
+            :total_variation, :SampleBelief,
+            "two samples of a continuous distribution share no draw, so " *
+                "the distance between their empirical distributions says " *
+                "nothing about the distributions"
+        )
+    )
 end
 
 """
@@ -89,7 +93,7 @@ julia> payoff_range(PayoffTable([0 -10 -60 -150; -20 -20 -25 -90; -48 -48 -48 -4
 150
 ```
 """
-function payoff_range(x::Union{PayoffTable,DecisionProblem})
+function payoff_range(x::Union{PayoffTable, DecisionProblem})
     lo, hi = extrema(_constant_matrix(x))
     return hi - lo
 end
@@ -113,7 +117,7 @@ julia> largest_action_range(PayoffTable([0 10; 100 105]))    # the range of the 
 10
 ```
 """
-function largest_action_range(x::Union{PayoffTable,DecisionProblem})
+function largest_action_range(x::Union{PayoffTable, DecisionProblem})
     Q = _constant_matrix(x)
     return maximum(maximum(view(Q, a, :)) - minimum(view(Q, a, :)) for a in axes(Q, 1))
 end
@@ -133,7 +137,7 @@ julia> largest_regret(PayoffTable([0 -10 -60 -150; -20 -20 -25 -90; -48 -48 -48 
 102
 ```
 """
-function largest_regret(x::Union{PayoffTable,DecisionProblem})
+function largest_regret(x::Union{PayoffTable, DecisionProblem})
     return maximum(_regret_matrix(_constant_matrix(x)))
 end
 
@@ -149,7 +153,7 @@ julia> decision_loss_bound(PayoffTable([0 10; 100 105]), 1 // 10)
 2//1
 ```
 """
-function decision_loss_bound(x::Union{PayoffTable,DecisionProblem}, ε::Real)
+function decision_loss_bound(x::Union{PayoffTable, DecisionProblem}, ε::Real)
     return decision_loss_bound(largest_action_range(x), ε)
 end
 
@@ -176,7 +180,7 @@ julia> deficiency_value_bound(PayoffTable([0 -100; -30 -30]), deficiency(noisy, 
 21//2
 ```
 """
-function deficiency_value_bound(x::Union{PayoffTable,DecisionProblem}, δ::Real)
+function deficiency_value_bound(x::Union{PayoffTable, DecisionProblem}, δ::Real)
     δ >= 0 || throw(ArgumentError("the deficiency δ must be nonnegative, got $δ"))
     return largest_regret(x) * δ
 end

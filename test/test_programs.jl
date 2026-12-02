@@ -28,11 +28,11 @@ function float_route(f)
 end
 
 function affine_constraints(model)
-    return JuMP.num_constraints(model; count_variable_in_set_constraints=false)
+    return JuMP.num_constraints(model; count_variable_in_set_constraints = false)
 end
 function bound_constraints(model)
-    return JuMP.num_constraints(model; count_variable_in_set_constraints=true) -
-           affine_constraints(model)
+    return JuMP.num_constraints(model; count_variable_in_set_constraints = true) -
+        affine_constraints(model)
 end
 
 # Oracle: `weights` place a prior in the hull under which action `a` is optimal.
@@ -48,14 +48,20 @@ end
 function oracle_is_garbling_witness(G, L, Lt)
     all(x -> x >= 0, G) || return false
     all(z -> sum(G[zt, z] for zt in axes(G, 1)) == 1, axes(G, 2)) || return false
-    return all(sum(G[zt, z] * L[z, t] for z in axes(L, 1)) == Lt[zt, t]
-               for zt in axes(Lt, 1), t in axes(L, 2))
+    return all(
+        sum(G[zt, z] * L[z, t] for z in axes(L, 1)) == Lt[zt, t]
+            for zt in axes(Lt, 1), t in axes(L, 2)
+    )
 end
 
 # Oracle for the largest total-variation distance, over states, between G·L and L′.
 function oracle_garbled_distance(G, L, Lt)
-    return maximum(sum(abs(sum(G[zt, z] * L[z, t] for z in axes(L, 1)) - Lt[zt, t])
-                       for zt in axes(Lt, 1)) / 2 for t in axes(L, 2))
+    return maximum(
+        sum(
+            abs(sum(G[zt, z] * L[z, t] for z in axes(L, 1)) - Lt[zt, t])
+                for zt in axes(Lt, 1)
+        ) / 2 for t in axes(L, 2)
+    )
 end
 
 @testset "linear programmes through JuMP" begin
@@ -84,8 +90,10 @@ end
         rng = Random.Xoshiro(20261124)
         for _ in 1:20
             m, n, K = rand(rng, 1:5), rand(rng, 2:4), rand(rng, 1:4)
-            problem = DecisionProblem(random_payoff_table(rng, m, n; T=BigRat),
-                                      random_credal_set(rng, n, K; T=BigRat))
+            problem = DecisionProblem(
+                random_payoff_table(rng, m, n; T = BigRat),
+                random_credal_set(rng, n, K; T = BigRat)
+            )
             prog = eadmissibility_model(problem, rand(rng, feasible_actions(problem)))
             @test prog isa DecisionProgram{BigRat}
             @test prog.name === :e_admissibility
@@ -105,8 +113,8 @@ end
             @test length(env.constraints.act_now) == m
 
             nz, nt, S = rand(rng, 2:4), rand(rng, 2:4), rand(rng, 2:3)
-            e = random_experiment(rng, nz, S; T=BigRat)
-            f = random_experiment(rng, nt, S; T=BigRat)
+            e = random_experiment(rng, nz, S; T = BigRat)
+            f = random_experiment(rng, nt, S; T = BigRat)
             gar = garbling_model(f, e)
             @test gar.name === :garbling
             @test JuMP.num_variables(gar.model) == nt * nz
@@ -124,13 +132,17 @@ end
             @test JuMP.objective_sense(def.model) == JuMP.MOI.MIN_SENSE
         end
         # A floating-point problem gives a floating-point model.
-        fp = DecisionProblem(PayoffTable([1.0 0.0; 0.0 1.0]),
-                             CredalSet([[0.5, 0.5], [0.25, 0.75]]))
+        fp = DecisionProblem(
+            PayoffTable([1.0 0.0; 0.0 1.0]),
+            CredalSet([[0.5, 0.5], [0.25, 0.75]])
+        )
         @test eadmissibility_model(fp, :a1).model isa JuMP.GenericModel{Float64}
         @test_throws ArgumentError eadmissibility_model(fp, :zzz)
         # Integer and Rational{Int} problems are stated in Rational{BigInt}.
-        ip = DecisionProblem(PayoffTable([1 0; 0 1]),
-                             CredalSet([[1 // 2, 1 // 2], [1 // 4, 3 // 4]]))
+        ip = DecisionProblem(
+            PayoffTable([1 0; 0 1]),
+            CredalSet([[1 // 2, 1 // 2], [1 // 4, 3 // 4]])
+        )
         @test eadmissibility_model(ip, :a1) isa DecisionProgram{BigRat}
     end
 
@@ -142,14 +154,18 @@ end
             n, m = rand(rng, 2:4), rand(rng, 1:3)
             model = JuMP.GenericModel{BigRat}()
             lo = BigRat.(rand(rng, -3:1, n))
-            x = JuMP.@variable(model, [j = 1:n], lower_bound=lo[j],
-                               upper_bound=lo[j] + rand(rng, 1:5))
+            x = JuMP.@variable(
+                model, [j = 1:n], lower_bound = lo[j],
+                upper_bound = lo[j] + rand(rng, 1:5)
+            )
             free = JuMP.@variable(model)
             A = BigRat.(rand(rng, -3:3, m, n))
             centre = A * (lo .+ 1 // 2)
-            JuMP.@constraint(model, [i = 1:m],
-                             centre[i] - 2 <= sum(A[i, j] * x[j] for j in 1:n) + free <=
-                             centre[i] + 3)
+            JuMP.@constraint(
+                model, [i = 1:m],
+                centre[i] - 2 <= sum(A[i, j] * x[j] for j in 1:n) + free <=
+                    centre[i] + 3
+            )
             JuMP.@constraint(model, free >= -2)
             JuMP.@constraint(model, free <= 4 + sum(x))
             c = BigRat.(rand(rng, -4:4, n))
@@ -157,40 +173,40 @@ end
             JuMP.@objective(model, sense, sum(c[j] * x[j] for j in 1:n) + 2free + 1 // 3)
             prog = DecisionProgram(:test, model, (; x, free), (;))
             internal = solve_program(prog)
-            exact = solve_program(prog; optimizer=CDD)
+            exact = solve_program(prog; optimizer = CDD)
             @test internal.status === :optimal && exact.status === :optimal
             @test internal.objective == exact.objective
             @test internal.exact && exact.exact
             @test (internal.route, exact.route) == (:internal, :exact_optimizer)
             @test size(internal.values.x) == (n,)
-            float = solve_program(prog; optimizer=HIGHS)
+            float = solve_program(prog; optimizer = HIGHS)
             @test float.route === :float_optimizer
             float.exact && @test float.objective == exact.objective
         end
         # Infeasible and unbounded models are reported, not thrown.
         model = JuMP.GenericModel{BigRat}()
-        x = JuMP.@variable(model, lower_bound=0)
+        x = JuMP.@variable(model, lower_bound = 0)
         JuMP.@constraint(model, x <= -1)
         prog = DecisionProgram(:test, model, (; x), (;))
         for opt in (nothing, CDD, HIGHS)
-            sol = solve_program(prog; optimizer=opt)
+            sol = solve_program(prog; optimizer = opt)
             @test sol.status === :infeasible
             @test sol.objective === nothing && isempty(sol.values)
             @test sol.exact == (opt !== HIGHS)
         end
         model = JuMP.GenericModel{BigRat}()
-        x = JuMP.@variable(model, lower_bound=0)
+        x = JuMP.@variable(model, lower_bound = 0)
         JuMP.@objective(model, Max, x)
         @test solve_program(DecisionProgram(:test, model, (; x), (;))).status === :unbounded
-        @test_throws ArgumentError solve_program(prog; rounding_tol=-1)
+        @test_throws ArgumentError solve_program(prog; rounding_tol = -1)
         # An exact optimiser cannot take a floating-point model, nor the reverse
         # without rounding; a rational-only optimiser on a float model is refused.
         fmodel = JuMP.GenericModel{Float64}()
-        y = JuMP.@variable(fmodel, lower_bound=0.0)
+        y = JuMP.@variable(fmodel, lower_bound = 0.0)
         JuMP.@objective(fmodel, Min, y)
         fprog = DecisionProgram(:test, fmodel, (; y), (;))
-        @test_throws ArgumentError solve_program(fprog; optimizer=CDD)
-        sol = solve_program(fprog; optimizer=HIGHS)
+        @test_throws ArgumentError solve_program(fprog; optimizer = CDD)
+        sol = solve_program(fprog; optimizer = HIGHS)
         @test sol.status === :optimal && sol.objective == 0.0 && !sol.exact
         @test sol.route === :float_optimizer
         sol = solve_program(fprog)
@@ -201,11 +217,13 @@ end
         rng = Random.Xoshiro(20261126)
         for _ in 1:60
             m, n, K = rand(rng, 2:5), rand(rng, 2:4), rand(rng, 1:4)
-            problem = DecisionProblem(random_payoff_table(rng, m, n; T=BigRat),
-                                      random_credal_set(rng, n, K; T=BigRat))
+            problem = DecisionProblem(
+                random_payoff_table(rng, m, n; T = BigRat),
+                random_credal_set(rng, n, K; T = BigRat)
+            )
             Q, points = problem.payoff.Q, extreme_points(problem.belief)
             internal = decide(problem, EAdmissible())
-            exact = decide(problem, EAdmissible(); optimizer=CDD)
+            exact = decide(problem, EAdmissible(); optimizer = CDD)
             @test exact.chosen == internal.chosen
             @test internal.details.route === :internal
             @test exact.details.route === :exact_optimizer
@@ -217,7 +235,7 @@ end
                     @test oracle_is_eadmissible_witness(Q, points, r.details.weights[a], i)
                 end
             end
-            float = float_route(() -> decide(problem, EAdmissible(); optimizer=HIGHS))
+            float = float_route(() -> decide(problem, EAdmissible(); optimizer = HIGHS))
             float === nothing && continue
             @test float.chosen == internal.chosen
             @test float.details.route === :float_optimizer
@@ -231,8 +249,8 @@ end
             for a in feasible_actions(problem)
                 prog() = eadmissibility_model(problem, a)
                 ref = solve_program(prog())
-                @test solve_program(prog(); optimizer=CDD).objective == ref.objective
-                fl = solve_program(prog(); optimizer=HIGHS)
+                @test solve_program(prog(); optimizer = CDD).objective == ref.objective
+                fl = solve_program(prog(); optimizer = HIGHS)
                 fl.exact && @test fl.objective == ref.objective
                 @test ref.objective <= 0
                 @test (ref.objective == 0) == (a in internal.chosen)
@@ -243,31 +261,37 @@ end
     @testset "E-admissibility at a tie: optimal only at one interior prior" begin
         # :hedge is optimal only at the midpoint, where all three actions tie, so a
         # rounded floating-point witness must be exactly the midpoint to pass.
-        payoff = PayoffTable([:left, :right, :hedge], [:s1, :s2],
-                             BigRat[4 0; 0 4; 2 2])
+        payoff = PayoffTable(
+            [:left, :right, :hedge], [:s1, :s2],
+            BigRat[4 0; 0 4; 2 2]
+        )
         problem = DecisionProblem(payoff, CredalSet([:s1, :s2], [[1 // 1, 0], [0, 1 // 1]]))
         for opt in (nothing, CDD)
-            r = decide(problem, EAdmissible(); optimizer=opt)
+            r = decide(problem, EAdmissible(); optimizer = opt)
             @test r.chosen == [:left, :right, :hedge]
             @test r.details.weights[:hedge] == [1 // 2, 1 // 2]
         end
-        r = float_route(() -> decide(problem, EAdmissible(); optimizer=HIGHS))
+        r = float_route(() -> decide(problem, EAdmissible(); optimizer = HIGHS))
         if r !== nothing
             @test r.chosen == [:left, :right, :hedge]
             @test r.details.weights[:hedge] == [1 // 2, 1 // 2]
         end
         # A floating-point problem by a floating-point optimiser is numerical.
-        fp = DecisionProblem(PayoffTable([:left, :right, :hedge], [:s1, :s2],
-                                         [4.0 0.0; 0.0 4.0; 2.5 2.5]),
-                             CredalSet([:s1, :s2], [[1.0, 0.0], [0.0, 1.0]]))
-        r = decide(fp, EAdmissible(); optimizer=HIGHS)
+        fp = DecisionProblem(
+            PayoffTable(
+                [:left, :right, :hedge], [:s1, :s2],
+                [4.0 0.0; 0.0 4.0; 2.5 2.5]
+            ),
+            CredalSet([:s1, :s2], [[1.0, 0.0], [0.0, 1.0]])
+        )
+        r = decide(fp, EAdmissible(); optimizer = HIGHS)
         @test r.chosen == [:left, :right, :hedge]
         @test !any(values(r.details.exact))
         @test r.details.weights[:hedge] isa Vector{Float64}
         @test decide(fp, EAdmissible()).chosen == r.chosen
         @test !any(values(decide(fp, EAdmissible()).details.exact))
         # An exact problem with a tolerance is admitted to tolerance, not exactly.
-        loose = decide(problem, EAdmissible(); atol=1 // 10)
+        loose = decide(problem, EAdmissible(); atol = 1 // 10)
         @test !any(values(loose.details.exact))
     end
 
@@ -277,13 +301,13 @@ end
         yes = 0
         for trial in 1:60
             nz, S = rand(rng, 2:4), rand(rng, 2:3)
-            e = random_experiment(rng, nz, S; T=BigRat)
+            e = random_experiment(rng, nz, S; T = BigRat)
             nt = rand(rng, 2:4)
             f = isodd(trial) ? garble(e, random_stochastic(rng, BigRat, nt, nz)) :
-                random_experiment(rng, nt, S; T=BigRat)
+                random_experiment(rng, nt, S; T = BigRat)
             L, Lt = e.likelihood, f.likelihood
             internal = garbling_result(f, e)
-            exact = garbling_result(f, e; optimizer=CDD)
+            exact = garbling_result(f, e; optimizer = CDD)
             @test internal.is_garbling == exact.is_garbling
             isodd(trial) && @test internal.is_garbling
             yes += internal.is_garbling
@@ -298,10 +322,10 @@ end
                 end
             end
             @test (is_garbling_of(f, e) !== nothing) == internal.is_garbling
-            @test (is_garbling_of(f, e; optimizer=CDD) !== nothing) == internal.is_garbling
+            @test (is_garbling_of(f, e; optimizer = CDD) !== nothing) == internal.is_garbling
             # The feasibility programme and the deficiency programme say the same.
             @test internal.is_garbling == iszero(deficiency(e, f))
-            float = float_route(() -> garbling_result(f, e; optimizer=HIGHS))
+            float = float_route(() -> garbling_result(f, e; optimizer = HIGHS))
             float === nothing && continue
             @test float.is_garbling == internal.is_garbling
             @test float.route === :float_optimizer
@@ -314,10 +338,16 @@ end
                 # and stands up to an independent check.
                 @test float.witness === nothing
                 if float.exact
-                    check_not_garbling_witness(sprint(io -> export_not_garbling_witness(io,
-                                                                                        f,
-                                                                                        e;
-                                                                                        optimizer=HIGHS)))
+                    check_not_garbling_witness(
+                        sprint(
+                            io -> export_not_garbling_witness(
+                                io,
+                                f,
+                                e;
+                                optimizer = HIGHS
+                            )
+                        )
+                    )
                 end
                 certified_no += float.exact
                 all_no += 1
@@ -330,10 +360,10 @@ end
         e = Experiment([0.8 0.2; 0.2 0.8])
         noisy = garble(e, [0.75 0.25; 0.25 0.75])
         for opt in (nothing, HIGHS)
-            r = garbling_result(noisy, e; optimizer=opt)
+            r = garbling_result(noisy, e; optimizer = opt)
             @test r.is_garbling && !r.exact
-            @test r.witness * e.likelihood ≈ noisy.likelihood atol = 1e-7
-            @test !garbling_result(e, noisy; optimizer=opt).is_garbling
+            @test r.witness * e.likelihood ≈ noisy.likelihood atol = 1.0e-7
+            @test !garbling_result(e, noisy; optimizer = opt).is_garbling
         end
     end
 
@@ -341,18 +371,18 @@ end
         rng = Random.Xoshiro(20261128)
         for trial in 1:40
             nz, nt, S = rand(rng, 2:3), rand(rng, 2:3), rand(rng, 2:3)
-            e = random_experiment(rng, nz, S; T=BigRat)
+            e = random_experiment(rng, nz, S; T = BigRat)
             f = trial % 4 == 0 ? garble(e, random_stochastic(rng, BigRat, nt, nz)) :
-                random_experiment(rng, nt, S; T=BigRat)
+                random_experiment(rng, nt, S; T = BigRat)
             d = deficiency(e, f)
             @test d isa BigRat
-            @test deficiency(e, f; optimizer=CDD) == d
-            fl = float_route(() -> deficiency(e, f; optimizer=HIGHS))
+            @test deficiency(e, f; optimizer = CDD) == d
+            fl = float_route(() -> deficiency(e, f; optimizer = HIGHS))
             fl === nothing || @test fl == d
             # The minimising garbling attains the value, and no column-stochastic
             # matrix does better (a sample of them, and the witness of each route).
             for opt in (nothing, CDD)
-                sol = solve_program(deficiency_model(e, f); optimizer=opt)
+                sol = solve_program(deficiency_model(e, f); optimizer = opt)
                 @test sol.objective == 2d
                 @test oracle_garbled_distance(sol.values.G, e.likelihood, f.likelihood) == d
             end
@@ -364,19 +394,21 @@ end
         # Floating point by a floating-point optimiser.
         e = Experiment([0.8 0.2; 0.2 0.8])
         noisy = garble(e, [0.75 0.25; 0.25 0.75])
-        @test deficiency(noisy, e; optimizer=HIGHS) ≈ 0.15 atol = 1e-7
-        @test deficiency(e, noisy; optimizer=HIGHS) ≈ 0 atol = 1e-7
+        @test deficiency(noisy, e; optimizer = HIGHS) ≈ 0.15 atol = 1.0e-7
+        @test deficiency(e, noisy; optimizer = HIGHS) ≈ 0 atol = 1.0e-7
     end
 
     @testset "EVPI envelope: three routes agree" begin
         rng = Random.Xoshiro(20261129)
         for _ in 1:60
             m, n, K = rand(rng, 2:5), rand(rng, 2:4), rand(rng, 1:4)
-            problem = DecisionProblem(random_payoff_table(rng, m, n; T=BigRat),
-                                      random_credal_set(rng, n, K; T=BigRat))
+            problem = DecisionProblem(
+                random_payoff_table(rng, m, n; T = BigRat),
+                random_credal_set(rng, n, K; T = BigRat)
+            )
             v = robust_evpi(problem)
-            @test robust_evpi(problem; optimizer=CDD).upper == v.upper
-            fl = float_route(() -> robust_evpi(problem; optimizer=HIGHS))
+            @test robust_evpi(problem; optimizer = CDD).upper == v.upper
+            fl = float_route(() -> robust_evpi(problem; optimizer = HIGHS))
             fl === nothing || @test fl.upper == v.upper
             # The optimum is the single-prior EVPI at the mixture found, and no
             # prior on a grid over the hull does better.
@@ -395,46 +427,70 @@ end
         rng = Random.Xoshiro(20261130)
         for _ in 1:15
             m, n, K = rand(rng, 2:4), rand(rng, 2:3), rand(rng, 1:3)
-            problem = DecisionProblem(random_payoff_table(rng, m, n; T=BigRat),
-                                      random_credal_set(rng, n, K; T=BigRat))
+            problem = DecisionProblem(
+                random_payoff_table(rng, m, n; T = BigRat),
+                random_credal_set(rng, n, K; T = BigRat)
+            )
             chosen = decide(problem, EAdmissible()).chosen
             for a in feasible_actions(problem), opt in (CDD, HIGHS)
                 if a in chosen
-                    text = float_route(() -> sprint((io, p, x) -> export_eadmissible_witness(io,
-                                                                                             p,
-                                                                                             x;
-                                                                                             optimizer=opt),
-                                                    problem, a))
+                    text = float_route(
+                        () -> sprint(
+                            (io, p, x) -> export_eadmissible_witness(
+                                io,
+                                p,
+                                x;
+                                optimizer = opt
+                            ),
+                            problem, a
+                        )
+                    )
                     text === nothing || check_eadmissible_witness(text)
                 else
-                    @test_throws WitnessError export_eadmissible_witness(IOBuffer(),
-                                                                         problem, a;
-                                                                         optimizer=opt)
+                    @test_throws WitnessError export_eadmissible_witness(
+                        IOBuffer(),
+                        problem, a;
+                        optimizer = opt
+                    )
                 end
             end
-            e = random_experiment(rng, rand(rng, 2:3), n; T=BigRat)
-            f = garble(e,
-                       random_stochastic(rng, BigRat, rand(rng, 2:3),
-                                         size(e.likelihood, 1)))
+            e = random_experiment(rng, rand(rng, 2:3), n; T = BigRat)
+            f = garble(
+                e,
+                random_stochastic(
+                    rng, BigRat, rand(rng, 2:3),
+                    size(e.likelihood, 1)
+                )
+            )
             for opt in (CDD, HIGHS)
-                text = float_route(() -> sprint((io, x, y) -> export_garbling_witness(io, x,
-                                                                                      y;
-                                                                                      optimizer=opt),
-                                                f, e))
+                text = float_route(
+                    () -> sprint(
+                        (io, x, y) -> export_garbling_witness(
+                            io, x,
+                            y;
+                            optimizer = opt
+                        ),
+                        f, e
+                    )
+                )
                 text === nothing || check_garbling_witness(text)
             end
         end
         # A rounding tolerance so coarse that the answer cannot survive it is refused
         # with the typed error; nothing unverified comes back.
-        e = Experiment(BigRat[97//100 1//100; 3//100 99//100])
-        f = garble(e, BigRat[89//97 1//89; 8//97 88//89])
+        e = Experiment(BigRat[97 // 100 1 // 100; 3 // 100 99 // 100])
+        f = garble(e, BigRat[89 // 97 1 // 89; 8 // 97 88 // 89])
         @test deficiency(e, f) == 0
-        @test_throws ExactVerificationError deficiency(f, e; optimizer=HIGHS,
-                                                       rounding_tol=0.05)
-        @test_throws ExactVerificationError garbling_result(f, e; optimizer=HIGHS,
-                                                            rounding_tol=0.05)
+        @test_throws ExactVerificationError deficiency(
+            f, e; optimizer = HIGHS,
+            rounding_tol = 0.05
+        )
+        @test_throws ExactVerificationError garbling_result(
+            f, e; optimizer = HIGHS,
+            rounding_tol = 0.05
+        )
         err = try
-            deficiency(f, e; optimizer=HIGHS, rounding_tol=0.05)
+            deficiency(f, e; optimizer = HIGHS, rounding_tol = 0.05)
         catch caught
             caught
         end
@@ -445,8 +501,10 @@ end
     @testset "certified no: mixed dominance and separating payoffs" begin
         rng = Xoshiro(20261124)
         @testset "model shapes" begin
-            problem = DecisionProblem(random_payoff_table(rng, 4, 3; T=BigRat),
-                                      random_credal_set(rng, 3, 5; T=BigRat))
+            problem = DecisionProblem(
+                random_payoff_table(rng, 4, 3; T = BigRat),
+                random_credal_set(rng, 3, 5; T = BigRat)
+            )
             prog = mixed_dominance_model(problem, :a2)
             @test prog.name === :mixed_dominance
             @test JuMP.num_variables(prog.model) == 4 + 1
@@ -463,22 +521,32 @@ end
             no = 0
             for _ in 1:40
                 m, n, K = rand(rng, 2:5), rand(rng, 2:4), rand(rng, 1:4)
-                problem = DecisionProblem(random_payoff_table(rng, m, n; T=BigRat),
-                                          random_credal_set(rng, n, K; T=BigRat))
+                problem = DecisionProblem(
+                    random_payoff_table(rng, m, n; T = BigRat),
+                    random_credal_set(rng, n, K; T = BigRat)
+                )
                 admitted = decide(problem, EAdmissible()).chosen
                 for a in feasible_actions(problem)
                     if a in admitted
-                        @test_throws WitnessError sprint(io -> export_not_eadmissible_witness(io,
-                                                                                              problem,
-                                                                                              a))
+                        @test_throws WitnessError sprint(
+                            io -> export_not_eadmissible_witness(
+                                io,
+                                problem,
+                                a
+                            )
+                        )
                         continue
                     end
                     no += 1
                     for opt in (nothing, CDD, HIGHS)
                         function export_no()
-                            return sprint(io -> export_not_eadmissible_witness(io, problem,
-                                                                               a;
-                                                                               optimizer=opt))
+                            return sprint(
+                                io -> export_not_eadmissible_witness(
+                                    io, problem,
+                                    a;
+                                    optimizer = opt
+                                )
+                            )
                         end
                         # Only the floating-point route may refuse (and is counted).
                         text = opt === HIGHS ? float_route(export_no) : export_no()
@@ -492,35 +560,63 @@ end
                     @test dual.objective == -primal.objective > 0
                 end
                 # A "no" of the floating-point route is exact when certified.
-                float = float_route(() -> decide(problem, EAdmissible(); optimizer=HIGHS))
+                float = float_route(() -> decide(problem, EAdmissible(); optimizer = HIGHS))
                 float === nothing && continue
                 @test float.chosen == admitted
             end
             @test no > 20
             # The hedge that is maximal and still not E-admissible: the witness of the
             # Lean fixture, a half-half mixture of the two pure actions.
-            weak = DecisionProblem(PayoffTable([:left, :right, :hedge], [:s1, :s2],
-                                               [1//1 0; 0 1; 2//5 2//5]),
-                                   CredalSet([:s1, :s2],
-                                             [[1 // 1, 0 // 1], [0 // 1, 1 // 1]]))
-            w = check_not_eadmissible_witness(sprint(io -> export_not_eadmissible_witness(io,
-                                                                                          weak,
-                                                                                          :hedge)))
+            weak = DecisionProblem(
+                PayoffTable(
+                    [:left, :right, :hedge], [:s1, :s2],
+                    [1 // 1 0; 0 1; 2 // 5 2 // 5]
+                ),
+                CredalSet(
+                    [:s1, :s2],
+                    [[1 // 1, 0 // 1], [0 // 1, 1 // 1]]
+                )
+            )
+            w = check_not_eadmissible_witness(
+                sprint(
+                    io -> export_not_eadmissible_witness(
+                        io,
+                        weak,
+                        :hedge
+                    )
+                )
+            )
             @test rational_vector(w["mixed_action"]) == [1 // 2, 1 // 2, 0]
-            r = decide(weak, EAdmissible(); optimizer=HIGHS)
+            r = decide(weak, EAdmissible(); optimizer = HIGHS)
             @test r.chosen == [:left, :right] && r.details.exact[:hedge]
-            @test_throws InexactCertificateError export_not_eadmissible_witness(IOBuffer(),
-                                                                                DecisionProblem(PayoffTable([1.0 0.0;
-                                                                                                             0.0 1.0]),
-                                                                                                [0.5,
-                                                                                                 0.5]),
-                                                                                :a1)
-            @test_throws ArgumentError export_not_eadmissible_witness(IOBuffer(), weak,
-                                                                      :nope)
-            @test_throws BeliefFormError export_not_eadmissible_witness(IOBuffer(),
-                                                                        DecisionProblem(weak.payoff,
-                                                                                        SampleBelief(2)),
-                                                                        :hedge)
+            @test_throws InexactCertificateError export_not_eadmissible_witness(
+                IOBuffer(),
+                DecisionProblem(
+                    PayoffTable(
+                        [
+                            1.0 0.0;
+                            0.0 1.0
+                        ]
+                    ),
+                    [
+                        0.5,
+                        0.5,
+                    ]
+                ),
+                :a1
+            )
+            @test_throws ArgumentError export_not_eadmissible_witness(
+                IOBuffer(), weak,
+                :nope
+            )
+            @test_throws BeliefFormError export_not_eadmissible_witness(
+                IOBuffer(),
+                DecisionProblem(
+                    weak.payoff,
+                    SampleBelief(2)
+                ),
+                :hedge
+            )
         end
         @testset "not a garbling: a witness exactly when the answer is no" begin
             no = 0
@@ -531,8 +627,12 @@ end
                     garble(e, random_stochastic(rng, BigRat, 2, size(e.likelihood, 1))) :
                     Experiment(random_stochastic(rng, BigRat, rand(rng, 2:3), S))
                 if garbling_result(f, e).is_garbling
-                    @test_throws WitnessError sprint(io -> export_not_garbling_witness(io,
-                                                                                       f, e))
+                    @test_throws WitnessError sprint(
+                        io -> export_not_garbling_witness(
+                            io,
+                            f, e
+                        )
+                    )
                     @test iszero(solve_program(separating_payoff_model(f, e)).objective)
                     continue
                 end
@@ -540,8 +640,12 @@ end
                 @test solve_program(separating_payoff_model(f, e)).objective > 0
                 for opt in (nothing, CDD, HIGHS)
                     function export_no()
-                        return sprint(io -> export_not_garbling_witness(io, f, e;
-                                                                        optimizer=opt))
+                        return sprint(
+                            io -> export_not_garbling_witness(
+                                io, f, e;
+                                optimizer = opt
+                            )
+                        )
                     end
                     text = opt === HIGHS ? float_route(export_no) : export_no()
                     text === nothing && continue
@@ -551,15 +655,25 @@ end
                 end
             end
             @test no > 10
-            @test_throws InexactCertificateError export_not_garbling_witness(IOBuffer(),
-                                                                             Experiment([0.8 0.2;
-                                                                                         0.2 0.8]),
-                                                                             Experiment([0.6 0.4;
-                                                                                         0.4 0.6]))
+            @test_throws InexactCertificateError export_not_garbling_witness(
+                IOBuffer(),
+                Experiment(
+                    [
+                        0.8 0.2;
+                        0.2 0.8
+                    ]
+                ),
+                Experiment(
+                    [
+                        0.6 0.4;
+                        0.4 0.6
+                    ]
+                )
+            )
             path = joinpath(mktempdir(), "no.json")
-            e = Experiment([4//5 1//5; 1//5 4//5])
-            @test export_not_garbling_witness(path, e, garble(e, [3//4 1//4; 1//4 3//4])) ==
-                  path
+            e = Experiment([4 // 5 1 // 5; 1 // 5 4 // 5])
+            @test export_not_garbling_witness(path, e, garble(e, [3 // 4 1 // 4; 1 // 4 3 // 4])) ==
+                path
             check_not_garbling_witness(read(path, String))
         end
     end
@@ -570,29 +684,51 @@ end
         if lean_available() && Sys.which("lake") !== nothing && built
             fx = first(load_examples())
             flood = fixture_problem(fx, identity)
-            credal = CredalSet(flood.payoff.states,
-                               [rational_vector(q) for q in fx["credal"]])
+            credal = CredalSet(
+                flood.payoff.states,
+                [rational_vector(q) for q in fx["credal"]]
+            )
             robust = DecisionProblem(flood.payoff, credal)
             gauge = fixture_experiment(fx["experiments"]["gauge"], identity)
             garbled = fixture_experiment(fx["experiments"]["garbled_gauge"], identity)
             mktempdir() do dir
                 for (name, opt) in ("cdd" => CDD, "highs" => HIGHS)
-                    files = [export_garbling_witness(joinpath(dir, "garbling_$name.json"),
-                                                     garbled, gauge; optimizer=opt),
-                             export_eadmissible_witness(joinpath(dir,
-                                                                 "eadmissible_$name.json"),
-                                                        robust, :raise_levee;
-                                                        optimizer=opt),
-                             export_not_eadmissible_witness(joinpath(dir,
-                                                                     "not_eadmissible_$name.json"),
-                                                            robust, :relocate_assets;
-                                                            optimizer=opt),
-                             export_not_garbling_witness(joinpath(dir,
-                                                                  "not_garbling_$name.json"),
-                                                         gauge, garbled; optimizer=opt)]
+                    files = [
+                        export_garbling_witness(
+                            joinpath(dir, "garbling_$name.json"),
+                            garbled, gauge; optimizer = opt
+                        ),
+                        export_eadmissible_witness(
+                            joinpath(
+                                dir,
+                                "eadmissible_$name.json"
+                            ),
+                            robust, :raise_levee;
+                            optimizer = opt
+                        ),
+                        export_not_eadmissible_witness(
+                            joinpath(
+                                dir,
+                                "not_eadmissible_$name.json"
+                            ),
+                            robust, :relocate_assets;
+                            optimizer = opt
+                        ),
+                        export_not_garbling_witness(
+                            joinpath(
+                                dir,
+                                "not_garbling_$name.json"
+                            ),
+                            gauge, garbled; optimizer = opt
+                        ),
+                    ]
                     for file in files
-                        code = run(Cmd(ignorestatus(`lake exe check_certificate $file`);
-                                       dir=proofs)).exitcode
+                        code = run(
+                            Cmd(
+                                ignorestatus(`lake exe check_certificate $file`);
+                                dir = proofs
+                            )
+                        ).exitcode
                         @test code == 0
                     end
                 end

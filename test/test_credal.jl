@@ -34,10 +34,14 @@ simplex_grid(K, steps) = [c .// steps for c in compositions(K, steps)]
 @testset "credal sets" begin
     Q = [0 -10 -60 -150; -20 -20 -25 -90; -48 -48 -48 -48]
     t = PayoffTable([:nothing, :levee, :relocate], [:low, :moderate, :high, :extreme], Q)
-    ensemble = CredalSet(t.states,
-                         [[1 // 2, 3 // 10, 3 // 20, 1 // 20],
-                          [7 // 20, 3 // 10, 1 // 4, 1 // 10],
-                          [3 // 5, 1 // 4, 3 // 25, 3 // 100]])
+    ensemble = CredalSet(
+        t.states,
+        [
+            [1 // 2, 3 // 10, 3 // 20, 1 // 20],
+            [7 // 20, 3 // 10, 1 // 4, 1 // 10],
+            [3 // 5, 1 // 4, 3 // 25, 3 // 100],
+        ]
+    )
     flood = DecisionProblem(t, ensemble)
 
     @testset "flood ensemble" begin
@@ -57,14 +61,24 @@ simplex_grid(K, steps) = [c .// steps for c in compositions(K, steps)]
 
     @testset "E-admissibility where enumerating extreme points is wrong" begin
         # :hedge is best at no generator of the set, but is best at the midpoint.
-        payoff = PayoffTable([:left, :right, :hedge], [:s1, :s2],
-                             [1//1 0; 0 1; 3//5 3//5])
+        payoff = PayoffTable(
+            [:left, :right, :hedge], [:s1, :s2],
+            [1 // 1 0; 0 1; 3 // 5 3 // 5]
+        )
         credal = CredalSet([:s1, :s2], [[9 // 10, 1 // 10], [1 // 10, 9 // 10]])
         problem = DecisionProblem(payoff, credal)
-        by_enumeration = unique(reduce(vcat,
-                                       [decide(DecisionProblem(payoff, q),
-                                               MaxExpectedUtility()).chosen
-                                        for q in extreme_points(credal)]))
+        by_enumeration = unique(
+            reduce(
+                vcat,
+                [
+                    decide(
+                        DecisionProblem(payoff, q),
+                        MaxExpectedUtility()
+                    ).chosen
+                        for q in extreme_points(credal)
+                ]
+            )
+        )
         @test sort(by_enumeration) == [:left, :right]
         r = decide(problem, EAdmissible())
         @test r.chosen == [:left, :right, :hedge]
@@ -73,21 +87,27 @@ simplex_grid(K, steps) = [c .// steps for c in compositions(K, steps)]
         @test sum(w) == 1 && all(>(0), w) && w ∉ extreme_points(credal)
         @test :hedge in decide(DecisionProblem(payoff, w), MaxExpectedUtility()).chosen
         # The same in floating point.
-        fproblem = DecisionProblem(PayoffTable([:left, :right, :hedge], [:s1, :s2],
-                                               [1.0 0.0; 0.0 1.0; 0.6 0.6]),
-                                   CredalSet([:s1, :s2], [[0.9, 0.1], [0.1, 0.9]]))
+        fproblem = DecisionProblem(
+            PayoffTable(
+                [:left, :right, :hedge], [:s1, :s2],
+                [1.0 0.0; 0.0 1.0; 0.6 0.6]
+            ),
+            CredalSet([:s1, :s2], [[0.9, 0.1], [0.1, 0.9]])
+        )
         @test decide(fproblem, EAdmissible()).chosen == [:left, :right, :hedge]
         # A hedge that is never best: maximal (nothing beats it everywhere) but not
         # E-admissible. The inclusion E-admissible ⊆ maximal is strict here.
-        weak = PayoffTable([:left, :right, :hedge], [:s1, :s2],
-                           [1//1 0; 0 1; 2//5 2//5])
+        weak = PayoffTable(
+            [:left, :right, :hedge], [:s1, :s2],
+            [1 // 1 0; 0 1; 2 // 5 2 // 5]
+        )
         vacuous = CredalSet([:s1, :s2], [[1 // 1, 0 // 1], [0 // 1, 1 // 1]])
         wp = DecisionProblem(weak, vacuous)
         @test decide(wp, EAdmissible()).chosen == [:left, :right]
         @test decide(wp, Maximal()).chosen == [:left, :right, :hedge]
         # Interval dominance is weaker still: :bad is beaten by :good at every prior, so
         # it is not maximal, but the two intervals of expected utility overlap.
-        dominated = PayoffTable([:good, :bad], [:s1, :s2], [2 3; 1 5//2])
+        dominated = PayoffTable([:good, :bad], [:s1, :s2], [2 3; 1 5 // 2])
         dd = DecisionProblem(dominated, vacuous)
         @test decide(dd, Maximal()).chosen == [:good]
         @test decide(dd, IntervalDominance()).chosen == [:good, :bad]
@@ -98,8 +118,8 @@ simplex_grid(K, steps) = [c .// steps for c in compositions(K, steps)]
         for trial in 1:60
             m, n = rand(rng, 2:5), rand(rng, 2:4)
             K = trial <= 30 ? 2 : rand(rng, 1:4)
-            payoff = random_payoff_table(rng, m, n; T=BigRat)
-            credal = random_credal_set(rng, n, K; T=BigRat)
+            payoff = random_payoff_table(rng, m, n; T = BigRat)
+            credal = random_credal_set(rng, n, K; T = BigRat)
             problem = DecisionProblem(payoff, credal)
             Q, pts = payoff.Q, extreme_points(credal)
             E = reduce(hcat, [oracle_expected_utility(Q, q) for q in pts])
@@ -130,7 +150,7 @@ simplex_grid(K, steps) = [c .// steps for c in compositions(K, steps)]
 
             # Maximality and interval dominance against their definitions.
             @test m_set ==
-                  [a for a in 1:m if !any(b -> all(E[b, :] .> E[a, :]), 1:m)]
+                [a for a in 1:m if !any(b -> all(E[b, :] .> E[a, :]), 1:m)]
             lower = [minimum(E[a, :]) for a in 1:m]
             @test i_set == [a for a in 1:m if maximum(E[a, :]) >= maximum(lower)]
 
@@ -156,12 +176,14 @@ simplex_grid(K, steps) = [c .// steps for c in compositions(K, steps)]
             # Floating point agrees with exact arithmetic when there are no near-ties.
             gaps = [abs(E[a, k] - E[b, k]) for a in 1:m, b in 1:m, k in 1:K if a != b]
             if all(>(1 // 1000), gaps)
-                fproblem = DecisionProblem(PayoffTable(Float64.(Q)),
-                                           CredalSet([Float64.(q) for q in pts]))
+                fproblem = DecisionProblem(
+                    PayoffTable(Float64.(Q)),
+                    CredalSet([Float64.(q) for q in pts])
+                )
                 @test chosen_indices(decide(fproblem, Maximal())) == m_set
                 @test chosen_indices(decide(fproblem, IntervalDominance())) == i_set
                 @test chosen_indices(decide(fproblem, GammaMaximin())) ==
-                      chosen_indices(gm)
+                    chosen_indices(gm)
             end
         end
     end

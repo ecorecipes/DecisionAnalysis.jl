@@ -13,13 +13,14 @@ _rational_string(x::Bool) = x ? "1" : "0"
 _rational_string(x::Integer) = string(x)
 function _rational_string(x::Rational)
     return isone(denominator(x)) ? string(numerator(x)) :
-           string(numerator(x), "/", denominator(x))
+        string(numerator(x), "/", denominator(x))
 end
 
 function _json_string(s::AbstractString)
+    str::String = s isa String ? s : String(s)
     io = IOBuffer()
     print(io, '"')
-    for c in s
+    for c in str
         if c == '"'
             print(io, "\\\"")
         elseif c == '\\'
@@ -31,7 +32,7 @@ function _json_string(s::AbstractString)
         elseif c == '\t'
             print(io, "\\t")
         elseif c < ' '
-            print(io, "\\u", string(UInt16(c); base=16, pad=4))
+            print(io, "\\u", string(UInt16(c); base = 16, pad = 4))
         else
             print(io, c)
         end
@@ -66,10 +67,14 @@ end
 # A certificate states exact numbers for a finite problem; a sample is an estimate.
 function _no_sample(problem::DecisionProblem, operation::Symbol)
     problem.belief isa SampleBelief &&
-        throw(BeliefFormError(operation, :SampleBelief,
-                              "a certificate states exact numbers for a finite problem " *
-                              "and a sample gives estimates; if the draws are the whole " *
-                              "population, build the problem with FiniteBelief(sample)"))
+        throw(
+        BeliefFormError(
+            operation, :SampleBelief,
+            "a certificate states exact numbers for a finite problem " *
+                "and a sample gives estimates; if the draws are the whole " *
+                "population, build the problem with FiniteBelief(sample)"
+        )
+    )
     return nothing
 end
 
@@ -98,8 +103,10 @@ definition of each claim.
 
 The path form returns the path; the `IO` form returns `nothing`.
 """
-function export_decision_certificate(io::IO, problem::DecisionProblem;
-                                     experiment::Union{Nothing,Experiment}=nothing)
+function export_decision_certificate(
+        io::IO, problem::DecisionProblem;
+        experiment::Union{Nothing, Experiment} = nothing
+    )
     _no_sample(problem, :export_decision_certificate)
     prior = _prior(problem, :export_decision_certificate)
     Q = _feasible_Q(problem)
@@ -110,32 +117,50 @@ function export_decision_certificate(io::IO, problem::DecisionProblem;
         _require_exact("likelihood", experiment.likelihood)
     end
     # Exact ties only: the checker compares rationals for equality.
-    bayes = decide(problem, MaxExpectedUtility(); atol=0, rtol=0)
-    minimax = decide(problem, MinimaxRegret(); atol=0, rtol=0)
+    bayes = decide(problem, MaxExpectedUtility(); atol = 0, rtol = 0)
+    minimax = decide(problem, MinimaxRegret(); atol = 0, rtol = 0)
     actions = feasible_actions(problem)
     indices(result) = findall(in(result.chosen), actions)
-    claims = Pair{String,String}["expected_utility" => _json(bayes.scores),
-                                 "act_now_value" => _json(act_now_value(problem)),
-                                 "bayes_actions" => _json_indices(indices(bayes)),
-                                 "regret" => _json(_regret_matrix(Q)),
-                                 "expected_regret" => _json(_regret_matrix(Q) * prior),
-                                 "max_regret" => _json(vec(maximum(_regret_matrix(Q);
-                                                                   dims=2))),
-                                 "minimax_regret_actions" => _json_indices(indices(minimax)),
-                                 "evpi" => _json(evpi(problem))]
+    claims = Pair{String, String}[
+        "expected_utility" => _json(bayes.scores),
+        "act_now_value" => _json(act_now_value(problem)),
+        "bayes_actions" => _json_indices(indices(bayes)),
+        "regret" => _json(_regret_matrix(Q)),
+        "expected_regret" => _json(_regret_matrix(Q) * prior),
+        "max_regret" => _json(
+            vec(
+                maximum(
+                    _regret_matrix(Q);
+                    dims = 2
+                )
+            )
+        ),
+        "minimax_regret_actions" => _json_indices(indices(minimax)),
+        "evpi" => _json(evpi(problem)),
+    ]
     if experiment !== nothing
-        push!(claims,
-              "value_with_information" => _json(value_with_information(problem,
-                                                                       experiment)),
-              "evsi" => _json(evsi(problem, experiment)))
+        push!(
+            claims,
+            "value_with_information" => _json(
+                value_with_information(
+                    problem,
+                    experiment
+                )
+            ),
+            "evsi" => _json(evsi(problem, experiment))
+        )
     end
-    top = Pair{String,String}["schema" => _json_string(CERTIFICATE_SCHEMA),
-                              "actions" => _json(actions),
-                              "states" => _json(problem.payoff.states),
-                              "payoff" => _json(Q), "prior" => _json(prior)]
+    top = Pair{String, String}[
+        "schema" => _json_string(CERTIFICATE_SCHEMA),
+        "actions" => _json(actions),
+        "states" => _json(problem.payoff.states),
+        "payoff" => _json(Q), "prior" => _json(prior),
+    ]
     if experiment !== nothing
-        push!(top, "signals" => _json(experiment.signals),
-              "likelihood" => _json(experiment.likelihood))
+        push!(
+            top, "signals" => _json(experiment.signals),
+            "likelihood" => _json(experiment.likelihood)
+        )
     end
     claims_io = IOBuffer()
     _write_object(claims_io, claims, 2)
@@ -145,8 +170,10 @@ function export_decision_certificate(io::IO, problem::DecisionProblem;
     return nothing
 end
 
-function export_decision_certificate(path::AbstractString, problem::DecisionProblem;
-                                     experiment::Union{Nothing,Experiment}=nothing)
+function export_decision_certificate(
+        path::AbstractString, problem::DecisionProblem;
+        experiment::Union{Nothing, Experiment} = nothing
+    )
     open(path, "w") do io
         return export_decision_certificate(io, problem; experiment)
     end
@@ -204,32 +231,50 @@ reports a garbling that does not round to an exact one.
 
 The path form returns the path; the `IO` form returns `nothing`.
 """
-function export_garbling_witness(io::IO, e′::Experiment, e::Experiment; optimizer=nothing,
-                                 rounding_tol=_ROUNDING_TOLS)
+function export_garbling_witness(
+        io::IO, e′::Experiment, e::Experiment; optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     _require_exact("likelihood", e.likelihood)
     _require_exact("likelihood of the garbled experiment", e′.likelihood)
-    result = garbling_result(e′, e; atol=0, optimizer, rounding_tol)
+    result = garbling_result(e′, e; atol = 0, optimizer, rounding_tol)
     G = result.witness
     G === nothing &&
-        throw(WitnessError("the first experiment is not a garbling of the second" *
-                           (result.exact ? "" :
-                            ", to the tolerance of the floating-point optimiser") *
-                           ": there is no witness"))
-    (all(>=(0), G) && all(isone, sum(G; dims=1)) && G * e.likelihood == e′.likelihood) ||
-        throw(WitnessError("the garbling matrix found did not pass the exact check " *
-                           "(nonnegative, columns summing to one, product equal to " *
-                           "the garbled likelihood)"))
-    _write_object(io,
-                  Pair{String,String}["schema" => _json_string(GARBLING_WITNESS_SCHEMA),
-                                      "experiment" => _json(e.likelihood),
-                                      "garbled" => _json(e′.likelihood),
-                                      "garbling" => _json(G)], 0)
+        throw(
+        WitnessError(
+            "the first experiment is not a garbling of the second" *
+                (
+                result.exact ? "" :
+                    ", to the tolerance of the floating-point optimiser"
+            ) *
+                ": there is no witness"
+        )
+    )
+    (all(>=(0), G) && all(isone, sum(G; dims = 1)) && G * e.likelihood == e′.likelihood) ||
+        throw(
+        WitnessError(
+            "the garbling matrix found did not pass the exact check " *
+                "(nonnegative, columns summing to one, product equal to " *
+                "the garbled likelihood)"
+        )
+    )
+    _write_object(
+        io,
+        Pair{String, String}[
+            "schema" => _json_string(GARBLING_WITNESS_SCHEMA),
+            "experiment" => _json(e.likelihood),
+            "garbled" => _json(e′.likelihood),
+            "garbling" => _json(G),
+        ], 0
+    )
     println(io)
     return nothing
 end
 
-function export_garbling_witness(path::AbstractString, e′::Experiment, e::Experiment;
-                                 kw...)
+function export_garbling_witness(
+        path::AbstractString, e′::Experiment, e::Experiment;
+        kw...
+    )
     return _to_path(io -> export_garbling_witness(io, e′, e; kw...), path)
 end
 
@@ -263,9 +308,11 @@ the action is not a feasible action.
 
 The path form returns the path; the `IO` form returns `nothing`.
 """
-function export_eadmissible_witness(io::IO, problem::DecisionProblem,
-                                    action::Union{Symbol,AbstractString};
-                                    optimizer=nothing, rounding_tol=_ROUNDING_TOLS)
+function export_eadmissible_witness(
+        io::IO, problem::DecisionProblem,
+        action::Union{Symbol, AbstractString};
+        optimizer = nothing, rounding_tol = _ROUNDING_TOLS
+    )
     _no_sample(problem, :export_eadmissible_witness)
     label = Symbol(action)
     actions = feasible_actions(problem)
@@ -274,39 +321,63 @@ function export_eadmissible_witness(io::IO, problem::DecisionProblem,
         throw(ArgumentError("$label is not among the feasible actions $actions"))
     E, v = _expectation_matrix(problem, EAdmissible())
     v.form === :PointBelief &&
-        (v = _View(_feasible_Q(problem), [_prior(problem, :export_eadmissible_witness)],
-                   v.form))
+        (
+        v = _View(
+            _feasible_Q(problem), [_prior(problem, :export_eadmissible_witness)],
+            v.form
+        )
+    )
     Q, priors = v.Q, v.priors
     _require_exact("payoff", Q)
     foreach(q -> _require_exact("credal set", q), priors)
-    admitted, weights, exact, _ = _eadmissible_witness(_expectations(Q, priors), a;
-                                                       optimizer, rounding_tol)
+    admitted, weights, exact, _ = _eadmissible_witness(
+        _expectations(Q, priors), a;
+        optimizer, rounding_tol
+    )
     admitted ||
-        throw(WitnessError("$label is not E-admissible" *
-                           (exact ? "" :
-                            ", to the tolerance of the floating-point optimiser") *
-                           ": under every prior in the credal set some other action " *
-                           "has a higher expected utility"))
-    prior = [sum(weights[k] * priors[k][j] for k in eachindex(weights))
-             for j in axes(Q, 2)]
+        throw(
+        WitnessError(
+            "$label is not E-admissible" *
+                (
+                exact ? "" :
+                    ", to the tolerance of the floating-point optimiser"
+            ) *
+                ": under every prior in the credal set some other action " *
+                "has a higher expected utility"
+        )
+    )
+    prior = [
+        sum(weights[k] * priors[k][j] for k in eachindex(weights))
+            for j in axes(Q, 2)
+    ]
     eu = Q * prior
     (all(>=(0), weights) && isone(sum(weights)) && eu[a] == maximum(eu)) ||
-        throw(WitnessError("the weights found for $label did not pass the exact check " *
-                           "(nonnegative, summing to one, the action optimal under " *
-                           "the mixture)"))
-    _write_object(io,
-                  Pair{String,String}["schema" => _json_string(EADMISSIBLE_WITNESS_SCHEMA),
-                                      "payoff" => _json(Q),
-                                      "priors" => _json(permutedims(reduce(hcat, priors))),
-                                      "weights" => _json(weights),
-                                      "prior" => _json(prior), "action" => string(a - 1)],
-                  0)
+        throw(
+        WitnessError(
+            "the weights found for $label did not pass the exact check " *
+                "(nonnegative, summing to one, the action optimal under " *
+                "the mixture)"
+        )
+    )
+    _write_object(
+        io,
+        Pair{String, String}[
+            "schema" => _json_string(EADMISSIBLE_WITNESS_SCHEMA),
+            "payoff" => _json(Q),
+            "priors" => _json(permutedims(reduce(hcat, priors))),
+            "weights" => _json(weights),
+            "prior" => _json(prior), "action" => string(a - 1),
+        ],
+        0
+    )
     println(io)
     return nothing
 end
 
-function export_eadmissible_witness(path::AbstractString, problem::DecisionProblem,
-                                    action::Union{Symbol,AbstractString}; kw...)
+function export_eadmissible_witness(
+        path::AbstractString, problem::DecisionProblem,
+        action::Union{Symbol, AbstractString}; kw...
+    )
     return _to_path(io -> export_eadmissible_witness(io, problem, action; kw...), path)
 end
 
@@ -333,13 +404,15 @@ const NOT_GARBLING_WITNESS_SCHEMA = "not-garbling-witness/1"
 # exactly. `E[b, k]` is the expected utility of `b` at point `k`.
 function _strictly_dominates(E::AbstractMatrix, μ::AbstractVector, a::Int)
     return all(>=(0), μ) && isone(sum(μ)) &&
-           all(k -> sum(μ[b] * E[b, k] for b in axes(E, 1)) > E[a, k], axes(E, 2))
+        all(k -> sum(μ[b] * E[b, k] for b in axes(E, 1)) > E[a, k], axes(E, 2))
 end
 
 # A mixed action that strictly beats `a` at every generating point, verified exactly,
 # or `nothing` when none was found (in particular when `a` is E-admissible).
-function _mixed_dominator(E::AbstractMatrix, a::Int; optimizer=nothing,
-                          rounding_tol=_ROUNDING_TOLS)
+function _mixed_dominator(
+        E::AbstractMatrix, a::Int; optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     sol = solve_program(_mixed_dominance_program(E, a); optimizer, rounding_tol)
     sol.status === :optimal || throw(LinearProgramError(:mixed_dominance, sol.status))
     μ = sol.exact ? sol.values.μ : _clean_weights(sol.values.μ)
@@ -355,15 +428,17 @@ end
 # A payoff table (one action per signal of e′) under which, with a uniform prior, e′
 # is worth strictly more than e, verified exactly; or `nothing` when none was found
 # (in particular when e′ is a garbling of e).
-function _separating_payoff(e′::Experiment, e::Experiment; optimizer=nothing,
-                            rounding_tol=_ROUNDING_TOLS)
+function _separating_payoff(
+        e′::Experiment, e::Experiment; optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     sol = solve_program(separating_payoff_model(e′, e); optimizer, rounding_tol)
     sol.status === :optimal || throw(LinearProgramError(:separating_payoff, sol.status))
     V = Matrix{_BigRat}(_BigRat.(sol.values.V))
     S = size(V, 2)
     prior = fill(_BigRat(1, S), S)
     _joint_value(V, prior, _BigRat.(e′.likelihood)) >
-    _joint_value(V, prior, _BigRat.(e.likelihood)) || return nothing
+        _joint_value(V, prior, _BigRat.(e.likelihood)) || return nothing
     return V, prior
 end
 
@@ -394,9 +469,11 @@ otherwise). [`WitnessError`](@ref) is thrown when no witness passes the check, w
 is the case when the action is E-admissible. The path form returns the path; the
 `IO` form returns `nothing`.
 """
-function export_not_eadmissible_witness(io::IO, problem::DecisionProblem,
-                                        action::Union{Symbol,AbstractString};
-                                        optimizer=nothing, rounding_tol=_ROUNDING_TOLS)
+function export_not_eadmissible_witness(
+        io::IO, problem::DecisionProblem,
+        action::Union{Symbol, AbstractString};
+        optimizer = nothing, rounding_tol = _ROUNDING_TOLS
+    )
     _no_sample(problem, :export_not_eadmissible_witness)
     label = Symbol(action)
     actions = feasible_actions(problem)
@@ -405,33 +482,49 @@ function export_not_eadmissible_witness(io::IO, problem::DecisionProblem,
         throw(ArgumentError("$label is not among the feasible actions $actions"))
     _, v = _expectation_matrix(problem, EAdmissible())
     v.form === :PointBelief &&
-        (v = _View(_feasible_Q(problem),
-                   [_prior(problem, :export_not_eadmissible_witness)], v.form))
+        (
+        v = _View(
+            _feasible_Q(problem),
+            [_prior(problem, :export_not_eadmissible_witness)], v.form
+        )
+    )
     Q, priors = v.Q, v.priors
     _require_exact("payoff", Q)
     foreach(q -> _require_exact("credal set", q), priors)
     E = _expectations(Q, priors)
     μ = _mixed_dominator(E, a; optimizer, rounding_tol)
     μ === nothing &&
-        throw(WitnessError("no mixed action strictly better than $label at every " *
-                           "generating point passed the exact check; the action is " *
-                           "E-admissible, or the optimiser's answer could not be " *
-                           "verified"))
-    _write_object(io,
-                  Pair{String,String}["schema" => _json_string(NOT_EADMISSIBLE_WITNESS_SCHEMA),
-                                      "actions" => _json(actions),
-                                      "states" => _json(problem.payoff.states),
-                                      "payoff" => _json(Q),
-                                      "priors" => "[" * join((_json(q) for q in priors),
-                                                             ", ") * "]",
-                                      "action" => string(a - 1),
-                                      "mixed_action" => _json(μ)], 0)
+        throw(
+        WitnessError(
+            "no mixed action strictly better than $label at every " *
+                "generating point passed the exact check; the action is " *
+                "E-admissible, or the optimiser's answer could not be " *
+                "verified"
+        )
+    )
+    _write_object(
+        io,
+        Pair{String, String}[
+            "schema" => _json_string(NOT_EADMISSIBLE_WITNESS_SCHEMA),
+            "actions" => _json(actions),
+            "states" => _json(problem.payoff.states),
+            "payoff" => _json(Q),
+            "priors" => "[" * join(
+                (_json(q) for q in priors),
+                ", "
+            ) * "]",
+            "action" => string(a - 1),
+            "mixed_action" => _json(μ),
+        ], 0
+    )
     println(io)
     return nothing
 end
 
-function export_not_eadmissible_witness(path::AbstractString, problem::DecisionProblem,
-                                        action::Union{Symbol,AbstractString}; kw...)
+function export_not_eadmissible_witness(
+        path::AbstractString, problem::DecisionProblem,
+        action::Union{Symbol, AbstractString}; kw...
+    )
     return _to_path(io -> export_not_eadmissible_witness(io, problem, action; kw...), path)
 end
 
@@ -461,28 +554,40 @@ Both likelihoods must be exact ([`InexactCertificateError`](@ref) otherwise).
 when `e′` is a garbling of `e`. The path form returns the path; the `IO` form
 returns `nothing`.
 """
-function export_not_garbling_witness(io::IO, e′::Experiment, e::Experiment;
-                                     optimizer=nothing, rounding_tol=_ROUNDING_TOLS)
+function export_not_garbling_witness(
+        io::IO, e′::Experiment, e::Experiment;
+        optimizer = nothing, rounding_tol = _ROUNDING_TOLS
+    )
     _require_exact("likelihood", e.likelihood)
     _require_exact("likelihood of the garbled experiment", e′.likelihood)
     found = _separating_payoff(e′, e; optimizer, rounding_tol)
     found === nothing &&
-        throw(WitnessError("no payoff table under which the first experiment is worth " *
-                           "strictly more than the second passed the exact check; the " *
-                           "first is a garbling of the second, or the optimiser's " *
-                           "answer could not be verified"))
+        throw(
+        WitnessError(
+            "no payoff table under which the first experiment is worth " *
+                "strictly more than the second passed the exact check; the " *
+                "first is a garbling of the second, or the optimiser's " *
+                "answer could not be verified"
+        )
+    )
     V, prior = found
-    _write_object(io,
-                  Pair{String,String}["schema" => _json_string(NOT_GARBLING_WITNESS_SCHEMA),
-                                      "experiment" => _json(e.likelihood),
-                                      "garbled" => _json(e′.likelihood),
-                                      "payoff" => _json(V), "prior" => _json(prior)], 0)
+    _write_object(
+        io,
+        Pair{String, String}[
+            "schema" => _json_string(NOT_GARBLING_WITNESS_SCHEMA),
+            "experiment" => _json(e.likelihood),
+            "garbled" => _json(e′.likelihood),
+            "payoff" => _json(V), "prior" => _json(prior),
+        ], 0
+    )
     println(io)
     return nothing
 end
 
-function export_not_garbling_witness(path::AbstractString, e′::Experiment, e::Experiment;
-                                     kw...)
+function export_not_garbling_witness(
+        path::AbstractString, e′::Experiment, e::Experiment;
+        kw...
+    )
     return _to_path(io -> export_not_garbling_witness(io, e′, e; kw...), path)
 end
 
@@ -532,23 +637,33 @@ The credal set must have exact (`Rational` or integer) probabilities
 `credal.points[index]`). Throws [`WitnessError`](@ref) when generator `index` is not
 redundant.
 """
-function export_redundant_generator_witness(io::IO, credal::CredalSet, index::Integer;
-                                            optimizer=nothing,
-                                            rounding_tol=_ROUNDING_TOLS)
+function export_redundant_generator_witness(
+        io::IO, credal::CredalSet, index::Integer;
+        optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     K = length(credal.points)
     1 <= index <= K || throw(ArgumentError("index $index out of range 1:$K"))
     K >= 2 ||
         throw(ArgumentError("export_redundant_generator_witness needs at least 2 generators"))
     foreach(q -> _require_exact("credal set", q), credal.points)
-    prog = generator_redundancy_model(credal, index; atol=0)
+    prog = generator_redundancy_model(credal, index; atol = 0)
     sol = solve_program(prog; optimizer, rounding_tol)
     sol.status === :optimal ||
-        throw(WitnessError("generator $index is not redundant: no convex combination of " *
-                           "the remaining generators reproduces it"))
+        throw(
+        WitnessError(
+            "generator $index is not redundant: no convex combination of " *
+                "the remaining generators reproduces it"
+        )
+    )
     λ_raw = sol.exact ? sol.values.λ : _clean_weights(sol.values.λ)
     λ_raw === nothing &&
-        throw(ExactVerificationError(:generator_redundancy,
-                                     "the rounded weights do not verify exactly"))
+        throw(
+        ExactVerificationError(
+            :generator_redundancy,
+            "the rounded weights do not verify exactly"
+        )
+    )
     # Expand weights to full length K with zero at `index`.
     weights = Vector{_BigRat}(undef, K)
     j = 0
@@ -562,25 +677,39 @@ function export_redundant_generator_witness(io::IO, credal::CredalSet, index::In
     end
     S = length(credal.states)
     ok = iszero(weights[index]) && all(>=(0), weights) && isone(sum(weights)) &&
-         all(s -> sum(weights[k] * _BigRat(credal.points[k][s]) for k in 1:K) ==
-                  _BigRat(credal.points[index][s]), 1:S)
+        all(
+        s -> sum(weights[k] * _BigRat(credal.points[k][s]) for k in 1:K) ==
+            _BigRat(credal.points[index][s]), 1:S
+    )
     ok ||
         throw(WitnessError("the weights for generator $index did not pass the exact check"))
-    _write_object(io,
-                  Pair{String,String}["schema" => _json_string(REDUNDANT_GENERATOR_WITNESS_SCHEMA),
-                                      "priors" => "[" * join((_json(q)
-                                                              for q in credal.points),
-                                                             ", ") * "]",
-                                      "generator" => string(index - 1),
-                                      "weights" => _json(weights)], 0)
+    _write_object(
+        io,
+        Pair{String, String}[
+            "schema" => _json_string(REDUNDANT_GENERATOR_WITNESS_SCHEMA),
+            "priors" => "[" * join(
+                (
+                    _json(q)
+                        for q in credal.points
+                ),
+                ", "
+            ) * "]",
+            "generator" => string(index - 1),
+            "weights" => _json(weights),
+        ], 0
+    )
     println(io)
     return nothing
 end
 
-function export_redundant_generator_witness(path::AbstractString, credal::CredalSet,
-                                            index::Integer; kw...)
-    return _to_path(io -> export_redundant_generator_witness(io, credal, index; kw...),
-                    path)
+function export_redundant_generator_witness(
+        path::AbstractString, credal::CredalSet,
+        index::Integer; kw...
+    )
+    return _to_path(
+        io -> export_redundant_generator_witness(io, credal, index; kw...),
+        path
+    )
 end
 
 """
@@ -598,14 +727,16 @@ Requires exact (`Rational` or integer) payoffs and a single exact prior
 ([`InexactCertificateError`](@ref) otherwise). Records the exact zero-based `undominated`
 action set and a `[dominated, dominator]` pair in `dominated_by` for every omitted action.
 """
-function export_stochastic_dominance_certificate(io::IO, problem::DecisionProblem;
-                                                 order::Integer=1)
+function export_stochastic_dominance_certificate(
+        io::IO, problem::DecisionProblem;
+        order::Integer = 1
+    )
     _no_sample(problem, :export_stochastic_dominance_certificate)
     prior = _prior(problem, :export_stochastic_dominance_certificate)
     Q = _feasible_Q(problem)
     _require_exact("payoff", Q)
     _require_exact("prior", prior)
-    res = decide(problem, StochasticDominance(; order); atol=0, rtol=0)
+    res = decide(problem, StochasticDominance(; order); atol = 0, rtol = 0)
     actions = feasible_actions(problem)
     idx_map = Dict(a => i for (i, a) in enumerate(actions))
     undom = [idx_map[a] for a in res.chosen]
@@ -617,31 +748,43 @@ function export_stochastic_dominance_certificate(io::IO, problem::DecisionProble
         end
     end
     claims_io = IOBuffer()
-    _write_object(claims_io,
-                  Pair{String,String}["undominated" => _json_indices(undom),
-                                      "dominated_by" => "[" * join(dom_pairs, ", ") * "]"],
-                  2)
-    _write_object(io,
-                  Pair{String,String}["schema" => _json_string(STOCHASTIC_DOMINANCE_SCHEMA),
-                                      "actions" => _json(actions),
-                                      "states" => _json(problem.payoff.states),
-                                      "payoff" => _json(Q),
-                                      "prior" => _json(prior),
-                                      "order" => string(Int(order)),
-                                      "claims" => String(take!(claims_io))], 0)
+    _write_object(
+        claims_io,
+        Pair{String, String}[
+            "undominated" => _json_indices(undom),
+            "dominated_by" => "[" * join(dom_pairs, ", ") * "]",
+        ],
+        2
+    )
+    _write_object(
+        io,
+        Pair{String, String}[
+            "schema" => _json_string(STOCHASTIC_DOMINANCE_SCHEMA),
+            "actions" => _json(actions),
+            "states" => _json(problem.payoff.states),
+            "payoff" => _json(Q),
+            "prior" => _json(prior),
+            "order" => string(Int(order)),
+            "claims" => String(take!(claims_io)),
+        ], 0
+    )
     println(io)
     return nothing
 end
 
-function export_stochastic_dominance_certificate(path::AbstractString,
-                                                 problem::DecisionProblem; kw...)
+function export_stochastic_dominance_certificate(
+        path::AbstractString,
+        problem::DecisionProblem; kw...
+    )
     return _to_path(io -> export_stochastic_dominance_certificate(io, problem; kw...), path)
 end
 
 # Exact greedy shift witness `(α, threshold, shift)` matching `_tv_ball_robustness` and
 # Lean's `guaranteedAt_of_greedy_drop`.
-function _tv_ball_robustness_witness(q::AbstractVector, p0::AbstractVector,
-                                     requirement::Real)
+function _tv_ball_robustness_witness(
+        q::AbstractVector, p0::AbstractVector,
+        requirement::Real
+    )
     qv = [_BigRat(x) for x in q]
     p0v = [_BigRat(x) for x in p0]
     req = _BigRat(requirement)
@@ -653,7 +796,7 @@ function _tv_ball_robustness_witness(q::AbstractVector, p0::AbstractVector,
         δ = [qv[j] > qmin ? p0v[j] : zero(_BigRat) for j in 1:n]
         return one(_BigRat), qmin, δ
     end
-    order = sortperm(qv; rev=true)
+    order = sortperm(qv; rev = true)
     need = nom - req
     used = zero(_BigRat)
     δ = zeros(_BigRat, n)
@@ -695,9 +838,11 @@ the threshold payoff `t`, and the greedy mass shift `δ*`, verified in exact ari
 before writing. Throws [`WitnessError`](@ref) when the nominal expected payoff is already
 strictly below `requirement` (no positive or zero horizon guarantees `requirement`).
 """
-function export_info_gap_certificate(io::IO, problem::DecisionProblem,
-                                     action::Union{Symbol,AbstractString},
-                                     requirement::Real)
+function export_info_gap_certificate(
+        io::IO, problem::DecisionProblem,
+        action::Union{Symbol, AbstractString},
+        requirement::Real
+    )
     _no_sample(problem, :export_info_gap_certificate)
     prior = _prior(problem, :export_info_gap_certificate)
     Q = _feasible_Q(problem)
@@ -713,9 +858,13 @@ function export_info_gap_certificate(io::IO, problem::DecisionProblem,
     row = collect(view(Q, a, :))
     found = _tv_ball_robustness_witness(row, prior, requirement)
     found === nothing &&
-        throw(WitnessError("nominal expected payoff of $label is already below " *
-                           "$requirement: the action does not guarantee the requirement " *
-                           "at any total-variation horizon"))
+        throw(
+        WitnessError(
+            "nominal expected payoff of $label is already below " *
+                "$requirement: the action does not guarantee the requirement " *
+                "at any total-variation horizon"
+        )
+    )
     α, thresh, δ = found
     # Verify every condition of `RawInfoGap.Accepts` in exact arithmetic before writing.
     qv = [_BigRat(x) for x in row]
@@ -723,31 +872,39 @@ function export_info_gap_certificate(io::IO, problem::DecisionProblem,
     qmin = minimum(qv)
     req = _BigRat(requirement)
     ok = zero(_BigRat) <= α <= one(_BigRat) &&
-         all(j -> zero(_BigRat) <= δ[j] <= p0v[j], eachindex(δ)) &&
-         sum(δ) <= α &&
-         qmin <= thresh &&
-         all(j -> !(qv[j] > thresh) || δ[j] == p0v[j], eachindex(δ)) &&
-         all(j -> !(qv[j] < thresh) || iszero(δ[j]), eachindex(δ)) &&
-         iszero((thresh - qmin) * (α - sum(δ))) &&
-         dot(p0v, qv) - sum(δ[j] * (qv[j] - qmin) for j in eachindex(δ)) >= req
+        all(j -> zero(_BigRat) <= δ[j] <= p0v[j], eachindex(δ)) &&
+        sum(δ) <= α &&
+        qmin <= thresh &&
+        all(j -> !(qv[j] > thresh) || δ[j] == p0v[j], eachindex(δ)) &&
+        all(j -> !(qv[j] < thresh) || iszero(δ[j]), eachindex(δ)) &&
+        iszero((thresh - qmin) * (α - sum(δ))) &&
+        dot(p0v, qv) - sum(δ[j] * (qv[j] - qmin) for j in eachindex(δ)) >= req
     ok ||
         throw(WitnessError("the info-gap greedy shift witness did not pass the exact check"))
-    _write_object(io,
-                  Pair{String,String}["schema" => _json_string(INFO_GAP_CERTIFICATE_SCHEMA),
-                                      "states" => _json(problem.payoff.states),
-                                      "payoff_row" => _json(row),
-                                      "prior" => _json(prior),
-                                      "requirement" => _json(requirement),
-                                      "horizon" => _json(α),
-                                      "threshold" => _json(thresh),
-                                      "shift" => _json(δ)], 0)
+    _write_object(
+        io,
+        Pair{String, String}[
+            "schema" => _json_string(INFO_GAP_CERTIFICATE_SCHEMA),
+            "states" => _json(problem.payoff.states),
+            "payoff_row" => _json(row),
+            "prior" => _json(prior),
+            "requirement" => _json(requirement),
+            "horizon" => _json(α),
+            "threshold" => _json(thresh),
+            "shift" => _json(δ),
+        ], 0
+    )
     println(io)
     return nothing
 end
 
-function export_info_gap_certificate(path::AbstractString, problem::DecisionProblem,
-                                     action::Union{Symbol,AbstractString},
-                                     requirement::Real)
-    return _to_path(io -> export_info_gap_certificate(io, problem, action, requirement),
-                    path)
+function export_info_gap_certificate(
+        path::AbstractString, problem::DecisionProblem,
+        action::Union{Symbol, AbstractString},
+        requirement::Real
+    )
+    return _to_path(
+        io -> export_info_gap_certificate(io, problem, action, requirement),
+        path
+    )
 end

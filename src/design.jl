@@ -42,8 +42,10 @@ julia> profile.evsi, profile.probability_zero
 (44//5, 11//25)
 ```
 """
-function voi_profile(problem::DecisionProblem, experiment::Experiment; atol::Real=0,
-                     rtol::Union{Nothing,Real}=nothing)
+function voi_profile(
+        problem::DecisionProblem, experiment::Experiment; atol::Real = 0,
+        rtol::Union{Nothing, Real} = nothing
+    )
     _check_states(experiment, problem.payoff.states, "payoff table")
     p = _prior(problem, :voi_profile)
     Q = _feasible_Q(problem)
@@ -58,36 +60,50 @@ function voi_profile(problem::DecisionProblem, experiment::Experiment; atol::Rea
         pz = sum(joint)
         signal = experiment.signals[z]
         iszero(pz) &&
-            return (; signal, probability=pz, best=Symbol[], posterior_value=nothing,
-                    value=zero(V), changes_decision=false)
+            return (;
+            signal, probability = pz, best = Symbol[], posterior_value = nothing,
+            value = zero(V), changes_decision = false,
+        )
         scores = Q * joint
         best = _select(Optimize(), scores, :max, _tolerance(scores, atol, rtol_eff))
         stays = a0 in best
         value = stays ? zero(V) : _div(maximum(scores) - scores[a0], pz)
-        return (; signal, probability=pz, best=actions[best],
-                posterior_value=_div(maximum(scores), pz), value,
-                changes_decision=!stays)
+        return (;
+            signal, probability = pz, best = actions[best],
+            posterior_value = _div(maximum(scores), pz), value,
+            changes_decision = !stays,
+        )
     end
-    total = sum(o.probability * o.value for o in outcomes; init=zero(V))
-    variance = sum(o.probability * (o.value - total)^2 for o in outcomes; init=zero(V))
-    unchanged = sum(o.probability for o in outcomes if !o.changes_decision;
-                    init=zero(promote_type(eltype(p), eltype(L))))
-    return (; act_now_action=actions[a0], outcomes, evsi=total, variance,
-            standard_deviation=sqrt(max(Float64(variance), 0.0)),
-            probability_zero=unchanged)
+    total = sum(o.probability * o.value for o in outcomes; init = zero(V))
+    variance = sum(o.probability * (o.value - total)^2 for o in outcomes; init = zero(V))
+    unchanged = sum(
+        o.probability for o in outcomes if !o.changes_decision;
+        init = zero(promote_type(eltype(p), eltype(L)))
+    )
+    return (;
+        act_now_action = actions[a0], outcomes, evsi = total, variance,
+        standard_deviation = sqrt(max(Float64(variance), 0.0)),
+        probability_zero = unchanged,
+    )
 end
 
 function _variance_split(total::Real, between::Real)
-    return (; prior_variance=total, expected_posterior_variance=total - between,
-            reduction=between,
-            share=iszero(total) ? zero(_div(between, one(total))) : _div(between, total))
+    return (;
+        prior_variance = total, expected_posterior_variance = total - between,
+        reduction = between,
+        share = iszero(total) ? zero(_div(between, one(total))) : _div(between, total),
+    )
 end
 
 function _state_quantity(problem::DecisionProblem, quantity::AbstractVector{<:Real})
     n = size(problem.payoff, 2)
     length(quantity) == n ||
-        throw(ArgumentError("the quantity has $(length(quantity)) entries for the $n " *
-                            "states of the payoff table"))
+        throw(
+        ArgumentError(
+            "the quantity has $(length(quantity)) entries for the $n " *
+                "states of the payoff table"
+        )
+    )
     return quantity
 end
 
@@ -130,8 +146,10 @@ julia> r.prior_variance, r.reduction, r.share
 (600//1, 16200//77, 27//77)
 ```
 """
-function expected_variance_reduction(problem::DecisionProblem, experiment::Experiment,
-                                     quantity::AbstractVector{<:Real})
+function expected_variance_reduction(
+        problem::DecisionProblem, experiment::Experiment,
+        quantity::AbstractVector{<:Real}
+    )
     _check_states(experiment, problem.payoff.states, "payoff table")
     p = _prior(problem, :expected_variance_reduction)
     g = _state_quantity(problem, quantity)
@@ -148,13 +166,19 @@ function expected_variance_reduction(problem::DecisionProblem, experiment::Exper
     return _variance_split(total, between)
 end
 
-function expected_variance_reduction(problem::DecisionProblem, partition::AbstractVector,
-                                     quantity::AbstractVector{<:Real})
+function expected_variance_reduction(
+        problem::DecisionProblem, partition::AbstractVector,
+        quantity::AbstractVector{<:Real}
+    )
     p = _prior(problem, :expected_variance_reduction)
     g = _state_quantity(problem, quantity)
     length(partition) == length(g) ||
-        throw(ArgumentError("the partition has $(length(partition)) entries for the " *
-                            "$(length(g)) states of the payoff table"))
+        throw(
+        ArgumentError(
+            "the partition has $(length(partition)) entries for the " *
+                "$(length(g)) states of the payoff table"
+        )
+    )
     centre = dot(p, g)
     total = sum(p[j] * (g[j] - centre)^2 for j in eachindex(g))
     between = zero(_div_type(typeof(total), eltype(p)))
@@ -167,16 +191,22 @@ function expected_variance_reduction(problem::DecisionProblem, partition::Abstra
     return _variance_split(total, between)
 end
 
-function expected_variance_reduction(problem::DecisionProblem,
-                                     focal::Union{Symbol,Tuple{Vararg{Symbol}}}; quantity,
-                                     method::Union{Nothing,AbstractVOIMethod}=nothing)
+function expected_variance_reduction(
+        problem::DecisionProblem,
+        focal::Union{Symbol, Tuple{Vararg{Symbol}}}; quantity,
+        method::Union{Nothing, AbstractVOIMethod} = nothing
+    )
     _, w = _sample_problem(problem, :expected_variance_reduction)
     belief = problem.belief
-    g = quantity isa Union{Symbol,AbstractString} ? only(_focal_columns(belief, quantity)) :
+    g = quantity isa Union{Symbol, AbstractString} ? only(_focal_columns(belief, quantity)) :
         quantity
     (g isa AbstractVector{<:Real} && length(g) == length(w)) ||
-        throw(ArgumentError("`quantity` must be the name of a numeric parameter of the " *
-                            "draws or a vector with one number per draw"))
+        throw(
+        ArgumentError(
+            "`quantity` must be the name of a numeric parameter of the " *
+                "draws or a vector with one number per draw"
+        )
+    )
     columns = _focal_columns(belief, focal)
     fit = _require_fit(_method_for(method, columns))
     wf = Float64.(w)
@@ -191,22 +221,30 @@ end
 # Candidate studies
 # -----------------
 
-const _Study = Union{Experiment,SummaryStatistics,ImportanceSampling,GaussianApproximation}
+const _Study = Union{Experiment, SummaryStatistics, ImportanceSampling, GaussianApproximation}
 
 function _design_list(designs)
     if designs isa GaussianApproximation && !(designs.n isa Real)
-        return [Symbol("n = ", n) =>
-                    GaussianApproximation(designs.focal; n0=designs.n0, n,
-                                          designs.regression)
-                for n in designs.n]
+        return [
+            Symbol("n = ", n) =>
+                GaussianApproximation(
+                designs.focal; n0 = designs.n0, n,
+                designs.regression
+            )
+                for n in designs.n
+        ]
     end
     designs isa _Study && return [:design => designs]
     named = _named_items(designs, _Study, "designs")
     isempty(named) && throw(ArgumentError("no candidate design was given"))
     for (name, d) in named
         d isa GaussianApproximation && !(d.n isa Real) &&
-            throw(ArgumentError("the design $name has several sample sizes; pass it " *
-                                "alone to compare them, or give one size per design"))
+            throw(
+            ArgumentError(
+                "the design $name has several sample sizes; pass it " *
+                    "alone to compare them, or give one size per design"
+            )
+        )
     end
     return named
 end
@@ -276,8 +314,10 @@ julia> d = optimal_design(p, (; coarse, fine)); (d.best, [x.net for x in d.desig
 (:fine, Rational{Int64}[34//5, 77//10])
 ```
 """
-function optimal_design(problem::DecisionProblem, designs; costs=nothing,
-                        population::Real=1, seed::Integer=1)
+function optimal_design(
+        problem::DecisionProblem, designs; costs = nothing,
+        population::Real = 1, seed::Integer = 1
+    )
     population >= 0 ||
         throw(ArgumentError("the population must be nonnegative, got $population"))
     named = _design_list(designs)
@@ -287,29 +327,43 @@ function optimal_design(problem::DecisionProblem, designs; costs=nothing,
             throw(ArgumentError("the cost of the design $name is $c, not a finite number"))
         if design isa Experiment
             value = evsi(problem, design)
-            return (; name, evsi=value, standard_error=nothing, cost=c,
-                    net=population * value - c, net_standard_error=nothing)
+            return (;
+                name, evsi = value, standard_error = nothing, cost = c,
+                net = population * value - c, net_standard_error = nothing,
+            )
         end
         e = evsi(problem, design; seed)
-        return (; name, evsi=e.value, standard_error=e.standard_error, cost=c,
-                net=population * e.value - c,
-                net_standard_error=population * e.standard_error)
+        return (;
+            name, evsi = e.value, standard_error = e.standard_error, cost = c,
+            net = population * e.value - c,
+            net_standard_error = population * e.standard_error,
+        )
     end
     nets = [r.net for r in rows]
     tol = _tolerance(nets, 0, _default_rtol(eltype(nets)))
     top = maximum(nets)
     tied = [r.name for r in rows if r.net >= top - tol]
-    return (; designs=rows, best=first(tied), tied,
-            criterion=all(iszero, cost) ? :evsi : :net_benefit, population)
+    return (;
+        designs = rows, best = first(tied), tied,
+        criterion = all(iszero, cost) ? :evsi : :net_benefit, population,
+    )
 end
 
 function _check_delayed(problem::DecisionProblem, delayed::PayoffTable)
     delayed.actions == problem.payoff.actions ||
-        throw(LabelMismatchError("actions of the delayed payoff table",
-                                 problem.payoff.actions, delayed.actions))
+        throw(
+        LabelMismatchError(
+            "actions of the delayed payoff table",
+            problem.payoff.actions, delayed.actions
+        )
+    )
     delayed.states == problem.payoff.states ||
-        throw(LabelMismatchError("states of the delayed payoff table",
-                                 problem.payoff.states, delayed.states))
+        throw(
+        LabelMismatchError(
+            "states of the delayed payoff table",
+            problem.payoff.states, delayed.states
+        )
+    )
     return _feasible_rows(problem, delayed.Q)
 end
 
@@ -366,8 +420,10 @@ julia> w.policy
  :severe => :cull
 ```
 """
-function value_of_waiting(problem::DecisionProblem, delayed::PayoffTable,
-                          experiment::Experiment)
+function value_of_waiting(
+        problem::DecisionProblem, delayed::PayoffTable,
+        experiment::Experiment
+    )
     _check_states(experiment, problem.payoff.states, "payoff table")
     p = _prior(problem, :value_of_waiting)
     Q = _feasible_Q(problem)
@@ -381,28 +437,38 @@ function value_of_waiting(problem::DecisionProblem, delayed::PayoffTable,
     late_tol = _tolerance(late_now, 0, _default_rtol(eltype(late_now)))
     joint = [late * (p .* view(L, z, :)) for z in axes(L, 1)]
     waiting = sum(maximum, joint)
-    policy = map(z -> begin
-                     scores = joint[z]
-                     ztol = _tolerance(scores, 0, _default_rtol(eltype(scores)))
-                     experiment.signals[z] => actions[findfirst(>=(maximum(scores) - ztol),
-                                                                scores)]
-                 end, [z for z in axes(L, 1) if !iszero(sum(p .* view(L, z, :)))])
+    policy = map(
+        z -> begin
+            scores = joint[z]
+            ztol = _tolerance(scores, 0, _default_rtol(eltype(scores)))
+            experiment.signals[z] => actions[
+                findfirst(
+                    >=(maximum(scores) - ztol),
+                    scores
+                ),
+            ]
+        end, [z for z in axes(L, 1) if !iszero(sum(p .* view(L, z, :)))]
+    )
     value = waiting - now[a0]
     val_tol = _is_exact(typeof(value)) ? zero(value) :
-              _default_rtol(typeof(value)) * max(one(value), abs(waiting), abs(now[a0]))
-    return (; value, wait=value > val_tol, act_now_value=now[a0],
-            act_now_action=actions[a0],
-            waiting_value=waiting, delay_cost=now[a0] - maximum(late_now),
-            evsi_delayed=waiting - maximum(late_now),
-            evsi_now=sum(maximum(Q * (p .* view(L, z, :))) for z in axes(L, 1)) - now[a0],
-            late_action=actions[findfirst(>=(maximum(late_now) - late_tol), late_now)],
-            policy)
+        _default_rtol(typeof(value)) * max(one(value), abs(waiting), abs(now[a0]))
+    return (;
+        value, wait = value > val_tol, act_now_value = now[a0],
+        act_now_action = actions[a0],
+        waiting_value = waiting, delay_cost = now[a0] - maximum(late_now),
+        evsi_delayed = waiting - maximum(late_now),
+        evsi_now = sum(maximum(Q * (p .* view(L, z, :))) for z in axes(L, 1)) - now[a0],
+        late_action = actions[findfirst(>=(maximum(late_now) - late_tol), late_now)],
+        policy,
+    )
 end
 
 function value_of_waiting(problem::DecisionProblem, options)
-    named = _named_items(options, Tuple{PayoffTable,Experiment},
-                         "options for waiting, each a tuple (delayed payoff table, " *
-                         "experiment)")
+    named = _named_items(
+        options, Tuple{PayoffTable, Experiment},
+        "options for waiting, each a tuple (delayed payoff table, " *
+            "experiment)"
+    )
     isempty(named) && throw(ArgumentError("no option for waiting was given"))
     results = map(named) do (name, option)
         return value_of_waiting(problem, option[1], option[2])
@@ -411,26 +477,38 @@ function value_of_waiting(problem::DecisionProblem, options)
     tol = _tolerance(values, 0, _default_rtol(eltype(values)))
     top = maximum(values)
     k = findfirst(>=(top - tol), values)
-    return (; act_now_value=first(results).act_now_value,
-            act_now_action=first(results).act_now_action, options=first.(named), values,
-            results, best=results[k].wait ? first(named[k]) : :act_now)
+    return (;
+        act_now_value = first(results).act_now_value,
+        act_now_action = first(results).act_now_action, options = first.(named), values,
+        results, best = results[k].wait ? first(named[k]) : :act_now,
+    )
 end
 
 # Sample-based value of waiting: `problem` carries a `SampleBelief` and `study` is any
 # sample-based EVSI study (`SummaryStatistics`, `ImportanceSampling`,
 # `GaussianApproximation` with scalar `n`, or `MomentMatching`).
-function value_of_waiting(problem::DecisionProblem, delayed::PayoffTable,
-                          study::Union{SummaryStatistics,ImportanceSampling,
-                                       GaussianApproximation,MomentMatching};
-                          seed::Integer=1)
+function value_of_waiting(
+        problem::DecisionProblem, delayed::PayoffTable,
+        study::Union{
+            SummaryStatistics, ImportanceSampling,
+            GaussianApproximation, MomentMatching,
+        };
+        seed::Integer = 1
+    )
     Q, w = _sample_problem(problem, :value_of_waiting)
     late = _check_delayed(problem, delayed)
     actions = feasible_actions(problem)
-    late_problem = DecisionProblem(delayed, problem.belief; feasible=problem.feasible,
-                                   baseline=problem.baseline)
+    late_problem = DecisionProblem(
+        delayed, problem.belief; feasible = problem.feasible,
+        baseline = problem.baseline
+    )
     study isa GaussianApproximation && !(study.n isa Real) &&
-        throw(ArgumentError("value_of_waiting requires a scalar sample size `n` in " *
-                            "GaussianApproximation"))
+        throw(
+        ArgumentError(
+            "value_of_waiting requires a scalar sample size `n` in " *
+                "GaussianApproximation"
+        )
+    )
     evsi_delayed = evsi(late_problem, study; seed)
     evsi_now = evsi(problem, study; seed)
     now_scores = Float64.(Q) * Float64.(w)
@@ -443,7 +521,9 @@ function value_of_waiting(problem::DecisionProblem, delayed::PayoffTable,
     value = Float64(evsi_delayed.value) - delay_cost
     se = hypot(evsi_delayed.standard_error, delay_cost_se)
     waiting_value = now_scores[a0] + value
-    return (; value, standard_error=se, wait=value > 0, act_now_value=now_scores[a0],
-            act_now_action=actions[a0], waiting_value, delay_cost, delay_cost_se,
-            evsi_delayed, evsi_now, late_action=actions[a_late])
+    return (;
+        value, standard_error = se, wait = value > 0, act_now_value = now_scores[a0],
+        act_now_action = actions[a0], waiting_value, delay_cost, delay_cost_se,
+        evsi_delayed, evsi_now, late_action = actions[a_late],
+    )
 end

@@ -12,8 +12,12 @@
 function _check_lottery(x::AbstractVector{<:Real}, p::AbstractVector{<:Real}, name)
     isempty(x) && throw(ArgumentError("$name lottery cannot be empty"))
     length(x) == length(p) ||
-        throw(ArgumentError("$name outcomes ($(length(x))) and probabilities " *
-                            "($(length(p))) must have the same length"))
+        throw(
+        ArgumentError(
+            "$name outcomes ($(length(x))) and probabilities " *
+                "($(length(p))) must have the same length"
+        )
+    )
     all(isfinite, x) || throw(ArgumentError("$name outcomes must be finite"))
     all(v -> isfinite(v) && v >= 0, p) ||
         throw(ArgumentError("$name probabilities must be finite and nonnegative"))
@@ -23,12 +27,14 @@ function _check_lottery(x::AbstractVector{<:Real}, p::AbstractVector{<:Real}, na
 end
 
 # Sorted distinct support `t` and CDF values `Fx, Fy` of two discrete lotteries.
-function _joint_cdfs(x::AbstractVector{<:Real}, px::AbstractVector{<:Real},
-                     y::AbstractVector{<:Real}, py::AbstractVector{<:Real})
+function _joint_cdfs(
+        x::AbstractVector{<:Real}, px::AbstractVector{<:Real},
+        y::AbstractVector{<:Real}, py::AbstractVector{<:Real}
+    )
     TX = promote_type(eltype(x), eltype(y))
     TP = promote_type(eltype(px), eltype(py))
-    mx = Dict{TX,TP}()
-    my = Dict{TX,TP}()
+    mx = Dict{TX, TP}()
+    my = Dict{TX, TP}()
     for i in eachindex(x)
         v = TX(x[i])
         mx[v] = get(mx, v, zero(TP)) + TP(px[i])
@@ -53,10 +59,10 @@ function _joint_cdfs(x::AbstractVector{<:Real}, px::AbstractVector{<:Real},
     return support, Fx, Fy
 end
 
-function _fsd_check(x, px, y, py; strict::Bool=true, atol::Real=0)
+function _fsd_check(x, px, y, py; strict::Bool = true, atol::Real = 0)
     _, Fx, Fy = _joint_cdfs(x, px, y, py)
     tol = _is_exact(eltype(Fx)) ? zero(eltype(Fx)) :
-          max(float(atol), sqrt(eps(float(eltype(Fx)))))
+        max(float(atol), sqrt(eps(float(eltype(Fx)))))
     all_le = true
     any_lt = false
     for k in eachindex(Fx)
@@ -71,7 +77,7 @@ function _fsd_check(x, px, y, py; strict::Bool=true, atol::Real=0)
     return all_le && (!strict || any_lt)
 end
 
-function _ssd_check(x, px, y, py; strict::Bool=true, atol::Real=0)
+function _ssd_check(x, px, y, py; strict::Bool = true, atol::Real = 0)
     support, Fx, Fy = _joint_cdfs(x, px, y, py)
     T = promote_type(eltype(support), eltype(Fx))
     M = length(support)
@@ -84,7 +90,7 @@ function _ssd_check(x, px, y, py; strict::Bool=true, atol::Real=0)
         Ix[k + 1] = Ix[k] + T(Fx[k]) * dt
         Iy[k + 1] = Iy[k] + T(Fy[k]) * dt
     end
-    scale = max(one(T), maximum(abs, Ix; init=zero(T)), maximum(abs, Iy; init=zero(T)))
+    scale = max(one(T), maximum(abs, Ix; init = zero(T)), maximum(abs, Iy; init = zero(T)))
     tol = _is_exact(T) ? zero(T) : max(float(atol), sqrt(eps(float(T))) * float(scale))
     all_le = true
     any_lt = false
@@ -100,7 +106,7 @@ function _ssd_check(x, px, y, py; strict::Bool=true, atol::Real=0)
     return all_le && (!strict || any_lt)
 end
 
-function _action_row(problem::DecisionProblem, action::Union{Symbol,AbstractString})
+function _action_row(problem::DecisionProblem, action::Union{Symbol, AbstractString})
     a = Symbol(action)
     idx = findfirst(==(a), problem.payoff.actions)
     idx === nothing &&
@@ -118,20 +124,26 @@ Whether lottery `(x, px)` **first-order stochastically dominates** `(y, py)`:
 function prefers `x` to `y` (Lean `expected_le_of_fsd`; finite-support check backed by
 `fsd_iff_on_support` and `strictFSD_iff_on_support`). Exact for rational inputs.
 """
-function fsd_dominates(x::AbstractVector{<:Real}, px::AbstractVector{<:Real},
-                       y::AbstractVector{<:Real}, py::AbstractVector{<:Real};
-                       strict::Bool=true, atol::Real=0)
+function fsd_dominates(
+        x::AbstractVector{<:Real}, px::AbstractVector{<:Real},
+        y::AbstractVector{<:Real}, py::AbstractVector{<:Real};
+        strict::Bool = true, atol::Real = 0
+    )
     xv, pxv = _check_lottery(x, px, "first")
     yv, pyv = _check_lottery(y, py, "second")
     return _fsd_check(xv, pxv, yv, pyv; strict, atol)
 end
-function fsd_dominates(problem::DecisionProblem, a::Union{Symbol,AbstractString},
-                       b::Union{Symbol,AbstractString}; strict::Bool=true, atol::Real=0)
+function fsd_dominates(
+        problem::DecisionProblem, a::Union{Symbol, AbstractString},
+        b::Union{Symbol, AbstractString}; strict::Bool = true, atol::Real = 0
+    )
     p = _prior(problem, :fsd_dominates)
     ia = _action_row(problem, a)
     ib = _action_row(problem, b)
-    return _fsd_check(view(problem.payoff.Q, ia, :), p, view(problem.payoff.Q, ib, :), p;
-                      strict, atol)
+    return _fsd_check(
+        view(problem.payoff.Q, ia, :), p, view(problem.payoff.Q, ib, :), p;
+        strict, atol
+    )
 end
 
 """
@@ -145,20 +157,26 @@ concave utility, or equivalently every `CVaR(α)` for `α ∈ (0, 1]`) prefers `
 (Lean `expected_le_of_ssd`, `cvarObj_le_of_ssd`, `ssd_iff_on_support`,
 `strictSSD_iff_on_support`). Exact for rational inputs.
 """
-function ssd_dominates(x::AbstractVector{<:Real}, px::AbstractVector{<:Real},
-                       y::AbstractVector{<:Real}, py::AbstractVector{<:Real};
-                       strict::Bool=true, atol::Real=0)
+function ssd_dominates(
+        x::AbstractVector{<:Real}, px::AbstractVector{<:Real},
+        y::AbstractVector{<:Real}, py::AbstractVector{<:Real};
+        strict::Bool = true, atol::Real = 0
+    )
     xv, pxv = _check_lottery(x, px, "first")
     yv, pyv = _check_lottery(y, py, "second")
     return _ssd_check(xv, pxv, yv, pyv; strict, atol)
 end
-function ssd_dominates(problem::DecisionProblem, a::Union{Symbol,AbstractString},
-                       b::Union{Symbol,AbstractString}; strict::Bool=true, atol::Real=0)
+function ssd_dominates(
+        problem::DecisionProblem, a::Union{Symbol, AbstractString},
+        b::Union{Symbol, AbstractString}; strict::Bool = true, atol::Real = 0
+    )
     p = _prior(problem, :ssd_dominates)
     ia = _action_row(problem, a)
     ib = _action_row(problem, b)
-    return _ssd_check(view(problem.payoff.Q, ia, :), p, view(problem.payoff.Q, ib, :), p;
-                      strict, atol)
+    return _ssd_check(
+        view(problem.payoff.Q, ia, :), p, view(problem.payoff.Q, ib, :), p;
+        strict, atol
+    )
 end
 
 """
@@ -174,28 +192,34 @@ efficient set (non-dominated for risk-averse utilities).
 """
 struct StochasticDominance <: AbstractRule
     order::Int
-    function StochasticDominance(; order::Integer=1)
+    function StochasticDominance(; order::Integer = 1)
         order in (1, 2) ||
-            throw(ArgumentError("StochasticDominance order must be 1 (FSD) or 2 (SSD), " *
-                                "got $order"))
+            throw(
+            ArgumentError(
+                "StochasticDominance order must be 1 (FSD) or 2 (SSD), " *
+                    "got $order"
+            )
+        )
         return new(Int(order))
     end
 end
 
-function decide(problem::DecisionProblem, rule::StochasticDominance; atol::Real=0,
-                rtol::Union{Nothing,Real}=nothing)
+function decide(
+        problem::DecisionProblem, rule::StochasticDominance; atol::Real = 0,
+        rtol::Union{Nothing, Real} = nothing
+    )
     p = _prior(problem, :StochasticDominance)
     Q = _feasible_Q(problem)
     actions = feasible_actions(problem)
     na = size(Q, 1)
     checker = rule.order == 1 ? _fsd_check : _ssd_check
-    dominated_by = Dict{Symbol,Symbol}()
+    dominated_by = Dict{Symbol, Symbol}()
     kept = Int[]
     for a in 1:na
         dom = nothing
         for b in 1:na
             b == a && continue
-            if checker(view(Q, b, :), p, view(Q, a, :), p; strict=true, atol)
+            if checker(view(Q, b, :), p, view(Q, a, :), p; strict = true, atol)
                 dom = actions[b]
                 break
             end
@@ -206,8 +230,10 @@ function decide(problem::DecisionProblem, rule::StochasticDominance; atol::Real=
             dominated_by[actions[a]] = dom
         end
     end
-    return DecisionResult(rule, actions, nothing, actions[kept], :max,
-                          (; order=rule.order, dominated_by))
+    return DecisionResult(
+        rule, actions, nothing, actions[kept], :max,
+        (; order = rule.order, dominated_by)
+    )
 end
 
 # Info-gap decision theory (Ben-Haim 2006)
@@ -216,14 +242,16 @@ end
 # Exact worst-case expected utility over total-variation ball TV(p, p0) <= α, inverted to
 # find α̂ = sup { α ∈ [0, 1] : min_{TV(p, p0) <= α} q' p >= requirement }.
 function _tv_ball_robustness(q::AbstractVector, p0::AbstractVector, requirement::Real)
-    T = _div_type(promote_type(eltype(q), eltype(p0), typeof(requirement)),
-                  promote_type(eltype(q), Int))
+    T = _div_type(
+        promote_type(eltype(q), eltype(p0), typeof(requirement)),
+        promote_type(eltype(q), Int)
+    )
     nom = dot(q, p0)
     nom < requirement && return zero(T)
     qmin = minimum(q)
     qmin >= requirement && return one(T)
     # Moving mass δ from highest-payoff states to qmin lowers expectation by Σ δ_j (q_j - qmin).
-    order = sortperm(collect(q); rev=true)
+    order = sortperm(collect(q); rev = true)
     need = nom - requirement
     used = zero(T)
     for j in order
@@ -245,8 +273,10 @@ end
 # Exact best-case expected utility over total-variation ball TV(p, p0) <= α, inverted to
 # find β̂ = inf { α ∈ [0, 1] : max_{TV(p, p0) <= α} q' p >= windfall }.
 function _tv_ball_opportuneness(q::AbstractVector, p0::AbstractVector, windfall::Real)
-    T = _div_type(promote_type(eltype(q), eltype(p0), typeof(windfall)),
-                  promote_type(eltype(q), Int))
+    T = _div_type(
+        promote_type(eltype(q), eltype(p0), typeof(windfall)),
+        promote_type(eltype(q), Int)
+    )
     nom = dot(q, p0)
     nom >= windfall && return zero(T)
     qmax = maximum(q)
@@ -302,10 +332,12 @@ function info_gap_robustness(problem::DecisionProblem, requirement::Real)
     tol = _tolerance(vals, 0, _default_rtol(eltype(vals)))
     top = maximum(vals)
     chosen = actions[findall(>=(top - tol), vals)]
-    return (; actions, robustness=vals, chosen, requirement)
+    return (; actions, robustness = vals, chosen, requirement)
 end
-function info_gap_robustness(worst_at, actions, requirement::Real;
-                             max_horizon::Real=1.0, tol::Real=1e-9)
+function info_gap_robustness(
+        worst_at, actions, requirement::Real;
+        max_horizon::Real = 1.0, tol::Real = 1.0e-9
+    )
     isfinite(requirement) ||
         throw(ArgumentError("requirement must be finite, got $requirement"))
     (isfinite(max_horizon) && max_horizon > 0) ||
@@ -333,7 +365,7 @@ function info_gap_robustness(worst_at, actions, requirement::Real;
     t = _tolerance(vals, 0, _default_rtol(Float64))
     top = maximum(vals)
     chosen = acts[findall(>=(top - t), vals)]
-    return (; actions=acts, robustness=vals, chosen, requirement)
+    return (; actions = acts, robustness = vals, chosen, requirement)
 end
 
 """
@@ -367,10 +399,12 @@ function info_gap_opportuneness(problem::DecisionProblem, windfall::Real)
         bot = minimum(attainable)
         actions[[i for i in eachindex(vals) if vals[i] !== nothing && vals[i] <= bot + tol]]
     end
-    return (; actions, opportuneness=vals, chosen, windfall)
+    return (; actions, opportuneness = vals, chosen, windfall)
 end
-function info_gap_opportuneness(best_at, actions, windfall::Real;
-                                max_horizon::Real=1.0, tol::Real=1e-9)
+function info_gap_opportuneness(
+        best_at, actions, windfall::Real;
+        max_horizon::Real = 1.0, tol::Real = 1.0e-9
+    )
     isfinite(windfall) || throw(ArgumentError("windfall must be finite, got $windfall"))
     (isfinite(max_horizon) && max_horizon > 0) ||
         throw(ArgumentError("max_horizon must be positive and finite, got $max_horizon"))
@@ -379,7 +413,7 @@ function info_gap_opportuneness(best_at, actions, windfall::Real;
     acts = _labels(actions)
     isempty(acts) && throw(ArgumentError("actions cannot be empty"))
     H = Float64(max_horizon)
-    vals = Vector{Union{Nothing,Float64}}(undef, length(acts))
+    vals = Vector{Union{Nothing, Float64}}(undef, length(acts))
     for (idx, a) in enumerate(acts)
         if Float64(best_at(a, 0.0)) >= windfall
             vals[idx] = 0.0
@@ -407,17 +441,19 @@ function info_gap_opportuneness(best_at, actions, windfall::Real;
         bot = minimum(attainable)
         acts[[i for i in eachindex(vals) if vals[i] !== nothing && vals[i] <= bot + t]]
     end
-    return (; actions=acts, opportuneness=vals, chosen, windfall)
+    return (; actions = acts, opportuneness = vals, chosen, windfall)
 end
 
 # Scenario discovery: Patient Rule Induction Method (PRIM)
 # --------------------------------------------------------
 
-function _prim_box_record(cols::Vector{Vector{Float64}}, names::Vector{Symbol},
-                          full_lo::Vector{Float64}, full_hi::Vector{Float64},
-                          box_lo::Vector{Float64}, box_hi::Vector{Float64},
-                          in_box::BitVector, cases::BitVector, wf::Vector{Float64},
-                          total_case_mass::Float64)
+function _prim_box_record(
+        cols::Vector{Vector{Float64}}, names::Vector{Symbol},
+        full_lo::Vector{Float64}, full_hi::Vector{Float64},
+        box_lo::Vector{Float64}, box_hi::Vector{Float64},
+        in_box::BitVector, cases::BitVector, wf::Vector{Float64},
+        total_case_mass::Float64
+    )
     mass = 0.0
     case_mass = 0.0
     cnt = 0
@@ -431,15 +467,17 @@ function _prim_box_record(cols::Vector{Vector{Float64}}, names::Vector{Symbol},
     density = mass > 0.0 ? case_mass / mass : 0.0
     coverage = total_case_mass > 0.0 ? case_mass / total_case_mass : 0.0
     restricted = Symbol[]
-    bounds = Dict{Symbol,Tuple{Float64,Float64}}()
+    bounds = Dict{Symbol, Tuple{Float64, Float64}}()
     for j in eachindex(names)
         bounds[names[j]] = (box_lo[j], box_hi[j])
         if box_lo[j] > full_lo[j] || box_hi[j] < full_hi[j]
             push!(restricted, names[j])
         end
     end
-    return (; bounds, coverage, density, mass, count=cnt,
-            restricted_dimensions=restricted)
+    return (;
+        bounds, coverage, density, mass, count = cnt,
+        restricted_dimensions = restricted,
+    )
 end
 
 function _prim_weighted_quantile(vals::Vector{Float64}, ws::Vector{Float64}, q::Float64)
@@ -475,8 +513,10 @@ Returns `(; trajectory, frontier, base_rate, dimensions)`:
 - `base_rate`: overall weighted prevalence of `cases`;
 - `dimensions`: numeric parameter columns searched.
 """
-function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
-                    min_mass::Real=0.05, paste::Bool=true)
+function prim_boxes(
+        belief::SampleBelief, cases; peel_alpha::Real = 0.05,
+        min_mass::Real = 0.05, paste::Bool = true
+    )
     (isfinite(peel_alpha) && 0 < peel_alpha < 0.5) ||
         throw(ArgumentError("peel_alpha must lie in (0, 0.5), got $peel_alpha"))
     (isfinite(min_mass) && 0 < min_mass < 1) ||
@@ -516,13 +556,17 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
     box_lo = copy(full_lo)
     box_hi = copy(full_hi)
     in_box = trues(n)
-    total_case_mass = sum(wf[i] for i in 1:n if y[i]; init=0.0)
+    total_case_mass = sum(wf[i] for i in 1:n if y[i]; init = 0.0)
     base_rate = total_case_mass
 
     trajectory = NamedTuple[]
-    push!(trajectory,
-          _prim_box_record(cols, names, full_lo, full_hi, box_lo, box_hi, in_box, y, wf,
-                           total_case_mass))
+    push!(
+        trajectory,
+        _prim_box_record(
+            cols, names, full_lo, full_hi, box_lo, box_hi, in_box, y, wf,
+            total_case_mass
+        )
+    )
 
     cur_mass = 1.0
     # Peeling loop
@@ -547,12 +591,12 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
                     y[k] && (c1 += w)
                 end
             end
-            if m1 > 0.0 && m1 < cur_mass - 1e-12 && m1 >= min_mass * 0.5
+            if m1 > 0.0 && m1 < cur_mass - 1.0e-12 && m1 >= min_mass * 0.5
                 dens1 = c1 / m1
-                if dens1 > best_dens + 1e-12 ||
-                   (abs(dens1 - best_dens) <= 1e-12 && m1 > best_mass)
+                if dens1 > best_dens + 1.0e-12 ||
+                        (abs(dens1 - best_dens) <= 1.0e-12 && m1 > best_mass)
                     best_dens, best_mass, best_j, best_side, best_cut = dens1, m1, j, 1,
-                                                                        q_lo
+                        q_lo
                 end
             end
             # Candidate 2: lower upper bound by peeling top `peel_alpha`.
@@ -565,12 +609,12 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
                     y[k] && (c2 += w)
                 end
             end
-            if m2 > 0.0 && m2 < cur_mass - 1e-12 && m2 >= min_mass * 0.5
+            if m2 > 0.0 && m2 < cur_mass - 1.0e-12 && m2 >= min_mass * 0.5
                 dens2 = c2 / m2
-                if dens2 > best_dens + 1e-12 ||
-                   (abs(dens2 - best_dens) <= 1e-12 && m2 > best_mass)
+                if dens2 > best_dens + 1.0e-12 ||
+                        (abs(dens2 - best_dens) <= 1.0e-12 && m2 > best_mass)
                     best_dens, best_mass, best_j, best_side, best_cut = dens2, m2, j, 2,
-                                                                        q_hi
+                        q_hi
                 end
             end
         end
@@ -586,8 +630,10 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
                 cols[best_j][k] >= best_cut && (in_box[k] = false)
             end
         end
-        rec = _prim_box_record(cols, names, full_lo, full_hi, box_lo, box_hi, in_box, y, wf,
-                               total_case_mass)
+        rec = _prim_box_record(
+            cols, names, full_lo, full_hi, box_lo, box_hi, in_box, y, wf,
+            total_case_mass
+        )
         cur_mass = rec.mass
         cur_mass < min_mass && break
         push!(trajectory, rec)
@@ -620,8 +666,10 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
                         ok && push!(outside, k)
                     end
                     if !isempty(outside)
-                        q_cut = _prim_weighted_quantile(cols[j][outside], wf[outside],
-                                                        1.0 - Float64(peel_alpha))
+                        q_cut = _prim_weighted_quantile(
+                            cols[j][outside], wf[outside],
+                            1.0 - Float64(peel_alpha)
+                        )
                         m_add, c_add = 0.0, 0.0
                         for k in outside
                             if cols[j][k] >= q_cut
@@ -631,10 +679,10 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
                         end
                         if m_add > 0.0
                             new_dens = (cur_rec.density * cur_rec.mass + c_add) /
-                                       (cur_rec.mass + m_add)
-                            if new_dens > best_dens + 1e-12
+                                (cur_rec.mass + m_add)
+                            if new_dens > best_dens + 1.0e-12
                                 best_dens, best_j, best_side, best_cut = new_dens, j, 1,
-                                                                         q_cut
+                                    q_cut
                             end
                         end
                     end
@@ -656,8 +704,10 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
                         ok && push!(outside, k)
                     end
                     if !isempty(outside)
-                        q_cut = _prim_weighted_quantile(cols[j][outside], wf[outside],
-                                                        Float64(peel_alpha))
+                        q_cut = _prim_weighted_quantile(
+                            cols[j][outside], wf[outside],
+                            Float64(peel_alpha)
+                        )
                         m_add, c_add = 0.0, 0.0
                         for k in outside
                             if cols[j][k] <= q_cut
@@ -667,10 +717,10 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
                         end
                         if m_add > 0.0
                             new_dens = (cur_rec.density * cur_rec.mass + c_add) /
-                                       (cur_rec.mass + m_add)
-                            if new_dens > best_dens + 1e-12
+                                (cur_rec.mass + m_add)
+                            if new_dens > best_dens + 1.0e-12
                                 best_dens, best_j, best_side, best_cut = new_dens, j, 2,
-                                                                         q_cut
+                                    q_cut
                             end
                         end
                     end
@@ -685,8 +735,10 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
             for k in 1:n
                 in_box[k] = all(r -> box_lo[r] <= cols[r][k] <= box_hi[r], 1:d)
             end
-            cur_rec = _prim_box_record(cols, names, full_lo, full_hi, box_lo, box_hi,
-                                       in_box, y, wf, total_case_mass)
+            cur_rec = _prim_box_record(
+                cols, names, full_lo, full_hi, box_lo, box_hi,
+                in_box, y, wf, total_case_mass
+            )
             push!(trajectory, cur_rec)
         end
     end
@@ -697,21 +749,25 @@ function prim_boxes(belief::SampleBelief, cases; peel_alpha::Real=0.05,
         dominated = false
         for (j, o) in enumerate(trajectory)
             j == i && continue
-            if o.coverage >= b.coverage - 1e-12 && o.density >= b.density - 1e-12 &&
-               (o.coverage > b.coverage + 1e-12 || o.density > b.density + 1e-12)
+            if o.coverage >= b.coverage - 1.0e-12 && o.density >= b.density - 1.0e-12 &&
+                    (o.coverage > b.coverage + 1.0e-12 || o.density > b.density + 1.0e-12)
                 dominated = true
                 break
             end
         end
         dominated || push!(frontier, b)
     end
-    sort!(frontier; by=b -> (-b.coverage, -b.density))
-    return (; trajectory, frontier, base_rate, dimensions=names)
+    sort!(frontier; by = b -> (-b.coverage, -b.density))
+    return (; trajectory, frontier, base_rate, dimensions = names)
 end
 
 function prim_boxes(problem::DecisionProblem, cases; kw...)
     problem.belief isa SampleBelief ||
-        throw(BeliefFormError(:prim_boxes, nameof(typeof(problem.belief)),
-                              "prim_boxes requires a SampleBelief"))
+        throw(
+        BeliefFormError(
+            :prim_boxes, nameof(typeof(problem.belief)),
+            "prim_boxes requires a SampleBelief"
+        )
+    )
     return prim_boxes(problem.belief, cases; kw...)
 end

@@ -5,7 +5,7 @@
 
 @testset "influence-diagram bridge" begin
     @test Base.get_extension(DecisionAnalysis, :DecisionAnalysisInfluenceDiagramsExt) ===
-          nothing
+        nothing
     err = try
         normal_form(:not_a_diagram)
     catch e
@@ -15,11 +15,13 @@
     @test occursin("using InfluenceDiagrams", sprint(showerror, err))
     # A collection of networks belongs to the other bridge, which is not loaded either.
     @test Base.get_extension(DecisionAnalysis, :DecisionAnalysisBayesianNetworksExt) ===
-          nothing
-    @test Base.get_extension(DecisionAnalysis,
-                             :DecisionAnalysisBayesianNetworkInferenceExt) === nothing
+        nothing
+    @test Base.get_extension(
+        DecisionAnalysis,
+        :DecisionAnalysisBayesianNetworkInferenceExt
+    ) === nothing
     networks = try
-        normal_form((; none=1, act=2); states=:X, outcome=:Y => [0, 1])
+        normal_form((; none = 1, act = 2); states = :X, outcome = :Y => [0, 1])
     catch e
         e
     end
@@ -35,8 +37,10 @@
         script = joinpath(project, "runtests.jl")
         julia = Base.julia_cmd()
         setup = "using Pkg; Pkg.instantiate()"
-        env = filter(p -> !startswith(first(p), "JULIA_LOAD_PATH") &&
-                          first(p) != "JULIA_PROJECT", collect(ENV))
+        env = filter(
+            p -> !startswith(first(p), "JULIA_LOAD_PATH") &&
+                first(p) != "JULIA_PROJECT", collect(ENV)
+        )
         run_in(cmd) = success(pipeline(setenv(cmd, env); stdout, stderr))
         @test run_in(`$julia --project=$project -e $setup`)
         @test run_in(`$julia --project=$project $script`)

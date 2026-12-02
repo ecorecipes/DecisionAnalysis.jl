@@ -35,7 +35,7 @@ end
 
 function oracle_evpi(Q, p)
     return sum(p[t] * maximum(Q[a, t] for a in axes(Q, 1)) for t in axes(Q, 2)) -
-           maximum(oracle_expected_utility(Q, p))
+        maximum(oracle_expected_utility(Q, p))
 end
 
 # Posterior form: Σ_z P(z) max_a E[Q[a, ·] | z], skipping signals of probability zero.
@@ -78,8 +78,10 @@ function random_stochastic(rng, ::Type{T}, nrow, ncol) where {T}
 end
 
 function exact_problem(rng, m, n)
-    return DecisionProblem(random_payoff_table(rng, m, n; T=BigRat),
-                           random_belief(rng, n; T=BigRat))
+    return DecisionProblem(
+        random_payoff_table(rng, m, n; T = BigRat),
+        random_belief(rng, n; T = BigRat)
+    )
 end
 
 # Oracles for the sample-based layer, written from the definitions with explicit loops.
@@ -120,8 +122,10 @@ function voi_normal_sample(rng, n)
     p1 = 1 .+ randn(rng, n)
     p2 = 2 .* randn(rng, n)
     Q = permutedims(hcat(zeros(n), p1 .- p2))
-    return DecisionProblem(PayoffTable(Q; actions=[:reference, :new]),
-                           SampleBelief((; p1, p2)))
+    return DecisionProblem(
+        PayoffTable(Q; actions = [:reference, :new]),
+        SampleBelief((; p1, p2))
+    )
 end
 
 # Upper envelope of lines by brute force on a grid of exact points.

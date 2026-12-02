@@ -48,19 +48,31 @@ end
         @test aggregate(BestCase(), scen) == [0, -20, -48]
         @test aggregate(Laplace(), scen) == [-5, -20, -48]
         for agg in
-            (Expectation(), LowerExpectation(), UpperExpectation(), AlphaMaxmin(0.5),
-             CVaR(0.5), Quantile(0.5))
+            (
+                Expectation(), LowerExpectation(), UpperExpectation(), AlphaMaxmin(0.5),
+                CVaR(0.5), Quantile(0.5),
+            )
             @test_throws BeliefFormError aggregate(agg, scen)
         end
         point = DecisionProblem(t, PointBelief(:high))
-        for agg in (Expectation(), WorstCase(), BestCase(), Laplace(), Hurwicz(1 // 4),
-                    LowerExpectation(), UpperExpectation(), CVaR(0.5), Quantile(0.5))
+        for agg in (
+                Expectation(), WorstCase(), BestCase(), Laplace(), Hurwicz(1 // 4),
+                LowerExpectation(), UpperExpectation(), CVaR(0.5), Quantile(0.5),
+            )
             @test aggregate(agg, point) == [-60, -25, -48]
         end
-        credal = DecisionProblem(t,
-                                 CredalSet(t.states,
-                                           [p, [7 // 20, 3 // 10, 1 // 4,
-                                                1 // 10]]))
+        credal = DecisionProblem(
+            t,
+            CredalSet(
+                t.states,
+                [
+                    p, [
+                        7 // 20, 3 // 10, 1 // 4,
+                        1 // 10,
+                    ],
+                ]
+            )
+        )
         @test_throws BeliefFormError aggregate(Expectation(), credal)
         @test_throws BeliefFormError aggregate(CVaR(0.5), credal)
         # State-wise aggregators see every state of the table under a credal set.
@@ -87,20 +99,22 @@ end
             α = rand(rng, 1:20) // 20
             @test aggregate(CVaR(α), prob) == [oracle_cvar(Q[a, :], q, α) for a in 1:m]
             @test aggregate(Quantile(α), prob) ==
-                  [oracle_quantile(Q[a, :], q, α) for a in 1:m]
+                [oracle_quantile(Q[a, :], q, α) for a in 1:m]
             @test aggregate(Hurwicz(α), prob) ==
-                  [α * maximum(Q[a, :]) + (1 - α) * minimum(Q[a, :]) for a in 1:m]
+                [α * maximum(Q[a, :]) + (1 - α) * minimum(Q[a, :]) for a in 1:m]
             # CVaR lies between the worst case and the mean and rises with α.
             cvar = aggregate(CVaR(α), prob)
-            @test all(aggregate(WorstCase(), prob) .<= cvar .<=
-                      aggregate(Expectation(), prob))
+            @test all(
+                aggregate(WorstCase(), prob) .<= cvar .<=
+                    aggregate(Expectation(), prob)
+            )
             @test all(aggregate(CVaR(α / 2), prob) .<= cvar)
             # The same in floating point.
             fprob = DecisionProblem(PayoffTable(Float64.(Q)), Float64.(q))
             @test aggregate(CVaR(Float64(α)), fprob) ≈ Float64.(cvar)
             @test aggregate(Expectation(), fprob) ≈ Float64.(aggregate(Expectation(), prob))
             # Prior-set aggregators against a loop over the points.
-            cs = random_credal_set(rng, n, rand(rng, 1:4); T=BigRat)
+            cs = random_credal_set(rng, n, rand(rng, 1:4); T = BigRat)
             cprob = DecisionProblem(prob.payoff, cs)
             E = [oracle_expected_utility(Q, pt) for pt in extreme_points(cs)]
             lower = [minimum(e[a] for e in E) for a in 1:m]

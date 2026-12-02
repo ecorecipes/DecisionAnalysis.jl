@@ -16,11 +16,11 @@
 
 # Clamp tiny floating-point roundoff below zero on single-prior quantities that are
 # theoretically nonnegative. Exact (Integer / Rational) values pass through untouched.
-function _clamp_nonneg_float(val, scale; extra_tol=0.0)
+function _clamp_nonneg_float(val, scale; extra_tol = 0.0)
     _is_exact(typeof(val)) && return val
     if val isa AbstractFloat
-        tol = max(64 * eps(typeof(val)), 1e-12, extra_tol) *
-              max(one(val), abs(float(scale)))
+        tol = max(64 * eps(typeof(val)), 1.0e-12, extra_tol) *
+            max(one(val), abs(float(scale)))
         if (val < zero(val) && -tol <= val) || (iszero(val) && signbit(val))
             return zero(val)
         end
@@ -100,7 +100,7 @@ function evsi(problem::DecisionProblem, experiment::Experiment)
     val = informed - v0
     _is_exact(typeof(val)) && return val
     scale = max(abs(informed), abs(v0), maximum(abs, _feasible_Q(problem)))
-    return _clamp_nonneg_float(val, scale; extra_tol=1e-7)
+    return _clamp_nonneg_float(val, scale; extra_tol = 1.0e-7)
 end
 
 """
@@ -137,15 +137,17 @@ julia> information_can_change_decision(p, Experiment([1//2 1//2; 1//2 1//2]))
 false
 ```
 """
-function information_can_change_decision(problem::DecisionProblem, experiment::Experiment;
-                                         atol::Real=0,
-                                         rtol::Union{Nothing,Real}=nothing)
+function information_can_change_decision(
+        problem::DecisionProblem, experiment::Experiment;
+        atol::Real = 0,
+        rtol::Union{Nothing, Real} = nothing
+    )
     _check_states(experiment, problem.payoff.states, "payoff table")
     p = _prior(problem, :information_can_change_decision)
     Q = _feasible_Q(problem)
     L = experiment.likelihood
     rtol_eff = rtol === nothing ?
-               _default_rtol(promote_type(eltype(Q), eltype(p), eltype(L))) : rtol
+        _default_rtol(promote_type(eltype(Q), eltype(p), eltype(L))) : rtol
     always_best = trues(size(Q, 1))
     for z in axes(L, 1)
         joint = p .* view(L, z, :)
@@ -196,7 +198,7 @@ end
 # The columns of each cell of a partition of the states, cells in order of first
 # appearance: one pass, where a `findall` for each cell would be quadratic.
 function _cell_columns(partition::AbstractVector)
-    place = Dict{eltype(partition),Int}()
+    place = Dict{eltype(partition), Int}()
     columns = Vector{Int}[]
     for (j, cell) in enumerate(partition)
         k = get!(place, cell) do
@@ -233,12 +235,18 @@ julia> evppi(p, [:mild, :mild, :severe, :severe])
 function evppi(problem::DecisionProblem, partition::AbstractVector)
     n = size(problem.payoff, 2)
     length(partition) == n ||
-        throw(ArgumentError("the partition has $(length(partition)) entries for the " *
-                            "$n states of the payoff table"))
+        throw(
+        ArgumentError(
+            "the partition has $(length(partition)) entries for the " *
+                "$n states of the payoff table"
+        )
+    )
     p = _prior(problem, :evppi)
     Q = _feasible_Q(problem)
-    informed = sum(cols -> maximum(view(Q, :, cols) * view(p, cols)),
-                   _cell_columns(partition))
+    informed = sum(
+        cols -> maximum(view(Q, :, cols) * view(p, cols)),
+        _cell_columns(partition)
+    )
     v0 = maximum(Q * p)
     val = informed - v0
     _is_exact(typeof(val)) && return val
@@ -277,8 +285,12 @@ function hypothesis_partition(states::AbstractVector, hypothesis)
     h in labels ||
         throw(ArgumentError("the hypothesis $(repr(h)) is not one of the states $labels"))
     h === :other &&
-        throw(ArgumentError("a state named :other cannot be the hypothesis, because " *
-                            ":other labels the cell of the remaining states"))
+        throw(
+        ArgumentError(
+            "a state named :other cannot be the hypothesis, because " *
+                ":other labels the cell of the remaining states"
+        )
+    )
     return Symbol[s === h ? h : :other for s in labels]
 end
 function hypothesis_partition(problem::DecisionProblem, hypothesis)
@@ -326,16 +338,26 @@ julia> r.value, r.chosen, r.act_now, r.gain
 (-5//1, [:a], -11//2, 1//2)
 ```
 """
-function two_stage_value(problem::DecisionProblem, first_stage::AbstractVector;
-                         partition::Union{Nothing,AbstractVector}=nothing)
+function two_stage_value(
+        problem::DecisionProblem, first_stage::AbstractVector;
+        partition::Union{Nothing, AbstractVector} = nothing
+    )
     m, n = size(problem.payoff)
     length(first_stage) == m ||
-        throw(ArgumentError("first_stage has $(length(first_stage)) entries for the " *
-                            "$m actions of the payoff table"))
+        throw(
+        ArgumentError(
+            "first_stage has $(length(first_stage)) entries for the " *
+                "$m actions of the payoff table"
+        )
+    )
     cells = partition === nothing ? collect(1:n) : partition
     length(cells) == n ||
-        throw(ArgumentError("the partition has $(length(cells)) entries for the " *
-                            "$n states of the payoff table"))
+        throw(
+        ArgumentError(
+            "the partition has $(length(cells)) entries for the " *
+                "$n states of the payoff table"
+        )
+    )
     p = _prior(problem, :two_stage_value)
     Q = problem.payoff.Q
     stages = unique(first_stage[problem.feasible])
@@ -349,11 +371,17 @@ function two_stage_value(problem::DecisionProblem, first_stage::AbstractVector;
     act_now = maximum(_feasible_Q(problem) * p)
     raw_gain = value - act_now
     gain = _is_exact(typeof(raw_gain)) ? raw_gain :
-           _clamp_nonneg_float(raw_gain,
-                               max(abs(value), abs(act_now),
-                                   maximum(abs, _feasible_Q(problem))))
-    return (; value, first_stages=stages, values,
-            chosen=stages[values .>= value - tol], act_now, gain)
+        _clamp_nonneg_float(
+            raw_gain,
+            max(
+                abs(value), abs(act_now),
+                maximum(abs, _feasible_Q(problem))
+            )
+        )
+    return (;
+        value, first_stages = stages, values,
+        chosen = stages[values .>= value - tol], act_now, gain,
+    )
 end
 
 # Helper to parse an implementation probability distribution over feasible actions.
@@ -401,7 +429,7 @@ adoption `implementation` (probabilities across feasible actions, as a vector or
 Exact in, exact out on rationals (Lean `evmiEnsemble_nonneg`, `evmiEnsemble_eq_zero_iff`,
 `evmiPair_nonneg`, `evmiPair_eq_zero_iff`). Needs a single prior.
 """
-function evim(problem::DecisionProblem; implementation, target=nothing)
+function evim(problem::DecisionProblem; implementation, target = nothing)
     p = _prior(problem, :evim)
     eu = _feasible_Q(problem) * p
     π0 = _implementation_weights(problem, implementation, "implementation")
@@ -410,22 +438,28 @@ function evim(problem::DecisionProblem; implementation, target=nothing)
         opt_value = maximum(eu)
         raw = opt_value - current_value
         val = _is_exact(typeof(raw)) ? raw :
-              _clamp_nonneg_float(raw, max(abs(opt_value), abs(current_value)))
-        return (; value=val, current_value, target_value=opt_value,
-                implementation=π0)
+            _clamp_nonneg_float(raw, max(abs(opt_value), abs(current_value)))
+        return (;
+            value = val, current_value, target_value = opt_value,
+            implementation = π0,
+        )
     end
     π1 = _implementation_weights(problem, target, "target")
     target_value = dot(π1, eu)
-    return (; value=target_value - current_value, current_value, target_value,
-            implementation=π0, target=π1)
+    return (;
+        value = target_value - current_value, current_value, target_value,
+        implementation = π0, target = π1,
+    )
 end
 function evim(problem::DecisionProblem, experiment::Experiment; implementation)
     base = evim(problem; implementation)
     evsi_val = evsi(problem, experiment)
-    return (; value=base.value + evsi_val, evim=base.value, evsi=evsi_val,
-            current_value=base.current_value,
-            informed_value=base.target_value + evsi_val,
-            implementation=base.implementation)
+    return (;
+        value = base.value + evsi_val, evim = base.value, evsi = evsi_val,
+        current_value = base.current_value,
+        informed_value = base.target_value + evsi_val,
+        implementation = base.implementation,
+    )
 end
 
 """
@@ -448,14 +482,20 @@ The **expected value of model improvement** (structural uncertainty):
 Exact in, exact out on rationals (Lean `evmiEnsemble_nonneg`, `evmiEnsemble_eq_zero_iff`,
 `evmiPair_nonneg`, `evmiPair_eq_zero_iff`).
 """
-function evmi(problems::AbstractVector{<:DecisionProblem},
-              weights::Union{Nothing,AbstractVector{<:Real}}=nothing)
+function evmi(
+        problems::AbstractVector{<:DecisionProblem},
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
     isempty(problems) && throw(ArgumentError("evmi needs at least one model problem"))
     actions = feasible_actions(first(problems))
     for pr in problems
         feasible_actions(pr) == actions ||
-            throw(LabelMismatchError("feasible actions of rival models", actions,
-                                     feasible_actions(pr)))
+            throw(
+            LabelMismatchError(
+                "feasible actions of rival models", actions,
+                feasible_actions(pr)
+            )
+        )
     end
     K = length(problems)
     w = weights === nothing ? fill(1 // K, K) : _normalise_weights(collect(weights))
@@ -468,23 +508,31 @@ function evmi(problems::AbstractVector{<:DecisionProblem},
     v_avg = maximum(avg)
     chosen_without = actions[findall(>=(v_avg - tol_avg), avg)]
     model_vals = [maximum(c) for c in E_cols]
-    chosen_per_model = [begin
-                            t = _tolerance(c, 0, _default_rtol(eltype(c)))
-                            actions[findall(>=(maximum(c) - t), c)]
-                        end
-                        for c in E_cols]
+    chosen_per_model = [
+        begin
+            t = _tolerance(c, 0, _default_rtol(eltype(c)))
+            actions[findall(>=(maximum(c) - t), c)]
+        end
+            for c in E_cols
+    ]
     v_informed = dot(w, model_vals)
     raw = v_informed - v_avg
     val = _is_exact(typeof(raw)) ? raw :
-          _clamp_nonneg_float(raw, max(abs(v_informed), abs(v_avg), maximum(abs, E)))
-    return (; value=val, act_now_value=v_avg, informed_value=v_informed,
-            model_values=model_vals, chosen_without, chosen_per_model, weights=w)
+        _clamp_nonneg_float(raw, max(abs(v_informed), abs(v_avg), maximum(abs, E)))
+    return (;
+        value = val, act_now_value = v_avg, informed_value = v_informed,
+        model_values = model_vals, chosen_without, chosen_per_model, weights = w,
+    )
 end
 function evmi(approximate::DecisionProblem, truth::DecisionProblem)
     actions = feasible_actions(approximate)
     actions == feasible_actions(truth) ||
-        throw(LabelMismatchError("feasible actions of approximate and truth problems",
-                                 actions, feasible_actions(truth)))
+        throw(
+        LabelMismatchError(
+            "feasible actions of approximate and truth problems",
+            actions, feasible_actions(truth)
+        )
+    )
     eu_approx = aggregate(Expectation(), approximate)
     eu_truth = aggregate(Expectation(), truth)
     t_a = _tolerance(eu_approx, 0, _default_rtol(eltype(eu_approx)))
@@ -494,10 +542,12 @@ function evmi(approximate::DecisionProblem, truth::DecisionProblem)
     chosen_truth = actions[findall(>=(best_truth - t_t), eu_truth)]
     raw = best_truth - eu_truth[a_approx]
     val = _is_exact(typeof(raw)) ? raw :
-          _clamp_nonneg_float(raw, max(abs(best_truth), abs(eu_truth[a_approx])))
-    return (; value=val,
-            approximate_action=actions[a_approx], truth_actions=chosen_truth,
-            value_under_approximate_choice=eu_truth[a_approx], optimal_value=best_truth)
+        _clamp_nonneg_float(raw, max(abs(best_truth), abs(eu_truth[a_approx])))
+    return (;
+        value = val,
+        approximate_action = actions[a_approx], truth_actions = chosen_truth,
+        value_under_approximate_choice = eu_truth[a_approx], optimal_value = best_truth,
+    )
 end
 
 """
@@ -514,7 +564,7 @@ risk-averse utility of wealth, for example) the cost belongs in the outcome, as 
 of each payoff of a larger problem that has "run the experiment" among its actions,
 and this function does not apply.
 """
-function enbs(problem::DecisionProblem, experiment::Experiment; population::Real=1)
+function enbs(problem::DecisionProblem, experiment::Experiment; population::Real = 1)
     population >= 0 ||
         throw(ArgumentError("the population must be nonnegative, got $population"))
     return population * evsi(problem, experiment) - experiment.cost
@@ -550,7 +600,7 @@ apart. Fields:
   interior prior, not a generating point. It need not be unique. `nothing` for
   `:evsi`.
 """
-struct RobustVOI{R<:AbstractRule,T,E,P}
+struct RobustVOI{R <: AbstractRule, T, E, P}
     quantity::Symbol
     rule::R
     act_now::T
@@ -565,39 +615,55 @@ end
 # The parts of a rule that a rule-specific robust value can use.
 function _prior_rule(rule::AbstractRule, operation::Symbol)
     ok = rule isa DecisionRule && rule.selector isa Optimize &&
-         rule.metric.transform isa IdentityTransform &&
-         rule.metric.scenarios === nothing &&
-         rule.metric.summary isa
-         Union{Expectation,LowerExpectation,UpperExpectation,AlphaMaxmin}
+        rule.metric.transform isa IdentityTransform &&
+        rule.metric.scenarios === nothing &&
+        rule.metric.summary isa
+        Union{Expectation, LowerExpectation, UpperExpectation, AlphaMaxmin}
     ok ||
-        throw(ArgumentError("$operation needs a rule that maximises an aggregate of " *
-                            "utilities over priors, such as GammaMaximin() or " *
-                            "DecisionRule(AlphaMaxmin(α)); got $(_rule_name(rule))"))
+        throw(
+        ArgumentError(
+            "$operation needs a rule that maximises an aggregate of " *
+                "utilities over priors, such as GammaMaximin() or " *
+                "DecisionRule(AlphaMaxmin(α)); got $(_rule_name(rule))"
+        )
+    )
     return rule.metric.summary
 end
 
 function _credal_view(problem::DecisionProblem, operation::Symbol)
     v = _view(problem)
     v.priors === nothing &&
-        throw(BeliefFormError(operation, v.form,
-                              "a scenario set carries no probabilities; supply a " *
-                              "CredalSet"))
-    v.form === :PointBelief && return _View(_feasible_Q(problem),
-                 [_prior(problem, operation)], v.form)
+        throw(
+        BeliefFormError(
+            operation, v.form,
+            "a scenario set carries no probabilities; supply a " *
+                "CredalSet"
+        )
+    )
+    v.form === :PointBelief && return _View(
+        _feasible_Q(problem),
+        [_prior(problem, operation)], v.form
+    )
     return v
 end
 
 # Largest single-prior EVPI over the convex hull of the priors, by the programme of
 # `evpi_envelope_model`, with the weights on the generating points that attain it.
-function _evpi_upper(E::AbstractMatrix, perfect::AbstractVector; optimizer=nothing,
-                     rounding_tol=_ROUNDING_TOLS)
+function _evpi_upper(
+        E::AbstractMatrix, perfect::AbstractVector; optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     T = promote_type(eltype(E), eltype(perfect))
     sol = solve_program(_evpi_envelope_program(E, perfect); optimizer, rounding_tol)
     sol.status === :optimal || throw(LinearProgramError(:evpi_envelope, sol.status))
     _is_exact(T) && !sol.exact &&
-        throw(ExactVerificationError(:evpi_envelope,
-                                     "the rounded solution of the floating-point " *
-                                     "optimiser is not certified optimal"))
+        throw(
+        ExactVerificationError(
+            :evpi_envelope,
+            "the rounded solution of the floating-point " *
+                "optimiser is not certified optimal"
+        )
+    )
     return _from_big(T, sol.objective), sol.values.λ
 end
 
@@ -629,8 +695,10 @@ optimiser on an exact problem the optimum must be certified exactly, or
 A [`FiniteBelief`](@ref) is treated as a one-point credal set; every number then
 equals [`evpi`](@ref).
 """
-function robust_evpi(problem::DecisionProblem; rule::AbstractRule=GammaMaximin(),
-                     optimizer=nothing, rounding_tol=_ROUNDING_TOLS)
+function robust_evpi(
+        problem::DecisionProblem; rule::AbstractRule = GammaMaximin(),
+        optimizer = nothing, rounding_tol = _ROUNDING_TOLS
+    )
     agg = _prior_rule(rule, :robust_evpi)
     v = _credal_view(problem, :robust_evpi)
     Q = v.Q
@@ -640,21 +708,27 @@ function robust_evpi(problem::DecisionProblem; rule::AbstractRule=GammaMaximin()
     E = _expectations(Q, v.priors)
     perfect = [dot(q, best) for q in v.priors]
     max_Q = maximum(abs, Q)
-    members = [begin
-                   ek = maximum(view(E, :, k))
-                   raw = perfect[k] - ek
-                   _is_exact(typeof(raw)) ? raw :
-                   _clamp_nonneg_float(raw, max(abs(perfect[k]), abs(ek), max_Q))
-               end
-               for k in eachindex(perfect)]
+    members = [
+        begin
+            ek = maximum(view(E, :, k))
+            raw = perfect[k] - ek
+            _is_exact(typeof(raw)) ? raw :
+                _clamp_nonneg_float(raw, max(abs(perfect[k]), abs(ek), max_Q))
+        end
+            for k in eachindex(perfect)
+    ]
     act_now, informed, least = promote(act_now, informed, minimum(members))
     most, λ = _evpi_upper(E, perfect; optimizer, rounding_tol)
     lower, upper = promote(least, most)
     P = eltype(first(v.priors))
-    upper_prior = [_from_big(P, sum(λ[k] * v.priors[k][j] for k in eachindex(λ)))
-                   for j in axes(Q, 2)]
-    return RobustVOI(:evpi, rule, act_now, informed, informed - act_now,
-                     collect(typeof(least), members), lower, upper, upper_prior)
+    upper_prior = [
+        _from_big(P, sum(λ[k] * v.priors[k][j] for k in eachindex(λ)))
+            for j in axes(Q, 2)
+    ]
+    return RobustVOI(
+        :evpi, rule, act_now, informed, informed - act_now,
+        collect(typeof(least), members), lower, upper, upper_prior
+    )
 end
 
 """
@@ -679,8 +753,10 @@ this decision-maker. Blackwell monotonicity is a statement about single priors.
 `members` holds the single-prior [`evsi`](@ref) at each generating point. `lower` and
 `upper` are `nothing`; see [`RobustVOI`](@ref).
 """
-function robust_evsi(problem::DecisionProblem, experiment::Experiment;
-                     rule::AbstractRule=GammaMaximin())
+function robust_evsi(
+        problem::DecisionProblem, experiment::Experiment;
+        rule::AbstractRule = GammaMaximin()
+    )
     agg = _prior_rule(rule, :robust_evsi)
     _check_states(experiment, problem.payoff.states, "payoff table")
     v = _credal_view(problem, :robust_evsi)
@@ -696,25 +772,35 @@ function robust_evsi(problem::DecisionProblem, experiment::Experiment;
         # A signal that no prior allows contributes nothing whatever is chosen.
         isempty(posteriors) && continue
         s = _aggregate(agg, Q, _View(Q, posteriors, :CredalSet))
-        a = first(_select(Optimize(), s, :max,
-                          _tolerance(s, 0, _default_rtol(tol_type))))
+        a = first(
+            _select(
+                Optimize(), s, :max,
+                _tolerance(s, 0, _default_rtol(tol_type))
+            )
+        )
         w .+= view(L, z, :) .* view(Q, a, :)
     end
     informed = only(_aggregate(agg, permutedims(w), v))
     E = _expectations(Q, v.priors)
     max_Q = maximum(abs, Q)
-    members = [begin
-                   inf_k = sum(maximum(Q * (q .* view(L, z, :))) for z in axes(L, 1))
-                   ek = maximum(view(E, :, k))
-                   raw = inf_k - ek
-                   _is_exact(typeof(raw)) ? raw :
-                   _clamp_nonneg_float(raw, max(abs(inf_k), abs(ek), max_Q);
-                                       extra_tol=1e-7)
-               end
-               for (k, q) in enumerate(v.priors)]
+    members = [
+        begin
+            inf_k = sum(maximum(Q * (q .* view(L, z, :))) for z in axes(L, 1))
+            ek = maximum(view(E, :, k))
+            raw = inf_k - ek
+            _is_exact(typeof(raw)) ? raw :
+                _clamp_nonneg_float(
+                    raw, max(abs(inf_k), abs(ek), max_Q);
+                    extra_tol = 1.0e-7
+                )
+        end
+            for (k, q) in enumerate(v.priors)
+    ]
     act_now, informed, m = promote(act_now, informed, first(members))
-    return RobustVOI(:evsi, rule, act_now, informed, informed - act_now,
-                     collect(typeof(m), members), nothing, nothing, nothing)
+    return RobustVOI(
+        :evsi, rule, act_now, informed, informed - act_now,
+        collect(typeof(m), members), nothing, nothing, nothing
+    )
 end
 
 # The bridge to influence diagrams
@@ -812,8 +898,12 @@ state must carry everything an observation says about the outcome.
 """
 function normal_form(model; kw...)
     # A collection of networks, or one: the other bridge.
-    networks = model isa Union{NamedTuple,AbstractDict,AbstractVector{<:Pair}} ||
-               nameof(typeof(model)) in (:BayesModel, :DynamicBayesModel)
-    return throw(MissingExtensionError(:normal_form,
-                                       networks ? :BayesianNetworks : :InfluenceDiagrams))
+    networks = model isa Union{NamedTuple, AbstractDict, AbstractVector{<:Pair}} ||
+        nameof(typeof(model)) in (:BayesModel, :DynamicBayesModel)
+    return throw(
+        MissingExtensionError(
+            :normal_form,
+            networks ? :BayesianNetworks : :InfluenceDiagrams
+        )
+    )
 end

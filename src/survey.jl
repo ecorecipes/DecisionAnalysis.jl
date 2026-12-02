@@ -9,16 +9,24 @@
 function _action_costs(problem::DecisionProblem, costs::AbstractVector{<:Real})
     n = length(problem.payoff.actions)
     length(costs) == n ||
-        throw(ArgumentError("action_costs has $(length(costs)) entries for the $n " *
-                            "actions of the payoff table"))
+        throw(
+        ArgumentError(
+            "action_costs has $(length(costs)) entries for the $n " *
+                "actions of the payoff table"
+        )
+    )
     return collect(costs)
 end
 function _action_costs(problem::DecisionProblem, costs)
     actions = problem.payoff.actions
     given = Dict(_named_items(costs, Real, "action costs"))
     for a in keys(given)
-        a in actions || throw(ArgumentError("action_costs names $a, which is not an " *
-                                            "action of the payoff table"))
+        a in actions || throw(
+            ArgumentError(
+                "action_costs names $a, which is not an " *
+                    "action of the payoff table"
+            )
+        )
     end
     for a in actions
         haskey(given, a) || throw(ArgumentError("action_costs has no cost for $a"))
@@ -27,16 +35,24 @@ function _action_costs(problem::DecisionProblem, costs)
 end
 
 function _imposed_policy(policy, signals::Vector{Symbol}, actions::Vector{Symbol})
-    given = Dict(name => Symbol(action)
-                 for (name, action) in
-                     _named_items(policy, Union{Symbol,AbstractString},
-                                  "actions of a policy"))
+    given = Dict(
+        name => Symbol(action)
+            for (name, action) in
+            _named_items(
+                policy, Union{Symbol, AbstractString},
+                "actions of a policy"
+            )
+    )
     return map(signals) do z
         haskey(given, z) || throw(ArgumentError("policy has no action for the signal $z"))
         a = findfirst(==(given[z]), actions)
         a === nothing &&
-            throw(ArgumentError("policy sends $z to $(given[z]), which is not a " *
-                                "feasible action"))
+            throw(
+            ArgumentError(
+                "policy sends $z to $(given[z]), which is not a " *
+                    "feasible action"
+            )
+        )
         return a
     end
 end
@@ -69,6 +85,7 @@ function _cost_effective_policy(G, K, survey_cost, base::Int)
         r > ratio || return current
         current, ratio = candidate, r
     end
+    return
 end
 
 """
@@ -135,8 +152,10 @@ julia> u.act_now.value, u.act_now.cost, u.survey.value, u.survey.cost
 (1//10, 5000, 7//100, 1100//1)
 ```
 """
-function survey_or_act(problem::DecisionProblem, experiment::Experiment; action_costs,
-                       survey_cost::Real, policy=nothing)
+function survey_or_act(
+        problem::DecisionProblem, experiment::Experiment; action_costs,
+        survey_cost::Real, policy = nothing
+    )
     _check_states(experiment, problem.payoff.states, "payoff table")
     p = _prior(problem, :survey_or_act)
     row = _baseline_row(problem, :survey_or_act)
@@ -146,18 +165,28 @@ function survey_or_act(problem::DecisionProblem, experiment::Experiment; action_
         throw(ArgumentError("survey_cost must be positive and finite, got $survey_cost"))
     all_costs = _action_costs(problem, action_costs)
     iszero(all_costs[row]) ||
-        throw(ArgumentError("the baseline $(problem.baseline) must cost zero: " *
-                            "action_costs are costs over and above no intervention"))
+        throw(
+        ArgumentError(
+            "the baseline $(problem.baseline) must cost zero: " *
+                "action_costs are costs over and above no intervention"
+        )
+    )
     rows = findall(problem.feasible)
     actions = problem.payoff.actions[rows]
     costs = all_costs[rows]
     base = findfirst(==(row), rows)
+    base === nothing &&
+        throw(ArgumentError("the baseline $(problem.baseline) is not a feasible action"))
     others = setdiff(eachindex(rows), base)
     isempty(others) &&
         throw(ArgumentError("no feasible action other than the baseline"))
     all(c -> isfinite(c) && c > 0, costs[others]) ||
-        throw(ArgumentError("every feasible action other than the baseline must have a " *
-                            "positive finite cost"))
+        throw(
+        ArgumentError(
+            "every feasible action other than the baseline must have a " *
+                "positive finite cost"
+        )
+    )
     L = experiment.likelihood
     gains = problem.payoff.Q[rows, :] .- problem.payoff.Q[row:row, :]
     # G[a, z]: the gain of action a jointly with signal z; K[a, z]: its expected cost.
@@ -167,39 +196,49 @@ function survey_or_act(problem::DecisionProblem, experiment::Experiment; action_
 
     now_values = gains * p
     a0 = others[argmax([_div(now_values[a], costs[a]) for a in others])]
-    act_now = (; action=actions[a0], value=now_values[a0], cost=costs[a0],
-               cost_effectiveness=_div(now_values[a0], costs[a0]))
+    act_now = (;
+        action = actions[a0], value = now_values[a0], cost = costs[a0],
+        cost_effectiveness = _div(now_values[a0], costs[a0]),
+    )
 
     chosen = policy === nothing ? _cost_effective_policy(G, K, survey_cost, base) :
-             _imposed_policy(policy, experiment.signals, actions)
+        _imposed_policy(policy, experiment.signals, actions)
     nz = length(pz)
     value = sum(G[chosen[z], z] for z in 1:nz)
     cost = survey_cost + sum(K[chosen[z], z] for z in 1:nz)
     possible = [z for z in 1:nz if !iszero(pz[z])]
     largest = survey_cost + maximum(costs[chosen[z]] for z in possible)
-    acting = sum(pz[z] for z in possible if chosen[z] != base; init=zero(eltype(pz)))
-    survey = (; policy=[experiment.signals[z] => actions[chosen[z]] for z in 1:nz], value,
-              cost, largest_cost=largest, probability_of_acting=acting,
-              cost_effectiveness=_div(value, cost))
+    acting = sum(pz[z] for z in possible if chosen[z] != base; init = zero(eltype(pz)))
+    survey = (;
+        policy = [experiment.signals[z] => actions[chosen[z]] for z in 1:nz], value,
+        cost, largest_cost = largest, probability_of_acting = acting,
+        cost_effectiveness = _div(value, cost),
+    )
 
     survey_first = survey.cost_effectiveness > act_now.cost_effectiveness
-    return (; act_now, survey, survey_first,
-            choice=survey_first ? :survey : :act_now,
-            value=survey_first ? survey.value : act_now.value,
-            cost=survey_first ? survey.cost : act_now.cost,
-            largest_cost=survey_first ? survey.largest_cost : act_now.cost,
-            cost_effectiveness=survey_first ? survey.cost_effectiveness :
-                               act_now.cost_effectiveness)
+    return (;
+        act_now, survey, survey_first,
+        choice = survey_first ? :survey : :act_now,
+        value = survey_first ? survey.value : act_now.value,
+        cost = survey_first ? survey.cost : act_now.cost,
+        largest_cost = survey_first ? survey.largest_cost : act_now.cost,
+        cost_effectiveness = survey_first ? survey.cost_effectiveness :
+            act_now.cost_effectiveness,
+    )
 end
 
 function _unit_option(unit, option::Symbol)
     option === :chosen &&
-        return (; choice=unit.choice, unit.value, unit.cost, unit.largest_cost)
+        return (; choice = unit.choice, unit.value, unit.cost, unit.largest_cost)
     option === :act_now &&
-        return (; choice=:act_now, unit.act_now.value, unit.act_now.cost,
-                largest_cost=unit.act_now.cost)
-    return (; choice=:survey, unit.survey.value, unit.survey.cost,
-            unit.survey.largest_cost)
+        return (;
+        choice = :act_now, unit.act_now.value, unit.act_now.cost,
+        largest_cost = unit.act_now.cost,
+    )
+    return (;
+        choice = :survey, unit.survey.value, unit.survey.cost,
+        unit.survey.largest_cost,
+    )
 end
 
 # Exact 0-1 knapsack branch-and-bound in exact arithmetic using the Dantzig fractional
@@ -225,7 +264,7 @@ function _exact_knapsack(picks, budget)
     cand = [i for i in eachindex(picks) if picks[i].value > 0 && picks[i].cost <= budget]
     isempty(cand) && return Int[]
     ratio(i) = _div(picks[i].value, picks[i].cost)
-    sort!(cand; by=ratio, rev=true, alg=MergeSort)
+    sort!(cand; by = ratio, rev = true, alg = MergeSort)
     n = length(cand)
     vals = [picks[i].value for i in cand]
     costs = [picks[i].cost for i in cand]
@@ -240,10 +279,10 @@ function _exact_knapsack(picks, budget)
             best_mask[j] = true
         end
     end
-    tol = _is_exact(typeof(best_val)) ? 0.0 : 1e-12 * max(1.0, abs(float(best_val)))
+    tol = _is_exact(typeof(best_val)) ? 0.0 : 1.0e-12 * max(1.0, abs(float(best_val)))
     cur_mask = falses(n)
     # Iterative DFS stack: (idx, phase, cur_val, rem_budget)
-    stack = Tuple{Int,Int,typeof(best_val),typeof(budget)}[(1, 0, zero(best_val), budget)]
+    stack = Tuple{Int, Int, typeof(best_val), typeof(budget)}[(1, 0, zero(best_val), budget)]
     while !isempty(stack)
         idx, phase, cval, rem = pop!(stack)
         if phase == 2
@@ -308,9 +347,11 @@ julia> s.selected, s.value, s.cost, s.remaining
 ([1, 3], 7, 80, 20)
 ```
 """
-function select_under_budget(units::AbstractVector, budget::Real; option::Symbol=:chosen,
-                             passes::Union{Nothing,Integer}=nothing,
-                             method::Symbol=:greedy)
+function select_under_budget(
+        units::AbstractVector, budget::Real; option::Symbol = :chosen,
+        passes::Union{Nothing, Integer} = nothing,
+        method::Symbol = :greedy
+    )
     option in (:chosen, :act_now, :survey) ||
         throw(ArgumentError("option is :chosen, :act_now or :survey, not :$option"))
     method in (:greedy, :exact) ||
@@ -322,16 +363,20 @@ function select_under_budget(units::AbstractVector, budget::Real; option::Symbol
     picks = [_unit_option(u, option) for u in units]
     if method === :exact
         selected = _exact_knapsack(picks, budget)
-        cost = sum(picks[i].cost for i in selected; init=zero(budget))
-        return (; selected, choices=[picks[i].choice for i in selected],
-                value=sum(picks[i].value for i in selected; init=zero(budget)),
-                cost,
-                largest_cost=sum(picks[i].largest_cost for i in selected;
-                                 init=zero(budget)), remaining=budget - cost, passes=1)
+        cost = sum(picks[i].cost for i in selected; init = zero(budget))
+        return (;
+            selected, choices = [picks[i].choice for i in selected],
+            value = sum(picks[i].value for i in selected; init = zero(budget)),
+            cost,
+            largest_cost = sum(
+                picks[i].largest_cost for i in selected;
+                init = zero(budget)
+            ), remaining = budget - cost, passes = 1,
+        )
     end
     ratio(i) = _div(picks[i].value, picks[i].cost)
     left = [i for i in eachindex(picks) if picks[i].value > 0]
-    sort!(left; by=ratio, rev=true, alg=MergeSort)
+    sort!(left; by = ratio, rev = true, alg = MergeSort)
     selected = Int[]
     remaining = budget
     made = 0
@@ -341,7 +386,7 @@ function select_under_budget(units::AbstractVector, budget::Real; option::Symbol
                 filter!(i -> picks[i].cost <= limit, left)
             end
             isempty(left) && break
-            sort!(left; by=i -> (-ratio(i), picks[i].cost), alg=MergeSort)
+            sort!(left; by = i -> (-ratio(i), picks[i].cost), alg = MergeSort)
         end
         made += 1
         taken = 0
@@ -354,9 +399,11 @@ function select_under_budget(units::AbstractVector, budget::Real; option::Symbol
         deleteat!(left, 1:taken)
         made > 1 && taken == 0 && break
     end
-    return (; selected, choices=[picks[i].choice for i in selected],
-            value=sum(picks[i].value for i in selected; init=zero(budget)),
-            cost=budget - remaining,
-            largest_cost=sum(picks[i].largest_cost for i in selected; init=zero(budget)),
-            remaining, passes=made)
+    return (;
+        selected, choices = [picks[i].choice for i in selected],
+        value = sum(picks[i].value for i in selected; init = zero(budget)),
+        cost = budget - remaining,
+        largest_cost = sum(picks[i].largest_cost for i in selected; init = zero(budget)),
+        remaining, passes = made,
+    )
 end

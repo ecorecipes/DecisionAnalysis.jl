@@ -48,6 +48,7 @@ FiniteKernels = "0.1"
 GAM = "0.3"
 HiGHS = "1"
 InfluenceDiagrams = "0.1"
+JET = "0.11, 0.12, 0.13"
 JSON = "0.21, 1"
 JuMP = "1.32"
 LinearAlgebra = "1"
@@ -67,8 +68,9 @@ CDDLib = "3391f64e-dcde-5f30-b752-e11513730f60"
 FiniteKernels = "2ee73795-50db-4096-9573-22982ed4949b"
 GAM = "f5b95e24-6450-466f-92b1-fee0c65c0d6b"
 HiGHS = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "BayesianAdditiveRegressionTrees", "CDDLib", "FiniteKernels", "GAM", "HiGHS", "JSON", "Test"]
+test = ["Aqua", "BayesianAdditiveRegressionTrees", "CDDLib", "FiniteKernels", "GAM", "HiGHS", "JET", "JSON", "Test"]

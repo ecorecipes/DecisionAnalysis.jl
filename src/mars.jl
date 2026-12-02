@@ -42,10 +42,12 @@ struct MARSRegression <: AbstractRegression
     degree::Int
     max_terms::Int
     knots::Int
-    penalty::Union{Nothing,Float64}
+    penalty::Union{Nothing, Float64}
     threshold::Float64
-    function MARSRegression(; degree::Integer=1, max_terms::Integer=21, knots::Integer=20,
-                            penalty::Union{Nothing,Real}=nothing, threshold::Real=1e-3)
+    function MARSRegression(;
+            degree::Integer = 1, max_terms::Integer = 21, knots::Integer = 20,
+            penalty::Union{Nothing, Real} = nothing, threshold::Real = 1.0e-3
+        )
         degree >= 1 || throw(ArgumentError("degree must be at least 1, got $degree"))
         max_terms >= 1 ||
             throw(ArgumentError("max_terms must be at least 1, got $max_terms"))
@@ -54,8 +56,10 @@ struct MARSRegression <: AbstractRegression
             throw(ArgumentError("penalty must be nonnegative, got $penalty"))
         threshold >= 0 ||
             throw(ArgumentError("threshold must be nonnegative, got $threshold"))
-        return new(degree, max_terms, knots,
-                   penalty === nothing ? nothing : Float64(penalty), Float64(threshold))
+        return new(
+            degree, max_terms, knots,
+            penalty === nothing ? nothing : Float64(penalty), Float64(threshold)
+        )
     end
 end
 
@@ -97,9 +101,11 @@ function _mars_column(parent::AbstractVector, x::AbstractVector, t::Real, sign::
     return parent .* max.(sign .* (x .- t), 0.0)
 end
 
-function _mars_weighted_column!(dst::Vector{Float64}, root::Vector{Float64},
-                                parent::Vector{Float64}, x::Vector{Float64}, t::Float64,
-                                sign::Int)
+function _mars_weighted_column!(
+        dst::Vector{Float64}, root::Vector{Float64},
+        parent::Vector{Float64}, x::Vector{Float64}, t::Float64,
+        sign::Int
+    )
     @inbounds for i in eachindex(dst)
         d = sign * (x[i] - t)
         dst[i] = d > 0.0 ? root[i] * parent[i] * d : 0.0
@@ -109,9 +115,11 @@ end
 
 # Orthogonalise `c` against the orthonormal columns of `basis` (and optional `extra`)
 # in-place into `u`; returns `true` when the residual norm is non-negligible.
-function _mars_orthogonal!(u::Vector{Float64}, c::Vector{Float64},
-                           basis::Vector{Vector{Float64}},
-                           extra::Union{Nothing,Vector{Float64}}=nothing)
+function _mars_orthogonal!(
+        u::Vector{Float64}, c::Vector{Float64},
+        basis::Vector{Vector{Float64}},
+        extra::Union{Nothing, Vector{Float64}} = nothing
+    )
     size0 = dot(c, c)
     size0 > 0 || return false
     copyto!(u, c)
@@ -130,7 +138,7 @@ function _mars_orthogonal!(u::Vector{Float64}, c::Vector{Float64},
         end
     end
     left = dot(u, u)
-    left > 1e-10 * size0 || return false
+    left > 1.0e-10 * size0 || return false
     inv_n = inv(sqrt(left))
     @inbounds for i in eachindex(u)
         u[i] *= inv_n
@@ -143,8 +151,10 @@ function _mars_orthogonal(c::Vector{Float64}, basis::Vector{Vector{Float64}})
     return _mars_orthogonal!(u, c, basis) ? u : nothing
 end
 
-function _mars(method::MARSRegression, columns::NamedTuple, Q::AbstractMatrix,
-               w::AbstractVector)
+function _mars(
+        method::MARSRegression, columns::NamedTuple, Q::AbstractMatrix,
+        w::AbstractVector
+    )
     predictors, names = _mars_predictors(columns)
     n = length(w)
     wf = Float64.(w) ./ sum(Float64, w)
@@ -168,7 +178,7 @@ function _mars(method::MARSRegression, columns::NamedTuple, Q::AbstractMatrix,
     u1_buf = Vector{Float64}(undef, n)
     u2_buf = Vector{Float64}(undef, n)
     r_buf = Vector{Float64}(undef, size(R, 2))
-    while length(terms) + 1 <= method.max_terms && sum(abs2, R) > 1e-12 * total
+    while length(terms) + 1 <= method.max_terms && sum(abs2, R) > 1.0e-12 * total
         best = (0.0, 0, 0, 0.0)
         for (b, term) in enumerate(terms)
             length(term.variables) < method.degree || continue
@@ -185,8 +195,10 @@ function _mars(method::MARSRegression, columns::NamedTuple, Q::AbstractMatrix,
                         gain += dot(r_buf, r_buf)
                     end
                     _mars_weighted_column!(c_buf, root, parent_b, xv, t, -1)
-                    if _mars_orthogonal!(u2_buf, c_buf, ortho,
-                                         has_first ? u1_buf : nothing)
+                    if _mars_orthogonal!(
+                            u2_buf, c_buf, ortho,
+                            has_first ? u1_buf : nothing
+                        )
                         mul!(r_buf, transpose(R), u2_buf)
                         gain += dot(r_buf, r_buf)
                     end
@@ -201,9 +213,13 @@ function _mars(method::MARSRegression, columns::NamedTuple, Q::AbstractMatrix,
             column = _mars_column(raw[b], predictors[v], t, sign)
             u = _mars_orthogonal(root .* column, ortho)
             u === nothing && continue
-            push!(terms,
-                  _MARSTerm(vcat(terms[b].variables, v), vcat(terms[b].knots, t),
-                            vcat(terms[b].signs, sign)))
+            push!(
+                terms,
+                _MARSTerm(
+                    vcat(terms[b].variables, v), vcat(terms[b].knots, t),
+                    vcat(terms[b].signs, sign)
+                )
+            )
             push!(raw, column)
             push!(ortho, u)
             mul!(r_buf, transpose(R), u)
@@ -226,7 +242,7 @@ function _mars(method::MARSRegression, columns::NamedTuple, Q::AbstractMatrix,
     base_rss = r_bw < n ? sum(abs2, view(QtZ_full, (r_bw + 1):n, :)) : 0.0
     n_eff = Float64(effective_sample_size(wf))
     penalty = method.penalty === nothing ? (method.degree == 1 ? 2.0 : 3.0) :
-              method.penalty
+        method.penalty
     function rss(S)
         Rs = view(R_bw, :, S)
         fit = qr(Rs, ColumnNorm()) \ QtZ
@@ -248,22 +264,30 @@ function _mars(method::MARSRegression, columns::NamedTuple, Q::AbstractMatrix,
     coefficients = qr(Bw[:, chosen], ColumnNorm()) \ (root .* Y)
     function describe(term)
         return isempty(term.variables) ? "1" :
-               join(("h($(s > 0 ? "" : "−")($(names[v]) − $(round(t; sigdigits=4))))"
-                     for (v, t, s) in zip(term.variables, term.knots, term.signs)),
-                    " · ")
+            join(
+                (
+                    "h($(s > 0 ? "" : "−")($(names[v]) − $(round(t; sigdigits = 4))))"
+                    for (v, t, s) in zip(term.variables, term.knots, term.signs)
+                ),
+                " · "
+            )
     end
     return permutedims(B[:, chosen] * coefficients),
-           info([describe(terms[j]) for j in chosen], lowest)
+        info([describe(terms[j]) for j in chosen], lowest)
 end
 
-function fitted_conditional_means(method::MARSRegression, columns::NamedTuple,
-                                  Q::AbstractMatrix, w::AbstractVector)
+function fitted_conditional_means(
+        method::MARSRegression, columns::NamedTuple,
+        Q::AbstractMatrix, w::AbstractVector
+    )
     return first(_mars(method, columns, Q, w))
 end
 
 function _fit(method::MARSRegression, columns::NamedTuple, Q, w)
     G, info = _mars(method, columns, Q, w)
-    residual = sum(Float64(w[i]) * (Float64(Q[a, i]) - G[a, i])^2
-                   for a in axes(Q, 1), i in axes(Q, 2)) / size(Q, 1)
-    return G, (; residual_variance=residual, terms=info.terms, gcv=info.gcv)
+    residual = sum(
+        Float64(w[i]) * (Float64(Q[a, i]) - G[a, i])^2
+            for a in axes(Q, 1), i in axes(Q, 2)
+    ) / size(Q, 1)
+    return G, (; residual_variance = residual, terms = info.terms, gcv = info.gcv)
 end

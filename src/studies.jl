@@ -46,7 +46,7 @@ habitats. Its conjugate analysis has independent Beta priors,
 `prior = (; a1, b1, a2, b2)`.
 """
 struct TwoArmBinomialStudy <: AbstractStudyDesign
-    parameters::NTuple{2,Symbol}
+    parameters::NTuple{2, Symbol}
     n::Int
     function TwoArmBinomialStudy(first, second; n::Integer)
         n >= 1 || throw(ArgumentError("the sample size n must be at least 1, got $n"))
@@ -68,7 +68,7 @@ struct NormalStudy <: AbstractStudyDesign
     parameter::Symbol
     n::Int
     sd::Float64
-    function NormalStudy(parameter; n::Integer, sd::Real=1)
+    function NormalStudy(parameter; n::Integer, sd::Real = 1)
         n >= 1 || throw(ArgumentError("the sample size n must be at least 1, got $n"))
         (isfinite(sd) && sd > 0) ||
             throw(ArgumentError("sd must be positive and finite, got $sd"))
@@ -93,15 +93,17 @@ examinations) with mean count given by `parameter` (a nonnegative column of the 
 struct CountStudy <: AbstractStudyDesign
     parameter::Symbol
     n::Int
-    dispersion::Union{Nothing,Float64}
-    function CountStudy(parameter; n::Integer, dispersion::Union{Nothing,Real}=nothing)
+    dispersion::Union{Nothing, Float64}
+    function CountStudy(parameter; n::Integer, dispersion::Union{Nothing, Real} = nothing)
         n >= 1 || throw(ArgumentError("the sample size n must be at least 1, got $n"))
         if dispersion !== nothing
             (isfinite(dispersion) && dispersion > 0) ||
                 throw(ArgumentError("dispersion must be positive and finite, got $dispersion"))
         end
-        return new(Symbol(parameter), Int(n),
-                   dispersion === nothing ? nothing : Float64(dispersion))
+        return new(
+            Symbol(parameter), Int(n),
+            dispersion === nothing ? nothing : Float64(dispersion)
+        )
     end
 end
 
@@ -144,17 +146,21 @@ Returns the exact sufficient statistics `(; unique_captured, total_captures)` (w
 recaptures equal to `total_captures - unique_captured` for `occasions = 2`), supporting
 [`SummaryStatistics`](@ref) and [`ImportanceSampling`](@ref).
 """
-struct CaptureRecaptureStudy{D<:Union{Symbol,Float64}} <: AbstractStudyDesign
+struct CaptureRecaptureStudy{D <: Union{Symbol, Float64}} <: AbstractStudyDesign
     abundance::Symbol
     detection::D
     occasions::Int
-    function CaptureRecaptureStudy(abundance, detection; occasions::Integer=2)
+    function CaptureRecaptureStudy(abundance, detection; occasions::Integer = 2)
         occasions >= 2 ||
             throw(ArgumentError("occasions must be at least 2, got $occasions"))
         if detection isa Real
             (isfinite(detection) && 0 <= detection <= 1) ||
-                throw(ArgumentError("fixed detection probability must lie in [0, 1], got " *
-                                    "$detection"))
+                throw(
+                ArgumentError(
+                    "fixed detection probability must lie in [0, 1], got " *
+                        "$detection"
+                )
+            )
             return new{Float64}(Symbol(abundance), Float64(detection), Int(occasions))
         end
         det = Symbol(detection)
@@ -190,14 +196,14 @@ struct MvNormalStudy <: AbstractStudyDesign
             throw(ArgumentError("covariance entries must be finite"))
         Σ = Matrix{Float64}(covariance)
         Σ = (Σ .+ Σ') ./ 2
-        F = cholesky(Symmetric(Σ); check=false)
+        F = cholesky(Symmetric(Σ); check = false)
         issuccess(F) ||
             throw(ArgumentError("covariance matrix must be symmetric positive definite"))
         return new(pars, Int(n), Σ, Matrix(F.L), inv(F))
     end
 end
 
-_study_parameters(s::Union{BinomialStudy,NormalStudy,CountStudy}) = [s.parameter]
+_study_parameters(s::Union{BinomialStudy, NormalStudy, CountStudy}) = [s.parameter]
 _study_parameters(s::TwoArmBinomialStudy) = collect(s.parameters)
 _study_parameters(s::OccupancyStudy) = [s.occupancy, s.detection]
 function _study_parameters(s::CaptureRecaptureStudy)
@@ -209,8 +215,12 @@ function _nonnegative_rate(θ, name::Symbol)
     haskey(θ, name) || throw(ArgumentError("the draw has no parameter $name"))
     v = getproperty(θ, name)
     (v isa Real && isfinite(v) && v >= 0) ||
-        throw(ArgumentError("the parameter $name must be finite and nonnegative, got " *
-                            "$(repr(v))"))
+        throw(
+        ArgumentError(
+            "the parameter $name must be finite and nonnegative, got " *
+                "$(repr(v))"
+        )
+    )
     return Float64(v)
 end
 
@@ -246,6 +256,7 @@ function _poisson(rng::AbstractRNG, μ::Float64)
         log(v * inv_alpha / (a / (us * us) + b)) <= -μ + k * log_mu - loggamma(k + 1.0) &&
             return k
     end
+    return
 end
 
 # Exact zero-truncated Binomial(K, p) sampler given K >= 1, 0 < p <= 1.
@@ -362,10 +373,11 @@ function _binomial(rng::AbstractRNG, n::Int, p::Float64)
             lv < t - rho && return p <= 0.5 ? y : n - y
             lv > t + rho && continue
             log_ratio = lg_mode - loggamma(y + 1.0) - loggamma(n - y + 1.0) +
-                        (y - m) * log_s
+                (y - m) * log_s
             lv <= log_ratio && return p <= 0.5 ? y : n - y
         end
     end
+    return
 end
 
 # log(Gamma(shape, 1)) by Marsaglia and Tsang (2000), sampling in log space for shape < 1
@@ -388,6 +400,7 @@ function _log_gamma(rng::AbstractRNG, shape::Float64)
         u > 0 || continue
         log(u) < z^2 / 2 + d - d * v + d * log(v) && return log(d * v)
     end
+    return
 end
 
 _gamma(rng::AbstractRNG, shape::Float64) = exp(_log_gamma(rng, shape))
@@ -412,54 +425,61 @@ method regresses on.
 """
 function simulate_study(rng::AbstractRNG, s::BinomialStudy, θ)
     return (;
-            x1=_binomial(rng, s.n,
-                         _probability(θ,
-                                      s.parameter)))
+        x1 = _binomial(
+            rng, s.n,
+            _probability(
+                θ,
+                s.parameter
+            )
+        ),
+    )
 end
 function simulate_study(rng::AbstractRNG, s::TwoArmBinomialStudy, θ)
-    return (; x1=_binomial(rng, s.n, _probability(θ, s.parameters[1])),
-            x2=_binomial(rng, s.n, _probability(θ, s.parameters[2])))
+    return (;
+        x1 = _binomial(rng, s.n, _probability(θ, s.parameters[1])),
+        x2 = _binomial(rng, s.n, _probability(θ, s.parameters[2])),
+    )
 end
 function simulate_study(rng::AbstractRNG, s::NormalStudy, θ)
     haskey(θ, s.parameter) ||
         throw(ArgumentError("the draw has no parameter $(s.parameter)"))
-    return (; xbar=Float64(getproperty(θ, s.parameter)) + s.sd / sqrt(s.n) * randn(rng))
+    return (; xbar = Float64(getproperty(θ, s.parameter)) + s.sd / sqrt(s.n) * randn(rng))
 end
 function simulate_study(rng::AbstractRNG, s::CountStudy, θ)
     λ = _nonnegative_rate(θ, s.parameter)
     if s.dispersion === nothing
-        return (; total=_poisson(rng, s.n * λ))
+        return (; total = _poisson(rng, s.n * λ))
     end
     k = s.dispersion
     rate_mix = iszero(λ) ? 0.0 : _gamma(rng, s.n * k) * (λ / k)
-    return (; total=_poisson(rng, rate_mix))
+    return (; total = _poisson(rng, rate_mix))
 end
 function simulate_study(rng::AbstractRNG, s::OccupancyStudy, θ)
     ψ = _probability(θ, s.occupancy)
     p = _probability(θ, s.detection)
     s_occ = _binomial(rng, s.sites, ψ)
-    (s_occ == 0 || p == 0.0) && return (; sites_detected=0, total_detections=0)
-    p >= 1.0 && return (; sites_detected=s_occ, total_detections=s.visits * s_occ)
+    (s_occ == 0 || p == 0.0) && return (; sites_detected = 0, total_detections = 0)
+    p >= 1.0 && return (; sites_detected = s_occ, total_detections = s.visits * s_occ)
     p_any = -expm1(s.visits * log1p(-p))
     s_det = _binomial(rng, s_occ, p_any)
     d_tot = 0
     for _ in 1:s_det
         d_tot += _zt_binomial(rng, s.visits, p)
     end
-    return (; sites_detected=s_det, total_detections=d_tot)
+    return (; sites_detected = s_det, total_detections = d_tot)
 end
 function simulate_study(rng::AbstractRNG, s::CaptureRecaptureStudy, θ)
     N = round(Int, _nonnegative_rate(θ, s.abundance))
     p = s.detection isa Symbol ? _probability(θ, s.detection) : s.detection
-    (N == 0 || p == 0.0) && return (; unique_captured=0, total_captures=0)
-    p >= 1.0 && return (; unique_captured=N, total_captures=s.occasions * N)
+    (N == 0 || p == 0.0) && return (; unique_captured = 0, total_captures = 0)
+    p >= 1.0 && return (; unique_captured = N, total_captures = s.occasions * N)
     p_any = -expm1(s.occasions * log1p(-p))
     u = _binomial(rng, N, p_any)
     c = 0
     for _ in 1:u
         c += _zt_binomial(rng, s.occasions, p)
     end
-    return (; unique_captured=u, total_captures=c)
+    return (; unique_captured = u, total_captures = c)
 end
 function simulate_study(rng::AbstractRNG, s::MvNormalStudy, θ)
     d = length(s.parameters)
@@ -485,13 +505,17 @@ up to a constant that does not depend on `θ` (combinatorial constants independe
 are left out).
 """
 function study_loglikelihood(s::BinomialStudy, data, θ)
-    return _binomial_loglikelihood(data.x1, s.n,
-                                   _probability(θ,
-                                                s.parameter))
+    return _binomial_loglikelihood(
+        data.x1, s.n,
+        _probability(
+            θ,
+            s.parameter
+        )
+    )
 end
 function study_loglikelihood(s::TwoArmBinomialStudy, data, θ)
     return _binomial_loglikelihood(data.x1, s.n, _probability(θ, s.parameters[1])) +
-           _binomial_loglikelihood(data.x2, s.n, _probability(θ, s.parameters[2]))
+        _binomial_loglikelihood(data.x2, s.n, _probability(θ, s.parameters[2]))
 end
 function study_loglikelihood(s::NormalStudy, data, θ)
     return -s.n * (data.xbar - Float64(getproperty(θ, s.parameter)))^2 / (2 * s.sd^2)
@@ -514,7 +538,7 @@ function study_loglikelihood(s::OccupancyStudy, data, θ)
     s_zero = s.sites - s_det
     p_zero = (1.0 - ψ) + ψ * (1.0 - p)^s.visits
     return _xlogy(s_zero, p_zero) + _xlogy(s_det, ψ) + _xlogy(d_tot, p) +
-           _xlogy(s.visits * s_det - d_tot, 1.0 - p)
+        _xlogy(s.visits * s_det - d_tot, 1.0 - p)
 end
 function study_loglikelihood(s::CaptureRecaptureStudy, data, θ)
     N = _nonnegative_rate(θ, s.abundance)
@@ -525,7 +549,7 @@ function study_loglikelihood(s::CaptureRecaptureStudy, data, θ)
     misses = s.occasions * N - c
     misses < 0 && return -Inf
     return loggamma(N + 1.0) - loggamma(N - u + 1.0) + _xlogy(c, p) +
-           _xlogy(misses, 1.0 - p)
+        _xlogy(misses, 1.0 - p)
 end
 function study_loglikelihood(s::MvNormalStudy, data, θ)
     d = length(s.parameters)
@@ -540,8 +564,12 @@ end
 
 function _prior_fields(prior, names, design)
     (prior isa NamedTuple && all(k -> haskey(prior, k), names)) ||
-        throw(ArgumentError("the conjugate analysis of a $(nameof(typeof(design))) " *
-                            "needs `prior = (; $(join(names, ", ")))`"))
+        throw(
+        ArgumentError(
+            "the conjugate analysis of a $(nameof(typeof(design))) " *
+                "needs `prior = (; $(join(names, ", ")))`"
+        )
+    )
     return prior
 end
 
@@ -556,32 +584,54 @@ data set, by its conjugate analysis: a named tuple of vectors, one per parameter
 came from, or [`evsi`](@ref) by moment matching values a study against one belief and
 analyses it with another.
 """
-function study_posterior(rng::AbstractRNG, s::BinomialStudy, data, prior;
-                         draws::Integer=1000)
+function study_posterior(
+        rng::AbstractRNG, s::BinomialStudy, data, prior;
+        draws::Integer = 1000
+    )
     p = _prior_fields(prior, (:a, :b), s)
-    return NamedTuple{(s.parameter,)}(([_beta(rng, p.a + data.x1, p.b + s.n - data.x1)
-                                        for _ in 1:draws],))
+    return NamedTuple{(s.parameter,)}(
+        (
+            [
+                _beta(rng, p.a + data.x1, p.b + s.n - data.x1)
+                    for _ in 1:draws
+            ],
+        )
+    )
 end
-function study_posterior(rng::AbstractRNG, s::TwoArmBinomialStudy, data, prior;
-                         draws::Integer=1000)
+function study_posterior(
+        rng::AbstractRNG, s::TwoArmBinomialStudy, data, prior;
+        draws::Integer = 1000
+    )
     p = _prior_fields(prior, (:a1, :b1, :a2, :b2), s)
-    return NamedTuple{s.parameters}(([_beta(rng, p.a1 + data.x1, p.b1 + s.n - data.x1)
-                                      for _ in 1:draws],
-                                     [_beta(rng, p.a2 + data.x2, p.b2 + s.n - data.x2)
-                                      for _ in 1:draws]))
+    return NamedTuple{s.parameters}(
+        (
+            [
+                _beta(rng, p.a1 + data.x1, p.b1 + s.n - data.x1)
+                    for _ in 1:draws
+            ],
+            [
+                _beta(rng, p.a2 + data.x2, p.b2 + s.n - data.x2)
+                    for _ in 1:draws
+            ],
+        )
+    )
 end
-function study_posterior(rng::AbstractRNG, s::NormalStudy, data, prior; draws::Integer=1000)
+function study_posterior(rng::AbstractRNG, s::NormalStudy, data, prior; draws::Integer = 1000)
     p = _prior_fields(prior, (:mean, :sd), s)
     p.sd > 0 || throw(ArgumentError("the prior sd must be positive, got $(p.sd)"))
     precision = 1 / p.sd^2 + s.n / s.sd^2
     centre = (p.mean / p.sd^2 + s.n * data.xbar / s.sd^2) / precision
     return NamedTuple{(s.parameter,)}((centre .+ randn(rng, draws) ./ sqrt(precision),))
 end
-function study_posterior(rng::AbstractRNG, s::CountStudy, data, prior; draws::Integer=1000)
+function study_posterior(rng::AbstractRNG, s::CountStudy, data, prior; draws::Integer = 1000)
     s.dispersion === nothing ||
-        throw(ArgumentError("CountStudy with Negative Binomial overdispersion has no " *
-                            "closed-form conjugate posterior; use SummaryStatistics, " *
-                            "ImportanceSampling, or a custom posterior in MomentMatching"))
+        throw(
+        ArgumentError(
+            "CountStudy with Negative Binomial overdispersion has no " *
+                "closed-form conjugate posterior; use SummaryStatistics, " *
+                "ImportanceSampling, or a custom posterior in MomentMatching"
+        )
+    )
     p = _prior_fields(prior, (:shape, :rate), s)
     (isfinite(p.shape) && p.shape > 0 && isfinite(p.rate) && p.rate > 0) ||
         throw(ArgumentError("Gamma prior shape and rate must be positive and finite"))
@@ -589,8 +639,10 @@ function study_posterior(rng::AbstractRNG, s::CountStudy, data, prior; draws::In
     b_post = Float64(p.rate) + s.n
     return NamedTuple{(s.parameter,)}(([_gamma(rng, a_post) / b_post for _ in 1:draws],))
 end
-function study_posterior(rng::AbstractRNG, s::MvNormalStudy, data, prior;
-                         draws::Integer=1000)
+function study_posterior(
+        rng::AbstractRNG, s::MvNormalStudy, data, prior;
+        draws::Integer = 1000
+    )
     p = _prior_fields(prior, (:mean, :covariance), s)
     d = length(s.parameters)
     μ0 = Float64.(collect(p.mean))
@@ -599,11 +651,13 @@ function study_posterior(rng::AbstractRNG, s::MvNormalStudy, data, prior;
     Σ0 = Matrix{Float64}(p.covariance)
     size(Σ0) == (d, d) ||
         throw(ArgumentError("prior covariance must be $(d)×$(d), got $(size(Σ0))"))
-    F0 = cholesky(Symmetric((Σ0 .+ Σ0') ./ 2); check=false)
+    F0 = cholesky(Symmetric((Σ0 .+ Σ0') ./ 2); check = false)
     issuccess(F0) || throw(ArgumentError("prior covariance must be positive definite"))
     Λ0 = inv(F0)
-    xbar = Float64[Float64(getproperty(data, Symbol(:xbar_, name)))
-                   for name in s.parameters]
+    xbar = Float64[
+        Float64(getproperty(data, Symbol(:xbar_, name)))
+            for name in s.parameters
+    ]
     Λ_post = Λ0 .+ s.n .* s.precision
     Fp = cholesky(Symmetric((Λ_post .+ Λ_post') ./ 2))
     Σ_post = inv(Fp)
@@ -613,11 +667,17 @@ function study_posterior(rng::AbstractRNG, s::MvNormalStudy, data, prior;
     samples = μ_post .+ Lp * Z
     return NamedTuple{Tuple(s.parameters)}(Tuple(vec(samples[i, :]) for i in 1:d))
 end
-function study_posterior(::AbstractRNG, s::Union{OccupancyStudy,CaptureRecaptureStudy},
-                         data, prior; draws::Integer=1000)
-    return throw(ArgumentError("$(nameof(typeof(s))) has no closed-form conjugate " *
-                               "posterior; use SummaryStatistics, ImportanceSampling, or " *
-                               "a custom posterior in MomentMatching"))
+function study_posterior(
+        ::AbstractRNG, s::Union{OccupancyStudy, CaptureRecaptureStudy},
+        data, prior; draws::Integer = 1000
+    )
+    return throw(
+        ArgumentError(
+            "$(nameof(typeof(s))) has no closed-form conjugate " *
+                "posterior; use SummaryStatistics, ImportanceSampling, or " *
+                "a custom posterior in MomentMatching"
+        )
+    )
 end
 
 _design_belief(b::SampleBelief) = b
@@ -630,10 +690,12 @@ The regression study of a built-in design: one data set of the design is simulat
 from every draw of `belief` (a [`SampleBelief`](@ref), or a sample problem), with a
 `Xoshiro(seed)`, and its sufficient statistics are the summaries.
 """
-function SummaryStatistics(belief::Union{SampleBelief,DecisionProblem},
-                           design::AbstractStudyDesign;
-                           seed::Union{Nothing,Integer}=nothing,
-                           regression::AbstractRegression=SplineRegression())
+function SummaryStatistics(
+        belief::Union{SampleBelief, DecisionProblem},
+        design::AbstractStudyDesign;
+        seed::Union{Nothing, Integer} = nothing,
+        regression::AbstractRegression = SplineRegression()
+    )
     seed === nothing && throw(ArgumentError("give `seed`"))
     rng = Xoshiro(seed)
     rows = Tables.rowtable(_design_belief(belief).draws)
@@ -647,11 +709,15 @@ The importance-sampling study of a built-in design: data sets simulated from the
 draws of `belief` and their log-likelihood under every draw, as
 [`importance_loglikelihoods`](@ref) builds them.
 """
-function ImportanceSampling(belief::Union{SampleBelief,DecisionProblem},
-                            design::AbstractStudyDesign;
-                            seed::Union{Nothing,Integer}=nothing,
-                            datasets::Union{Nothing,Integer}=nothing)
-    return importance_loglikelihoods((rng, θ) -> simulate_study(rng, design, θ),
-                                     (data, θ) -> study_loglikelihood(design, data, θ),
-                                     _design_belief(belief); datasets, seed)
+function ImportanceSampling(
+        belief::Union{SampleBelief, DecisionProblem},
+        design::AbstractStudyDesign;
+        seed::Union{Nothing, Integer} = nothing,
+        datasets::Union{Nothing, Integer} = nothing
+    )
+    return importance_loglikelihoods(
+        (rng, θ) -> simulate_study(rng, design, θ),
+        (data, θ) -> study_loglikelihood(design, data, θ),
+        _design_belief(belief); datasets, seed
+    )
 end

@@ -24,7 +24,7 @@ function check_certificate(text)
         L = rational_matrix(cert["likelihood"])
         @test size(L) == (length(cert["signals"]), size(Q, 2))
         @test parse_rational(claims["value_with_information"]) ==
-              oracle_value_with_information(Q, p, L)
+            oracle_value_with_information(Q, p, L)
         @test parse_rational(claims["evsi"]) == oracle_evsi(Q, p, L)
     else
         @test !haskey(claims, "evsi") && !haskey(cert, "signals")
@@ -48,7 +48,7 @@ end
             for (name, spec) in ex["experiments"]
                 e = fixture_experiment(spec, identity)
                 io = IOBuffer()
-                @test export_decision_certificate(io, problem; experiment=e) === nothing
+                @test export_decision_certificate(io, problem; experiment = e) === nothing
                 cert = check_certificate(String(take!(io)))
                 @test cert["likelihood"] == spec["likelihood"]
                 @test cert["signals"] == spec["signals"]
@@ -74,24 +74,30 @@ end
         cert = check_certificate(sprint(export_decision_certificate, tied))
         @test cert["claims"]["bayes_actions"] == [0, 1, 2]
         # Labels are escaped.
-        odd = DecisionProblem(PayoffTable([Symbol("say \"no\""), Symbol("back\\slash")],
-                                          [:s], reshape([1, 2], 2, 1)), [1 // 1])
+        odd = DecisionProblem(
+            PayoffTable(
+                [Symbol("say \"no\""), Symbol("back\\slash")],
+                [:s], reshape([1, 2], 2, 1)
+            ), [1 // 1]
+        )
         cert = check_certificate(sprint(export_decision_certificate, odd))
         @test cert["actions"] == ["say \"no\"", "back\\slash"]
         # Integer payoffs with a rational prior are exact and accepted.
         ints = DecisionProblem(PayoffTable([0 -100; -30 -30]), [3 // 5, 2 // 5])
         @test check_certificate(sprint(export_decision_certificate, ints))["claims"]["evpi"] ==
-              "18"
+            "18"
         # Only feasible actions are written, and indices refer to them.
-        filtered = DecisionProblem(problem.payoff, problem.belief;
-                                   feasible=[:raise_levee, :relocate_assets])
+        filtered = DecisionProblem(
+            problem.payoff, problem.belief;
+            feasible = [:raise_levee, :relocate_assets]
+        )
         cert = check_certificate(sprint(export_decision_certificate, filtered))
         @test cert["actions"] == ["raise_levee", "relocate_assets"]
         @test cert["claims"]["bayes_actions"] == [0]
         # A known state.
         known = DecisionProblem(problem.payoff, PointBelief(:high))
         @test check_certificate(sprint(export_decision_certificate, known))["claims"]["evpi"] ==
-              "0"
+            "0"
     end
 
     @testset "to a file" begin
@@ -99,7 +105,7 @@ end
         e = fixture_experiment(examples[2]["experiments"]["test"], identity)
         mktempdir() do dir
             path = joinpath(dir, "epidemic.json")
-            @test export_decision_certificate(path, problem; experiment=e) == path
+            @test export_decision_certificate(path, problem; experiment = e) == path
             cert = check_certificate(read(path, String))
             @test cert["claims"]["evsi"] == "44/5"
         end
@@ -110,10 +116,10 @@ end
         for _ in 1:40
             m, n = rand(rng, 1:5), rand(rng, 1:5)
             problem = exact_problem(rng, m, n)
-            e = random_experiment(rng, rand(rng, 1:4), n; T=BigRat)
+            e = random_experiment(rng, rand(rng, 1:4), n; T = BigRat)
             check_certificate(sprint(export_decision_certificate, problem))
             io = IOBuffer()
-            export_decision_certificate(io, problem; experiment=e)
+            export_decision_certificate(io, problem; experiment = e)
             check_certificate(String(take!(io)))
         end
     end
@@ -125,8 +131,10 @@ end
         mixed = DecisionProblem(exact.payoff, Float64.(probabilities(exact.belief)))
         @test_throws InexactCertificateError sprint(export_decision_certificate, mixed)
         fe = Experiment([0.9 0.6 0.2 0.05; 0.1 0.4 0.8 0.95])
-        @test_throws InexactCertificateError export_decision_certificate(IOBuffer(), exact;
-                                                                         experiment=fe)
+        @test_throws InexactCertificateError export_decision_certificate(
+            IOBuffer(), exact;
+            experiment = fe
+        )
         err = try
             sprint(export_decision_certificate, float)
         catch e
@@ -134,9 +142,13 @@ end
         end
         @test err isa DecisionAnalysisError
         @test occursin("payoff", sprint(showerror, err))
-        credal = DecisionProblem(exact.payoff,
-                                 CredalSet(exact.payoff.states,
-                                           [probabilities(exact.belief)]))
+        credal = DecisionProblem(
+            exact.payoff,
+            CredalSet(
+                exact.payoff.states,
+                [probabilities(exact.belief)]
+            )
+        )
         @test_throws BeliefFormError sprint(export_decision_certificate, credal)
     end
 end
@@ -149,8 +161,8 @@ function check_garbling_witness(text)
     L, Lg, G = rational_matrix.((w["experiment"], w["garbled"], w["garbling"]))
     @test size(L, 2) == size(Lg, 2)
     @test size(G) == (size(Lg, 1), size(L, 1))
-    @test all(>=(0), L) && all(==(1), sum(L; dims=1))
-    @test all(>=(0), G) && all(==(1), sum(G; dims=1))
+    @test all(>=(0), L) && all(==(1), sum(L; dims = 1))
+    @test all(>=(0), G) && all(==(1), sum(G; dims = 1))
     @test G * L == Lg
     return w
 end
@@ -164,10 +176,12 @@ function check_eadmissible_witness(text)
     prior = rational_vector(w["prior"])
     a = w["action"] + 1
     @test size(P) == (length(weights), size(Q, 2)) && length(prior) == size(Q, 2)
-    @test all(>=(0), P) && all(==(1), sum(P; dims=2))
+    @test all(>=(0), P) && all(==(1), sum(P; dims = 2))
     @test all(>=(0), weights) && sum(weights) == 1
-    @test prior == [sum(weights[k] * P[k, t] for k in eachindex(weights))
-                    for t in axes(Q, 2)]
+    @test prior == [
+        sum(weights[k] * P[k, t] for k in eachindex(weights))
+            for t in axes(Q, 2)
+    ]
     @test a in argmax_set(oracle_expected_utility(Q, prior))
     return w
 end
@@ -181,7 +195,7 @@ function check_not_eadmissible_witness(text)
     μ = rational_vector(w["mixed_action"])
     a = w["action"] + 1
     @test size(P, 2) == size(Q, 2) && length(μ) == size(Q, 1) && 1 <= a <= size(Q, 1)
-    @test all(>=(0), P) && all(==(1), sum(P; dims=2))
+    @test all(>=(0), P) && all(==(1), sum(P; dims = 2))
     @test all(>=(0), μ) && sum(μ) == 1
     for k in axes(P, 1)
         E = [sum(P[k, t] * Q[b, t] for t in axes(Q, 2)) for b in axes(Q, 1)]
@@ -198,8 +212,8 @@ function check_not_garbling_witness(text)
     Q = rational_matrix(w["payoff"])
     p = rational_vector(w["prior"])
     @test size(L, 2) == size(Lt, 2) == size(Q, 2) == length(p)
-    @test all(>=(0), L) && all(==(1), sum(L; dims=1))
-    @test all(>=(0), Lt) && all(==(1), sum(Lt; dims=1))
+    @test all(>=(0), L) && all(==(1), sum(L; dims = 1))
+    @test all(>=(0), Lt) && all(==(1), sum(Lt; dims = 1))
     @test all(>(0), p) && sum(p) == 1
     # A garbling is never worth more, so a strictly larger value refutes it.
     @test oracle_value_with_information(Q, p, Lt) > oracle_value_with_information(Q, p, L)
@@ -229,10 +243,14 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
         @test_throws WitnessError export_garbling_witness(io, gauge, garbled)
         @test isempty(take!(io))
         fgauge = fixture_experiment(fx["experiments"]["gauge"], Float64)
-        @test_throws InexactCertificateError export_garbling_witness(IOBuffer(), garbled,
-                                                                     fgauge)
-        @test_throws InexactCertificateError export_garbling_witness(IOBuffer(), fgauge,
-                                                                     gauge)
+        @test_throws InexactCertificateError export_garbling_witness(
+            IOBuffer(), garbled,
+            fgauge
+        )
+        @test_throws InexactCertificateError export_garbling_witness(
+            IOBuffer(), fgauge,
+            gauge
+        )
         mktempdir() do dir
             path = joinpath(dir, "garbling.json")
             @test export_garbling_witness(path, garbled, gauge) == path
@@ -241,7 +259,7 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
         rng = Random.Xoshiro(64)
         for _ in 1:25
             n, nz = rand(rng, 2:4), rand(rng, 2:3)
-            e = random_experiment(rng, nz, n; T=BigRat)
+            e = random_experiment(rng, nz, n; T = BigRat)
             g = garble(e, random_stochastic(rng, BigRat, rand(rng, 1:3), nz))
             check_garbling_witness(sprint(export_garbling_witness, g, e))
             if is_garbling_of(e, g) === nothing
@@ -269,40 +287,70 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
             @test w["payoff"] == fx["payoff"] && w["priors"] == fx["credal"]
             @test rational_vector(w["weights"]) == result.details.weights[a]
         end
-        @test check_eadmissible_witness(sprint(export_eadmissible_witness, robust,
-                                               "raise_levee"))["action"] == 1
+        @test check_eadmissible_witness(
+            sprint(
+                export_eadmissible_witness, robust,
+                "raise_levee"
+            )
+        )["action"] == 1
         io = IOBuffer()
         @test_throws WitnessError export_eadmissible_witness(io, robust, :relocate_assets)
         @test isempty(take!(io))
         @test_throws ArgumentError export_eadmissible_witness(IOBuffer(), robust, :swim)
-        frobust = DecisionProblem(fixture_problem(fx, Float64).payoff,
-                                  CredalSet(flood.payoff.states,
-                                            [Float64.(q) for q in extreme_points(credal)]))
-        @test_throws InexactCertificateError export_eadmissible_witness(IOBuffer(), frobust,
-                                                                        :do_nothing)
-        @test_throws BeliefFormError export_eadmissible_witness(IOBuffer(),
-                                                                DecisionProblem(flood.payoff,
-                                                                                ScenarioSet([:low])),
-                                                                :do_nothing)
+        frobust = DecisionProblem(
+            fixture_problem(fx, Float64).payoff,
+            CredalSet(
+                flood.payoff.states,
+                [Float64.(q) for q in extreme_points(credal)]
+            )
+        )
+        @test_throws InexactCertificateError export_eadmissible_witness(
+            IOBuffer(), frobust,
+            :do_nothing
+        )
+        @test_throws BeliefFormError export_eadmissible_witness(
+            IOBuffer(),
+            DecisionProblem(
+                flood.payoff,
+                ScenarioSet([:low])
+            ),
+            :do_nothing
+        )
         # A single prior is a one-point set; a known state likewise.
-        w = check_eadmissible_witness(sprint(export_eadmissible_witness, flood,
-                                             :do_nothing))
+        w = check_eadmissible_witness(
+            sprint(
+                export_eadmissible_witness, flood,
+                :do_nothing
+            )
+        )
         @test w["weights"] == ["1"] && w["prior"] == fx["prior"]
         @test_throws WitnessError sprint(export_eadmissible_witness, flood, :raise_levee)
         known = DecisionProblem(flood.payoff, PointBelief(:high))
         check_eadmissible_witness(sprint(export_eadmissible_witness, known, :raise_levee))
         # Only feasible actions are written, and the index refers to them.
-        filtered = DecisionProblem(flood.payoff, credal;
-                                   feasible=[:raise_levee, :relocate_assets])
-        w = check_eadmissible_witness(sprint(export_eadmissible_witness, filtered,
-                                             :raise_levee))
+        filtered = DecisionProblem(
+            flood.payoff, credal;
+            feasible = [:raise_levee, :relocate_assets]
+        )
+        w = check_eadmissible_witness(
+            sprint(
+                export_eadmissible_witness, filtered,
+                :raise_levee
+            )
+        )
         @test w["action"] == 0 && length(w["payoff"]) == 2
         @test_throws ArgumentError sprint(export_eadmissible_witness, filtered, :do_nothing)
         # The interior case: the witness prior is at no generating point.
-        hedge = DecisionProblem(PayoffTable([:left, :right, :hedge], [:s1, :s2],
-                                            [1//1 0; 0 1; 3//5 3//5]),
-                                CredalSet([:s1, :s2],
-                                          [[9 // 10, 1 // 10], [1 // 10, 9 // 10]]))
+        hedge = DecisionProblem(
+            PayoffTable(
+                [:left, :right, :hedge], [:s1, :s2],
+                [1 // 1 0; 0 1; 3 // 5 3 // 5]
+            ),
+            CredalSet(
+                [:s1, :s2],
+                [[9 // 10, 1 // 10], [1 // 10, 9 // 10]]
+            )
+        )
         w = check_eadmissible_witness(sprint(export_eadmissible_witness, hedge, :hedge))
         @test all(x -> 0 < x < 1, rational_vector(w["weights"]))
         mktempdir() do dir
@@ -313,13 +361,19 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
         rng = Random.Xoshiro(65)
         for _ in 1:30
             m, n, K = rand(rng, 2:5), rand(rng, 2:4), rand(rng, 1:4)
-            problem = DecisionProblem(random_payoff_table(rng, m, n; T=BigRat),
-                                      random_credal_set(rng, n, K; T=BigRat))
+            problem = DecisionProblem(
+                random_payoff_table(rng, m, n; T = BigRat),
+                random_credal_set(rng, n, K; T = BigRat)
+            )
             chosen = decide(problem, EAdmissible()).chosen
             for a in feasible_actions(problem)
                 if a in chosen
-                    check_eadmissible_witness(sprint(export_eadmissible_witness, problem,
-                                                     a))
+                    check_eadmissible_witness(
+                        sprint(
+                            export_eadmissible_witness, problem,
+                            a
+                        )
+                    )
                 else
                     @test_throws WitnessError sprint(export_eadmissible_witness, problem, a)
                 end
@@ -332,35 +386,51 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
         built = isdir(joinpath(proofs, ".lake", "build"))
         if !(lean_available() && Sys.which("lake") !== nothing && built)
             @info "Lean certificate check skipped: set DECISIONANALYSIS_LEAN=1, with " *
-                  "`lake` on the PATH and `proofs/` built (`cd proofs && lake build`), " *
-                  "to run `lake exe check_certificate` on exported files."
+                "`lake` on the PATH and `proofs/` built (`cd proofs && lake build`), " *
+                "to run `lake exe check_certificate` on exported files."
         else
             function exit_code(file)
-                return run(Cmd(ignorestatus(`lake exe check_certificate $file`);
-                               dir=proofs)).exitcode
+                return run(
+                    Cmd(
+                        ignorestatus(`lake exe check_certificate $file`);
+                        dir = proofs
+                    )
+                ).exitcode
             end
             mktempdir() do dir
-                files = Dict("decision" => joinpath(dir, "flood_gauge.json"),
-                             "garbling" => joinpath(dir, "garbling.json"),
-                             "eadmissible" => joinpath(dir, "eadmissible.json"),
-                             "redundant" => joinpath(dir, "redundant.json"),
-                             "sd_fsd" => joinpath(dir, "sd_fsd.json"),
-                             "sd_ssd" => joinpath(dir, "sd_ssd.json"),
-                             "infogap" => joinpath(dir, "infogap.json"))
-                export_decision_certificate(files["decision"], flood; experiment=gauge)
+                files = Dict(
+                    "decision" => joinpath(dir, "flood_gauge.json"),
+                    "garbling" => joinpath(dir, "garbling.json"),
+                    "eadmissible" => joinpath(dir, "eadmissible.json"),
+                    "redundant" => joinpath(dir, "redundant.json"),
+                    "sd_fsd" => joinpath(dir, "sd_fsd.json"),
+                    "sd_ssd" => joinpath(dir, "sd_ssd.json"),
+                    "infogap" => joinpath(dir, "infogap.json")
+                )
+                export_decision_certificate(files["decision"], flood; experiment = gauge)
                 export_garbling_witness(files["garbling"], garbled, gauge)
                 export_eadmissible_witness(files["eadmissible"], robust, :raise_levee)
-                aug_cred = CredalSet([:s1, :s2],
-                                     [[1 // 1, 0 // 1], [0 // 1, 1 // 1],
-                                      [1 // 2, 1 // 2]])
+                aug_cred = CredalSet(
+                    [:s1, :s2],
+                    [
+                        [1 // 1, 0 // 1], [0 // 1, 1 // 1],
+                        [1 // 2, 1 // 2],
+                    ]
+                )
                 export_redundant_generator_witness(files["redundant"], aug_cred, 3)
-                sd_prob = DecisionProblem(PayoffTable([:safe, :risky, :dom], [:lo, :hi],
-                                                      [2//1 2; 0 4; 0 3]),
-                                          [1 // 2, 1 // 2])
-                export_stochastic_dominance_certificate(files["sd_fsd"], sd_prob; order=1)
-                export_stochastic_dominance_certificate(files["sd_ssd"], sd_prob; order=2)
-                ig_prob = DecisionProblem(PayoffTable([:act], [:lo, :hi], [10//1 0]),
-                                          [4 // 5, 1 // 5])
+                sd_prob = DecisionProblem(
+                    PayoffTable(
+                        [:safe, :risky, :dom], [:lo, :hi],
+                        [2 // 1 2; 0 4; 0 3]
+                    ),
+                    [1 // 2, 1 // 2]
+                )
+                export_stochastic_dominance_certificate(files["sd_fsd"], sd_prob; order = 1)
+                export_stochastic_dominance_certificate(files["sd_ssd"], sd_prob; order = 2)
+                ig_prob = DecisionProblem(
+                    PayoffTable([:act], [:lo, :hi], [10 // 1 0]),
+                    [4 // 5, 1 // 5]
+                )
                 export_info_gap_certificate(files["infogap"], ig_prob, :act, 5 // 1)
                 for (kind, file) in files
                     @testset "$kind accepted" begin
@@ -368,16 +438,18 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
                     end
                 end
                 # One tampered copy of each must be refused.
-                tampered = Dict("decision" =>
-                                    ("\"evpi\": \"207/20\"" => "\"evpi\": \"10\""),
-                                "garbling" => ("\"4/5\"" => "\"3/5\""),
-                                "eadmissible" => ("\"action\": 1" => "\"action\": 2"),
-                                "redundant" =>
-                                    ("\"weights\": [\"1/2\", \"1/2\", \"0\"]" => "\"weights\": [\"0\", \"0\", \"1\"]"),
-                                "sd_ssd" =>
-                                    ("\"undominated\": [0]" => "\"undominated\": [0, 1]"),
-                                "infogap" =>
-                                    ("\"horizon\": \"3/10\"" => "\"horizon\": \"2/5\""))
+                tampered = Dict(
+                    "decision" =>
+                        ("\"evpi\": \"207/20\"" => "\"evpi\": \"10\""),
+                    "garbling" => ("\"4/5\"" => "\"3/5\""),
+                    "eadmissible" => ("\"action\": 1" => "\"action\": 2"),
+                    "redundant" =>
+                        ("\"weights\": [\"1/2\", \"1/2\", \"0\"]" => "\"weights\": [\"0\", \"0\", \"1\"]"),
+                    "sd_ssd" =>
+                        ("\"undominated\": [0]" => "\"undominated\": [0, 1]"),
+                    "infogap" =>
+                        ("\"horizon\": \"3/10\"" => "\"horizon\": \"2/5\"")
+                )
                 for (kind, change) in tampered
                     text = read(files[kind], String)
                     @test occursin(first(change), text)
@@ -393,37 +465,61 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
 
     @testset "Track 3 exact certificates (redundant generator, stochastic dominance, info-gap)" begin
         # Redundant generator witness
-        aug = CredalSet([:s1, :s2],
-                        [[1 // 1, 0 // 1], [0 // 1, 1 // 1], [1 // 2, 1 // 2]])
+        aug = CredalSet(
+            [:s1, :s2],
+            [[1 // 1, 0 // 1], [0 // 1, 1 // 1], [1 // 2, 1 // 2]]
+        )
         txt_r = sprint(export_redundant_generator_witness, aug, 3)
         wr = JSON.parse(txt_r)
         @test wr["schema"] == REDUNDANT_GENERATOR_WITNESS_SCHEMA ==
-              "redundant-generator-witness/1"
+            "redundant-generator-witness/1"
         @test wr["generator"] == 2
         @test rational_vector(wr["weights"]) == [1 // 2, 1 // 2, 0 // 1]
         @test_throws WitnessError sprint(export_redundant_generator_witness, aug, 1)
-        @test_throws InexactCertificateError sprint(export_redundant_generator_witness,
-                                                    CredalSet([:s1, :s2],
-                                                              [[1.0, 0.0], [0.0, 1.0],
-                                                               [0.5, 0.5]]), 3)
+        @test_throws InexactCertificateError sprint(
+            export_redundant_generator_witness,
+            CredalSet(
+                [:s1, :s2],
+                [
+                    [1.0, 0.0], [0.0, 1.0],
+                    [0.5, 0.5],
+                ]
+            ), 3
+        )
         # Stochastic dominance certificates (FSD and SSD)
-        sd_prob = DecisionProblem(PayoffTable([:safe, :risky, :dom], [:lo, :hi],
-                                              [2//1 2; 0 4; 0 3]), [1 // 2, 1 // 2])
-        txt_fsd = sprint(io -> export_stochastic_dominance_certificate(io, sd_prob;
-                                                                       order=1))
+        sd_prob = DecisionProblem(
+            PayoffTable(
+                [:safe, :risky, :dom], [:lo, :hi],
+                [2 // 1 2; 0 4; 0 3]
+            ), [1 // 2, 1 // 2]
+        )
+        txt_fsd = sprint(
+            io -> export_stochastic_dominance_certificate(
+                io, sd_prob;
+                order = 1
+            )
+        )
         cfsd = JSON.parse(txt_fsd)
         @test cfsd["schema"] == STOCHASTIC_DOMINANCE_SCHEMA ==
-              "stochastic-dominance-certificate/1"
+            "stochastic-dominance-certificate/1"
         @test cfsd["order"] == 1 && cfsd["claims"]["undominated"] == [0, 1]
         @test cfsd["claims"]["dominated_by"] == [[2, 1]]
-        txt_ssd = sprint(io -> export_stochastic_dominance_certificate(io, sd_prob;
-                                                                       order=2))
+        txt_ssd = sprint(
+            io -> export_stochastic_dominance_certificate(
+                io, sd_prob;
+                order = 2
+            )
+        )
         cssd = JSON.parse(txt_ssd)
         @test cssd["order"] == 2 && cssd["claims"]["undominated"] == [0]
         @test length(cssd["claims"]["dominated_by"]) == 2
         # Info-gap certificate (interior and full-horizon cases)
-        ig_prob = DecisionProblem(PayoffTable([:act, :safe], [:lo, :hi],
-                                              [10//1 0; 6//1 6//1]), [4 // 5, 1 // 5])
+        ig_prob = DecisionProblem(
+            PayoffTable(
+                [:act, :safe], [:lo, :hi],
+                [10 // 1 0; 6 // 1 6 // 1]
+            ), [4 // 5, 1 // 5]
+        )
         txt_ig = sprint(export_info_gap_certificate, ig_prob, :act, 5 // 1)
         cig = JSON.parse(txt_ig)
         @test cig["schema"] == INFO_GAP_CERTIFICATE_SCHEMA == "info-gap-certificate/1"
@@ -434,14 +530,20 @@ lean_available() = get(ENV, "DECISIONANALYSIS_LEAN", "") == "1"
         cig1 = JSON.parse(txt_ig1)
         @test parse_rational(cig1["horizon"]) == 1 // 1
         @test_throws WitnessError sprint(export_info_gap_certificate, ig_prob, :act, 9 // 1)
-        @test_throws InexactCertificateError sprint(export_info_gap_certificate, ig_prob,
-                                                    :act, 5.0)
+        @test_throws InexactCertificateError sprint(
+            export_info_gap_certificate, ig_prob,
+            :act, 5.0
+        )
         mktempdir() do dir
             p1 = export_redundant_generator_witness(joinpath(dir, "r.json"), aug, 3)
-            p2 = export_stochastic_dominance_certificate(joinpath(dir, "sd.json"), sd_prob;
-                                                         order=2)
-            p3 = export_info_gap_certificate(joinpath(dir, "ig.json"), ig_prob, :act,
-                                             5 // 1)
+            p2 = export_stochastic_dominance_certificate(
+                joinpath(dir, "sd.json"), sd_prob;
+                order = 2
+            )
+            p3 = export_info_gap_certificate(
+                joinpath(dir, "ig.json"), ig_prob, :act,
+                5 // 1
+            )
             @test isfile(p1) && isfile(p2) && isfile(p3)
         end
     end

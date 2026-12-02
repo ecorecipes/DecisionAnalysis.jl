@@ -25,7 +25,7 @@ The model is an ordinary JuMP model: it can be printed, extended, given an optim
 and solved directly, or passed to [`solve_program`](@ref), which also reads the
 solution back in the shape of `variables`.
 """
-struct DecisionProgram{T,V<:NamedTuple,C<:NamedTuple}
+struct DecisionProgram{T, V <: NamedTuple, C <: NamedTuple}
     name::Symbol
     model::JuMP.GenericModel{T}
     variables::V
@@ -35,7 +35,7 @@ end
 # The number type of the model of a problem with entries of type `S`.
 function _program_type(::Type{S}) where {S}
     return _is_exact(S) ? _BigRat :
-           S <: AbstractFloat ? S : Float64
+        S <: AbstractFloat ? S : Float64
 end
 
 # E-admissibility
@@ -47,11 +47,13 @@ function _eadmissibility_program(E::AbstractMatrix, a::Integer)
     T = _program_type(eltype(E))
     D = T.(E[a:a, :]) .- T.(E)
     model = JuMP.GenericModel{T}()
-    λ = JuMP.@variable(model, [1:K], lower_bound=zero(T), base_name="λ")
-    t = JuMP.@variable(model, base_name="t")
+    λ = JuMP.@variable(model, [1:K], lower_bound = zero(T), base_name = "λ")
+    t = JuMP.@variable(model, base_name = "t")
     simplex = JuMP.@constraint(model, sum(λ) == one(T))
-    optimal = JuMP.@constraint(model, [b = 1:n],
-                               sum(D[b, k] * λ[k] for k in 1:K) - t >= zero(T))
+    optimal = JuMP.@constraint(
+        model, [b = 1:n],
+        sum(D[b, k] * λ[k] for k in 1:K) - t >= zero(T)
+    )
     JuMP.@objective(model, Max, t)
     return DecisionProgram(:e_admissibility, model, (; λ, t), (; simplex, optimal))
 end
@@ -80,8 +82,10 @@ Shape: `K + 1` variables (`variables.λ`, a vector of `K`, and `variables.t`) an
 
 This is the programme that `decide(problem, EAdmissible())` solves for each action.
 """
-function eadmissibility_model(problem::DecisionProblem,
-                              action::Union{Symbol,AbstractString})
+function eadmissibility_model(
+        problem::DecisionProblem,
+        action::Union{Symbol, AbstractString}
+    )
     actions = feasible_actions(problem)
     a = findfirst(==(Symbol(action)), actions)
     a === nothing &&
@@ -120,10 +124,12 @@ function garbling_model(e′::Experiment, e::Experiment)
     nz, S = size(L)
     nt = size(Lt, 1)
     model = JuMP.GenericModel{T}()
-    G = JuMP.@variable(model, [1:nt, 1:nz], lower_bound=zero(T), base_name="G")
+    G = JuMP.@variable(model, [1:nt, 1:nz], lower_bound = zero(T), base_name = "G")
     columns = JuMP.@constraint(model, [z = 1:nz], sum(G[zt, z] for zt in 1:nt) == one(T))
-    product = JuMP.@constraint(model, [zt = 1:nt, θ = 1:S],
-                               sum(L[z, θ] * G[zt, z] for z in 1:nz) == Lt[zt, θ])
+    product = JuMP.@constraint(
+        model, [zt = 1:nt, θ = 1:S],
+        sum(L[z, θ] * G[zt, z] for z in 1:nz) == Lt[zt, θ]
+    )
     return DecisionProgram(:garbling, model, (; G), (; columns, product))
 end
 
@@ -159,21 +165,29 @@ function deficiency_model(e::Experiment, e′::Experiment)
     nz, S = size(L)
     nt = size(Lt, 1)
     model = JuMP.GenericModel{T}()
-    G = JuMP.@variable(model, [1:nt, 1:nz], lower_bound=zero(T), base_name="G")
-    u = JuMP.@variable(model, [1:nt, 1:S], lower_bound=zero(T), base_name="u")
-    d = JuMP.@variable(model, lower_bound=zero(T), base_name="d")
+    G = JuMP.@variable(model, [1:nt, 1:nz], lower_bound = zero(T), base_name = "G")
+    u = JuMP.@variable(model, [1:nt, 1:S], lower_bound = zero(T), base_name = "u")
+    d = JuMP.@variable(model, lower_bound = zero(T), base_name = "d")
     columns = JuMP.@constraint(model, [z = 1:nz], sum(G[zt, z] for zt in 1:nt) == one(T))
-    above = JuMP.@constraint(model, [zt = 1:nt, θ = 1:S],
-                             sum(L[z, θ] * G[zt, z] for z in 1:nz) - u[zt, θ] <=
-                             Lt[zt, θ])
-    below = JuMP.@constraint(model, [zt = 1:nt, θ = 1:S],
-                             sum(L[z, θ] * G[zt, z] for z in 1:nz) + u[zt, θ] >=
-                             Lt[zt, θ])
-    total = JuMP.@constraint(model, [θ = 1:S],
-                             sum(u[zt, θ] for zt in 1:nt) - d <= zero(T))
+    above = JuMP.@constraint(
+        model, [zt = 1:nt, θ = 1:S],
+        sum(L[z, θ] * G[zt, z] for z in 1:nz) - u[zt, θ] <=
+            Lt[zt, θ]
+    )
+    below = JuMP.@constraint(
+        model, [zt = 1:nt, θ = 1:S],
+        sum(L[z, θ] * G[zt, z] for z in 1:nz) + u[zt, θ] >=
+            Lt[zt, θ]
+    )
+    total = JuMP.@constraint(
+        model, [θ = 1:S],
+        sum(u[zt, θ] for zt in 1:nt) - d <= zero(T)
+    )
     JuMP.@objective(model, Min, d)
-    return DecisionProgram(:deficiency, model, (; G, u, d),
-                           (; columns, above, below, total))
+    return DecisionProgram(
+        :deficiency, model, (; G, u, d),
+        (; columns, above, below, total)
+    )
 end
 
 # The upper EVPI envelope
@@ -185,11 +199,13 @@ function _evpi_envelope_program(E::AbstractMatrix, perfect::AbstractVector)
     T = _program_type(promote_type(eltype(E), eltype(perfect)))
     Et, m = T.(E), T.(perfect)
     model = JuMP.GenericModel{T}()
-    λ = JuMP.@variable(model, [1:K], lower_bound=zero(T), base_name="λ")
-    w = JuMP.@variable(model, base_name="w")
+    λ = JuMP.@variable(model, [1:K], lower_bound = zero(T), base_name = "λ")
+    w = JuMP.@variable(model, base_name = "w")
     simplex = JuMP.@constraint(model, sum(λ) == one(T))
-    act_now = JuMP.@constraint(model, [a = 1:n],
-                               sum(Et[a, k] * λ[k] for k in 1:K) - w <= zero(T))
+    act_now = JuMP.@constraint(
+        model, [a = 1:n],
+        sum(Et[a, k] * λ[k] for k in 1:K) - w <= zero(T)
+    )
     JuMP.@objective(model, Max, sum(m[k] * λ[k] for k in 1:K) - w)
     return DecisionProgram(:evpi_envelope, model, (; λ, w), (; simplex, act_now))
 end
@@ -220,8 +236,10 @@ function evpi_envelope_model(problem::DecisionProblem)
     v = _credal_view(problem, :evpi_envelope_model)
     Q = v.Q
     best = [maximum(view(Q, :, j)) for j in axes(Q, 2)]
-    return _evpi_envelope_program(_expectations(Q, v.priors),
-                                  [dot(q, best) for q in v.priors])
+    return _evpi_envelope_program(
+        _expectations(Q, v.priors),
+        [dot(q, best) for q in v.priors]
+    )
 end
 
 # Certified "no" answers
@@ -233,11 +251,13 @@ function _mixed_dominance_program(E::AbstractMatrix, a::Integer)
     T = _program_type(eltype(E))
     D = T.(E) .- T.(E[a:a, :])
     model = JuMP.GenericModel{T}()
-    μ = JuMP.@variable(model, [1:n], lower_bound=zero(T), base_name="μ")
-    s = JuMP.@variable(model, base_name="s")
+    μ = JuMP.@variable(model, [1:n], lower_bound = zero(T), base_name = "μ")
+    s = JuMP.@variable(model, base_name = "s")
     simplex = JuMP.@constraint(model, sum(μ) == one(T))
-    dominates = JuMP.@constraint(model, [k = 1:K],
-                                 sum(D[b, k] * μ[b] for b in 1:n) - s >= zero(T))
+    dominates = JuMP.@constraint(
+        model, [k = 1:K],
+        sum(D[b, k] * μ[b] for b in 1:n) - s >= zero(T)
+    )
     JuMP.@objective(model, Max, s)
     return DecisionProgram(:mixed_dominance, model, (; μ, s), (; simplex, dominates))
 end
@@ -268,8 +288,10 @@ Shape: `n + 1` variables (`variables.μ`, a vector of `n`, and `variables.s`) an
 
 This is the programme behind [`export_not_eadmissible_witness`](@ref).
 """
-function mixed_dominance_model(problem::DecisionProblem,
-                               action::Union{Symbol,AbstractString})
+function mixed_dominance_model(
+        problem::DecisionProblem,
+        action::Union{Symbol, AbstractString}
+    )
     actions = feasible_actions(problem)
     a = findfirst(==(Symbol(action)), actions)
     a === nothing &&
@@ -310,13 +332,19 @@ function separating_payoff_model(e′::Experiment, e::Experiment)
     nz, S = size(L)
     nt = size(Lt, 1)
     model = JuMP.GenericModel{T}()
-    V = JuMP.@variable(model, [1:nt, 1:S], lower_bound=-one(T), upper_bound=one(T),
-                       base_name="V")
-    u = JuMP.@variable(model, [1:nz], base_name="u")
-    best = JuMP.@constraint(model, [z = 1:nz, zt = 1:nt],
-                            u[z] - sum(L[z, θ] * V[zt, θ] for θ in 1:S) >= zero(T))
-    JuMP.@objective(model, Max,
-                    sum(Lt[zt, θ] * V[zt, θ] for zt in 1:nt, θ in 1:S) - sum(u))
+    V = JuMP.@variable(
+        model, [1:nt, 1:S], lower_bound = -one(T), upper_bound = one(T),
+        base_name = "V"
+    )
+    u = JuMP.@variable(model, [1:nz], base_name = "u")
+    best = JuMP.@constraint(
+        model, [z = 1:nz, zt = 1:nt],
+        u[z] - sum(L[z, θ] * V[zt, θ] for θ in 1:S) >= zero(T)
+    )
+    JuMP.@objective(
+        model, Max,
+        sum(Lt[zt, θ] * V[zt, θ] for zt in 1:nt, θ in 1:S) - sum(u)
+    )
     return DecisionProgram(:separating_payoff, model, (; V, u), (; best))
 end
 
@@ -342,9 +370,11 @@ When `integer = true`, marks `x` binary for a MILP solver such as `HiGHS.Optimiz
 
 Shape: `N` variables (`variables.x`) and `1` constraint (`constraints.budget`), plus bounds.
 """
-function budget_selection_model(units::AbstractVector, budget::Real;
-                                option::Symbol=:chosen, integer::Bool=false,
-                                worst_case::Bool=false)
+function budget_selection_model(
+        units::AbstractVector, budget::Real;
+        option::Symbol = :chosen, integer::Bool = false,
+        worst_case::Bool = false
+    )
     option in (:chosen, :act_now, :survey) ||
         throw(ArgumentError("option is :chosen, :act_now or :survey, not :$option"))
     (isfinite(budget) && budget >= 0) ||
@@ -357,7 +387,7 @@ function budget_selection_model(units::AbstractVector, budget::Real;
     T = integer ? Float64 : _program_type(S)
     N = length(picks)
     model = JuMP.GenericModel{T}()
-    x = JuMP.@variable(model, [1:N], lower_bound=zero(T), upper_bound=one(T), base_name="x")
+    x = JuMP.@variable(model, [1:N], lower_bound = zero(T), upper_bound = one(T), base_name = "x")
     if integer
         for i in 1:N
             JuMP.set_binary(x[i])
@@ -365,7 +395,7 @@ function budget_selection_model(units::AbstractVector, budget::Real;
     end
     bud = JuMP.@constraint(model, sum(T(cs[i]) * x[i] for i in 1:N) <= T(budget))
     JuMP.@objective(model, Max, sum(T(vs[i]) * x[i] for i in 1:N))
-    return DecisionProgram(:budget_selection, model, (; x), (; budget=bud))
+    return DecisionProgram(:budget_selection, model, (; x), (; budget = bud))
 end
 
 """
@@ -394,7 +424,7 @@ Shape: `n` variables (`variables.μ`) and `1 + length(constraints) + length(chan
 constraints (`constraints.simplex`, `constraints.expectation`, `constraints.chance`),
 plus lower bounds.
 """
-function constrained_policy_model(problem::DecisionProblem; constraints=(), chance=())
+function constrained_policy_model(problem::DecisionProblem; constraints = (), chance = ())
     p = _prior(problem, :constrained_policy_model)
     Q = _feasible_Q(problem)
     na = size(Q, 1)
@@ -430,27 +460,37 @@ function constrained_policy_model(problem::DecisionProblem; constraints=(), chan
         elseif length(item) == 3
             (item[1], item[2], item[3])
         else
-            throw(ArgumentError("each chance constraint must be (threshold, min_prob) or " *
-                                "(table, threshold, min_prob)"))
+            throw(
+                ArgumentError(
+                    "each chance constraint must be (threshold, min_prob) or " *
+                        "(table, threshold, min_prob)"
+                )
+            )
         end
         tbl isa PayoffTable ||
-            throw(ArgumentError("expected a PayoffTable in chance constraint, got " *
-                                "$(typeof(tbl))"))
+            throw(
+            ArgumentError(
+                "expected a PayoffTable in chance constraint, got " *
+                    "$(typeof(tbl))"
+            )
+        )
         _check_same_labels(problem.payoff, tbl)
         (thresh isa Real && isfinite(thresh)) ||
             throw(ArgumentError("chance threshold must be finite, got $thresh"))
         (min_prob isa Real && isfinite(min_prob) && 0 <= min_prob <= 1) ||
             throw(ArgumentError("chance min_prob must lie in [0, 1], got $min_prob"))
         M = _feasible_rows(problem, tbl.Q)
-        probs = [sum(p[j] for j in axes(M, 2) if M[a, j] >= thresh; init=zero(eltype(p)))
-                 for a in 1:na]
+        probs = [
+            sum(p[j] for j in axes(M, 2) if M[a, j] >= thresh; init = zero(eltype(p)))
+                for a in 1:na
+        ]
         S = promote_type(S, eltype(probs), typeof(min_prob))
         push!(ch_coeffs, collect(probs))
         push!(ch_rhs, min_prob)
     end
     T = _program_type(S)
     model = JuMP.GenericModel{T}()
-    μ = JuMP.@variable(model, [1:na], lower_bound=zero(T), base_name="μ")
+    μ = JuMP.@variable(model, [1:na], lower_bound = zero(T), base_name = "μ")
     simplex = JuMP.@constraint(model, sum(μ) == one(T))
     expectation_c = Any[]
     for k in eachindex(exp_coeffs)
@@ -464,12 +504,18 @@ function constrained_policy_model(problem::DecisionProblem; constraints=(), chan
             push!(expectation_c, JuMP.@constraint(model, lhs == rhs))
         end
     end
-    chance_c = [JuMP.@constraint(model,
-                                 sum(T(ch_coeffs[r][a]) * μ[a] for a in 1:na) >=
-                                 T(ch_rhs[r])) for r in eachindex(ch_coeffs)]
+    chance_c = [
+        JuMP.@constraint(
+            model,
+            sum(T(ch_coeffs[r][a]) * μ[a] for a in 1:na) >=
+                T(ch_rhs[r])
+        ) for r in eachindex(ch_coeffs)
+    ]
     JuMP.@objective(model, Max, sum(T(eu[a]) * μ[a] for a in 1:na))
-    return DecisionProgram(:constrained_policy, model, (; μ),
-                           (; simplex, expectation=expectation_c, chance=chance_c))
+    return DecisionProgram(
+        :constrained_policy, model, (; μ),
+        (; simplex, expectation = expectation_c, chance = chance_c)
+    )
 end
 
 """
@@ -489,7 +535,7 @@ Feasible if and only if point `index` is redundant (not a strict vertex of the c
 Shape: `K - 1` variables (`variables.λ`) and `1 + S` constraints
 (`constraints.simplex`, `constraints.match`), plus lower bounds.
 """
-function generator_redundancy_model(credal::CredalSet, index::Integer; atol::Real=0)
+function generator_redundancy_model(credal::CredalSet, index::Integer; atol::Real = 0)
     K = length(credal.points)
     1 <= index <= K ||
         throw(ArgumentError("index $index out of range 1:$K"))
@@ -503,25 +549,31 @@ function generator_redundancy_model(credal::CredalSet, index::Integer; atol::Rea
     target = credal.points[index]
     m = length(others)
     model = JuMP.GenericModel{T}()
-    λ = JuMP.@variable(model, [1:m], lower_bound=zero(T), base_name="λ")
+    λ = JuMP.@variable(model, [1:m], lower_bound = zero(T), base_name = "λ")
     simplex = JuMP.@constraint(model, sum(λ) == one(T))
     match = if iszero(atol)
-        JuMP.@constraint(model, [s = 1:S],
-                         sum(T(others[k][s]) * λ[k] for k in 1:m) == T(target[s]))
+        JuMP.@constraint(
+            model, [s = 1:S],
+            sum(T(others[k][s]) * λ[k] for k in 1:m) == T(target[s])
+        )
     else
         δ = T(atol)
-        JuMP.@constraint(model, [s = 1:S],
-                         T(target[s]) - δ <= sum(T(others[k][s]) * λ[k] for k in 1:m) <=
-                         T(target[s]) + δ)
+        JuMP.@constraint(
+            model, [s = 1:S],
+            T(target[s]) - δ <= sum(T(others[k][s]) * λ[k] for k in 1:m) <=
+                T(target[s]) + δ
+        )
     end
     return DecisionProgram(:generator_redundancy, model, (; λ), (; simplex, match))
 end
 
-function _is_redundant_generator(states::Vector{Symbol}, kept::Vector{Vector{T}}, idx::Int,
-                                 rational::Bool, optimizer, rounding_tol) where {T}
+function _is_redundant_generator(
+        states::Vector{Symbol}, kept::Vector{Vector{T}}, idx::Int,
+        rational::Bool, optimizer, rounding_tol
+    ) where {T}
     cur = CredalSet(states, kept)
     tol = rational ? zero(T) : 100 * _default_atol(T)
-    prog = generator_redundancy_model(cur, idx; atol=tol)
+    prog = generator_redundancy_model(cur, idx; atol = tol)
     sol = solve_program(prog; optimizer, rounding_tol)
     sol.status === :optimal || return false
     λ = sol.values.λ
@@ -537,7 +589,7 @@ function _is_redundant_generator(states::Vector{Symbol}, kept::Vector{Vector{T}}
     end
     for s in eachindex(states)
         recon = sum(λ[k] * others[k][s] for k in eachindex(others))
-        abs(recon - target[s]) <= tol + 1e-12 || return false
+        abs(recon - target[s]) <= tol + 1.0e-12 || return false
     end
     return true
 end
@@ -554,8 +606,10 @@ a minimal [`CredalSet`](@ref) with the exact same convex hull (Lean
 via [`generator_redundancy_model`](@ref) and [`solve_program`](@ref); a point is dropped
 only when a convex-combination witness is verified (`exact` for rational credal sets).
 """
-function prune_generators(credal::CredalSet; optimizer=nothing,
-                          rounding_tol=_ROUNDING_TOLS)
+function prune_generators(
+        credal::CredalSet; optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
     pts = copy(credal.points)
     T = eltype(first(pts))
     rational = _is_exact(T)
@@ -567,8 +621,10 @@ function prune_generators(credal::CredalSet; optimizer=nothing,
     length(kept) <= 2 && return CredalSet(credal.states, kept)
     i = 1
     while i <= length(kept) && length(kept) > 1
-        if _is_redundant_generator(credal.states, kept, i, rational, optimizer,
-                                   rounding_tol)
+        if _is_redundant_generator(
+                credal.states, kept, i, rational, optimizer,
+                rounding_tol
+            )
             deleteat!(kept, i)
         else
             i += 1

@@ -12,7 +12,7 @@
             e = Experiment(random_stochastic(rng, BigRat, rand(rng, 2:3), n))
             f = Experiment(random_stochastic(rng, BigRat, rand(rng, 2:3), n))
             r = garbling_result(f, e)
-            quick = garbling_result(f, e; separating=false)
+            quick = garbling_result(f, e; separating = false)
             @test quick.is_garbling == r.is_garbling && quick.exact == r.exact
             @test quick.separating === nothing
             if r.is_garbling
@@ -33,8 +33,8 @@
         end
         @test refuted >= 10
         # A garbling has none, and labelled states carry over.
-        e = Experiment([4//5 1//5; 1//5 4//5]; states=[:dry, :wet], signals=[:low, :high])
-        noisy = garble(e, [3//4 1//4; 1//4 3//4])
+        e = Experiment([4 // 5 1 // 5; 1 // 5 4 // 5]; states = [:dry, :wet], signals = [:low, :high])
+        noisy = garble(e, [3 // 4 1 // 4; 1 // 4 3 // 4])
         @test garbling_result(noisy, e).separating === nothing
         back = garbling_result(e, noisy)
         @test !back.is_garbling && back.exact
@@ -50,8 +50,8 @@
         rng = Xoshiro(62)
         for _ in 1:40
             m, n, k = rand(rng, 2:4), rand(rng, 2:4), rand(rng, 1:4)
-            t = random_payoff_table(rng, m, n; T=BigRat)
-            credal = random_credal_set(rng, n, k; T=BigRat)
+            t = random_payoff_table(rng, m, n; T = BigRat)
+            credal = random_credal_set(rng, n, k; T = BigRat)
             v = robust_evpi(DecisionProblem(t, credal))
             q = v.upper_prior
             @test length(q) == n && all(>=(0), q) && sum(q) == 1
@@ -75,7 +75,7 @@
         # A single prior is its own upper prior; EVSI has no envelope.
         single = DecisionProblem(payoff, [1 // 3, 2 // 3])
         @test robust_evpi(single).upper_prior == [1 // 3, 2 // 3]
-        e = Experiment([4//5 1//5; 1//5 4//5])
+        e = Experiment([4 // 5 1 // 5; 1 // 5 4 // 5])
         @test robust_evsi(DecisionProblem(payoff, credal), e).upper_prior === nothing
     end
 
@@ -118,19 +118,21 @@
         rng = Xoshiro(64)
         for _ in 1:40
             m, n = rand(rng, 2:5), rand(rng, 2:5)
-            t = random_payoff_table(rng, m, n; T=BigRat)
+            t = random_payoff_table(rng, m, n; T = BigRat)
             Q = t.Q
             lo, hi = minimum(Q), maximum(Q)
-            widest = maximum(maximum(Q[a, j] for j in 1:n) - minimum(Q[a, j] for j in 1:n)
-                             for a in 1:m)
+            widest = maximum(
+                maximum(Q[a, j] for j in 1:n) - minimum(Q[a, j] for j in 1:n)
+                    for a in 1:m
+            )
             @test payoff_range(t) == hi - lo
             @test largest_action_range(t) == widest <= payoff_range(t)
             @test largest_regret(t) == maximum(oracle_regret(Q)) <= payoff_range(t)
 
             # The decision-loss bound with the sharper constant holds, and is no
             # larger than the plain one.
-            p = random_belief(rng, n; T=BigRat).probabilities
-            q = random_belief(rng, n; T=BigRat).probabilities
+            p = random_belief(rng, n; T = BigRat).probabilities
+            q = random_belief(rng, n; T = BigRat).probabilities
             ε = total_variation(p, q)
             under_p = oracle_expected_utility(Q, p)
             chosen = first(argmax_set(oracle_expected_utility(Q, q)))
@@ -150,7 +152,7 @@
 
             # Only the feasible actions of a problem count.
             m >= 3 || continue
-            restricted = DecisionProblem(t, p; feasible=[true; true; falses(m - 2)])
+            restricted = DecisionProblem(t, p; feasible = [true; true; falses(m - 2)])
             sub = PayoffTable(Q[1:2, :])
             @test payoff_range(restricted) == payoff_range(sub)
             @test largest_action_range(restricted) == largest_action_range(sub)

@@ -33,21 +33,25 @@ julia> policy_regions(p, -infected; from=0, to=2)
  (from = 0, to = 2, actions = [:treat])
 ```
 """
-function policy_regions(base::DecisionProblem, direction::PayoffTable; from::Real=0,
-                        to::Real=1)
+function policy_regions(
+        base::DecisionProblem, direction::PayoffTable; from::Real = 0,
+        to::Real = 1
+    )
     from < to || throw(ArgumentError("need from < to, got from = $from and to = $to"))
     _check_same_labels(base.payoff, direction)
     p = _prior(base, :policy_regions)
     α = _feasible_Q(base) * p
     β = _feasible_rows(base, direction.Q) * p
     actions = feasible_actions(base)
-    T = _div_type(promote_type(eltype(α), eltype(β), typeof(from), typeof(to)),
-                  promote_type(eltype(β), Int))
+    T = _div_type(
+        promote_type(eltype(α), eltype(β), typeof(from), typeof(to)),
+        promote_type(eltype(β), Int)
+    )
     function tol(t)
         return _is_exact(T) ? zero(T) :
-               sqrt(eps(float(T))) * max(one(T), maximum(abs, α .+ t .* β))
+            sqrt(eps(float(T))) * max(one(T), maximum(abs, α .+ t .* β))
     end
-    best_at(t) = (v=α .+ t .* β; findall(>=(maximum(v) - tol(t)), v))
+    best_at(t) = (v = α .+ t .* β; findall(>=(maximum(v) - tol(t)), v))
     # Candidate breakpoints: every crossing of two lines inside the interval.
     points = T[from, to]
     for i in eachindex(α), j in (i + 1):length(α)
@@ -63,9 +67,9 @@ function policy_regions(base::DecisionProblem, direction::PayoffTable; from::Rea
         # because no two lines cross inside it.
         best = actions[best_at(_div(lo + hi, 2))]
         if !isempty(regions) && regions[end].actions == best
-            regions[end] = (; from=regions[end].from, to=hi, actions=best)
+            regions[end] = (; from = regions[end].from, to = hi, actions = best)
         else
-            push!(regions, (; from=lo, to=hi, actions=best))
+            push!(regions, (; from = lo, to = hi, actions = best))
         end
     end
     return regions
@@ -82,8 +86,12 @@ is insensitive to the parameter there.
 """
 function one_way_thresholds(base::DecisionProblem, direction::PayoffTable; kw...)
     regions = policy_regions(base, direction; kw...)
-    return [(; threshold=regions[k].to, below=regions[k].actions,
-             above=regions[k + 1].actions) for k in 1:(length(regions) - 1)]
+    return [
+        (;
+            threshold = regions[k].to, below = regions[k].actions,
+            above = regions[k + 1].actions,
+        ) for k in 1:(length(regions) - 1)
+    ]
 end
 
 """
@@ -103,18 +111,24 @@ The result is a Tables.jl row table. For expected utility that is linear in the
 weight, [`policy_regions`](@ref) gives the switch points exactly instead of on a
 grid. See [`rank_reversals`](@ref) for where the order of the actions changes.
 """
-function weight_sweep(build, weights; rule::AbstractRule=MaxExpectedUtility())
+function weight_sweep(build, weights; rule::AbstractRule = MaxExpectedUtility())
     return map(collect(weights)) do w
         problem = build(w)
         problem isa DecisionProblem ||
-            throw(ArgumentError("`build` must return a DecisionProblem, got " *
-                                "$(typeof(problem))"))
+            throw(
+            ArgumentError(
+                "`build` must return a DecisionProblem, got " *
+                    "$(typeof(problem))"
+            )
+        )
         result = decide(problem, rule)
         result.scores isa AbstractVector ||
             throw(ArgumentError("weight_sweep needs a rule that scores every action"))
-        order = sortperm(result.scores; rev=result.sense === :max, alg=MergeSort)
-        return (; weight=w, first_choice=first_choice(result), chosen=result.chosen,
-                scores=result.scores, ranking=result.actions[order], sense=result.sense)
+        order = sortperm(result.scores; rev = result.sense === :max, alg = MergeSort)
+        return (;
+            weight = w, first_choice = first_choice(result), chosen = result.chosen,
+            scores = result.scores, ranking = result.actions[order], sense = result.sense,
+        )
     end
 end
 
@@ -136,18 +150,20 @@ other way in `b`. An empty result says that the two analyses order the actions
 alike, ties aside.
 """
 function rank_reversals(sweep::AbstractVector{<:NamedTuple})
-    out = @NamedTuple{from::Any, to::Any, actions::Tuple{Symbol,Symbol},
-                      top_changed::Bool}[]
+    out = @NamedTuple{
+        from::Any, to::Any, actions::Tuple{Symbol, Symbol},
+        top_changed::Bool,
+    }[]
     for k in 1:(length(sweep) - 1)
         x, y = sweep[k], sweep[k + 1]
         position = Dict(a => i for (i, a) in enumerate(y.ranking))
         all(a -> haskey(position, a), x.ranking) &&
-        length(x.ranking) == length(y.ranking) ||
+            length(x.ranking) == length(y.ranking) ||
             throw(ArgumentError("the feasible actions change along the sweep"))
         sense_x = get(x, :sense, :max)
         sense_y = get(y, :sense, :max)
-        sx = sort(collect(x.scores); rev=sense_x === :max)
-        sy = sort(collect(y.scores); rev=sense_y === :max)
+        sx = sort(collect(x.scores); rev = sense_x === :max)
+        sy = sort(collect(y.scores); rev = sense_y === :max)
         tol_x = _tolerance(sx, 0, _default_rtol(eltype(sx)))
         tol_y = _tolerance(sy, 0, _default_rtol(eltype(sy)))
         for i in eachindex(x.ranking), j in (i + 1):length(x.ranking)
@@ -158,32 +174,44 @@ function rank_reversals(sweep::AbstractVector{<:NamedTuple})
             gap_x = sense_x === :max ? sx[i] - sx[j] : sx[j] - sx[i]
             gap_y = sense_y === :max ? sy[pj] - sy[pi] : sy[pi] - sy[pj]
             if gap_x > tol_x && gap_y > tol_y
-                push!(out,
-                      (; from=x.weight, to=y.weight, actions=(a, b),
-                       top_changed=x.first_choice != y.first_choice))
+                push!(
+                    out,
+                    (;
+                        from = x.weight, to = y.weight, actions = (a, b),
+                        top_changed = x.first_choice != y.first_choice,
+                    )
+                )
             end
         end
     end
     return out
 end
 
-function rank_reversals(a::DecisionProblem, b::DecisionProblem;
-                        aggregator::AbstractAggregator=Expectation())
+function rank_reversals(
+        a::DecisionProblem, b::DecisionProblem;
+        aggregator::AbstractAggregator = Expectation()
+    )
     actions = feasible_actions(a)
     actions == feasible_actions(b) ||
-        throw(LabelMismatchError("feasible actions of the two problems", actions,
-                                 feasible_actions(b)))
+        throw(
+        LabelMismatchError(
+            "feasible actions of the two problems", actions,
+            feasible_actions(b)
+        )
+    )
     sa, sb = aggregate(aggregator, a), aggregate(aggregator, b)
     ta = _tolerance(sa, 0, _default_rtol(eltype(sa)))
     tb = _tolerance(sb, 0, _default_rtol(eltype(sb)))
     top_a = findfirst(>=(maximum(sa) - ta), sa)
     top_b = findfirst(>=(maximum(sb) - tb), sb)
     top_changed = actions[top_a] != actions[top_b]
-    return [(; actions=(actions[i], actions[j]), top_changed)
+    return [
+        (; actions = (actions[i], actions[j]), top_changed)
             for i in eachindex(actions)
             for j in (i + 1):length(actions)
             if (sa[i] - sa[j] > ta && sb[j] - sb[i] > tb) ||
-        (sa[j] - sa[i] > ta && sb[i] - sb[j] > tb)]
+            (sa[j] - sa[i] > ta && sb[i] - sb[j] > tb)
+    ]
 end
 
 """
@@ -203,9 +231,11 @@ is the first optimal action at `(t1[i], t2[j])`, `shares` gives the fraction of 
 points won by each action, and `rows` is a Tables.jl-compatible vector of
 `(; t1, t2, action, tied, score)` records.
 """
-function two_way_policy_regions(base::DecisionProblem, dir1::PayoffTable,
-                                dir2::PayoffTable; range1=(0, 1), range2=(0, 1),
-                                grid::Tuple{Integer,Integer}=(25, 25))
+function two_way_policy_regions(
+        base::DecisionProblem, dir1::PayoffTable,
+        dir2::PayoffTable; range1 = (0, 1), range2 = (0, 1),
+        grid::Tuple{Integer, Integer} = (25, 25)
+    )
     _check_same_labels(base.payoff, dir1)
     _check_same_labels(base.payoff, dir2)
     p = _prior(base, :two_way_policy_regions)
@@ -217,7 +247,7 @@ function two_way_policy_regions(base::DecisionProblem, dir1::PayoffTable,
         if r isa Tuple && length(r) == 2
             n >= 2 || throw(ArgumentError("grid size for $label must be at least 2"))
             r[1] < r[2] || throw(ArgumentError("$label needs from < to, got $r"))
-            return collect(range(Float64(r[1]), Float64(r[2]); length=Int(n)))
+            return collect(range(Float64(r[1]), Float64(r[2]); length = Int(n)))
         end
         v = collect(r)
         isempty(v) && throw(ArgumentError("$label cannot be empty"))
@@ -228,7 +258,7 @@ function two_way_policy_regions(base::DecisionProblem, dir1::PayoffTable,
     n1, n2 = length(t1), length(t2)
     action_grid = Matrix{Symbol}(undef, n1, n2)
     score_grid = Matrix{Float64}(undef, n1, n2)
-    counts = Dict{Symbol,Int}(a => 0 for a in actions)
+    counts = Dict{Symbol, Int}(a => 0 for a in actions)
     rows = NamedTuple[]
     sizehint!(rows, n1 * n2)
     for j in 1:n2, i in 1:n1
@@ -240,7 +270,7 @@ function two_way_policy_regions(base::DecisionProblem, dir1::PayoffTable,
         action_grid[i, j] = winner
         score_grid[i, j] = top
         counts[winner] += 1
-        push!(rows, (; t1=t1[i], t2=t2[j], action=winner, tied=best, score=top))
+        push!(rows, (; t1 = t1[i], t2 = t2[j], action = winner, tied = best, score = top))
     end
     total_pts = n1 * n2
     shares = NamedTuple{Tuple(actions)}(Tuple(counts[a] / total_pts for a in actions))
@@ -263,15 +293,21 @@ Returns a Tables.jl-compatible vector of named tuples `(; threshold, net_benefit
 treat_all, treat_none, net_benefit_over_all, interventions_avoided)` — exact when
 `outcomes`, `predictions`, `thresholds` and `weights` are exact rationals/integers.
 """
-function decision_curve(outcomes::AbstractVector{<:Real},
-                        predictions::AbstractVector{<:Real};
-                        thresholds=0.05:0.05:0.95,
-                        weights::Union{Nothing,AbstractVector{<:Real}}=nothing)
+function decision_curve(
+        outcomes::AbstractVector{<:Real},
+        predictions::AbstractVector{<:Real};
+        thresholds = 0.05:0.05:0.95,
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
     n = length(outcomes)
     n >= 1 || throw(ArgumentError("outcomes cannot be empty"))
     length(predictions) == n ||
-        throw(ArgumentError("outcomes ($n) and predictions ($(length(predictions))) must " *
-                            "have the same length"))
+        throw(
+        ArgumentError(
+            "outcomes ($n) and predictions ($(length(predictions))) must " *
+                "have the same length"
+        )
+    )
     all(y -> y == 0 || y == 1, outcomes) ||
         throw(ArgumentError("outcomes must be binary (0 or 1)"))
     all(p -> isfinite(p) && 0 <= p <= 1, predictions) ||
@@ -283,19 +319,25 @@ function decision_curve(outcomes::AbstractVector{<:Real},
     w = weights === nothing ? fill(1 // n, n) : _normalise_weights(collect(weights))
     length(w) == n || throw(ArgumentError("$(length(w)) weights for $n observations"))
     y_int = [y == 1 ? 1 : 0 for y in outcomes]
-    prevalence = sum(w[i] for i in 1:n if y_int[i] == 1; init=zero(eltype(w)))
+    prevalence = sum(w[i] for i in 1:n if y_int[i] == 1; init = zero(eltype(w)))
     return map(ts) do pt
         odds = _div(pt, one(pt) - pt)
-        tp = sum(w[i] for i in 1:n if predictions[i] >= pt && y_int[i] == 1;
-                 init=zero(eltype(w)))
-        fp = sum(w[i] for i in 1:n if predictions[i] >= pt && y_int[i] == 0;
-                 init=zero(eltype(w)))
+        tp = sum(
+            w[i] for i in 1:n if predictions[i] >= pt && y_int[i] == 1;
+            init = zero(eltype(w))
+        )
+        fp = sum(
+            w[i] for i in 1:n if predictions[i] >= pt && y_int[i] == 0;
+            init = zero(eltype(w))
+        )
         nb = tp - fp * odds
         nb_all = prevalence - (one(prevalence) - prevalence) * odds
         nb_none = zero(nb)
         over_all = nb - nb_all
         avoided = _div(over_all, odds)
-        return (; threshold=pt, net_benefit=nb, treat_all=nb_all, treat_none=nb_none,
-                net_benefit_over_all=over_all, interventions_avoided=avoided)
+        return (;
+            threshold = pt, net_benefit = nb, treat_all = nb_all, treat_none = nb_none,
+            net_benefit_over_all = over_all, interventions_avoided = avoided,
+        )
     end
 end

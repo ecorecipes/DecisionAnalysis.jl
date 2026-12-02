@@ -45,73 +45,105 @@ julia> size(t)
 (2, 2)
 ```
 """
-struct PayoffTable{T<:Real,S<:Union{Nothing,Matrix{<:Real}}}
+struct PayoffTable{T <: Real, S <: Union{Nothing, Matrix{<:Real}}}
     actions::Vector{Symbol}
     states::Vector{Symbol}
     Q::Matrix{T}
     standard_errors::S
-    replicates::Union{Nothing,Matrix{Int}}
-    noise_correlation::Union{Nothing,Float64}
-    function PayoffTable{T,S}(actions::Vector{Symbol}, states::Vector{Symbol},
-                              Q::Matrix{T}, standard_errors::S,
-                              replicates::Union{Nothing,Matrix{Int}}=nothing,
-                              noise_correlation::Union{Nothing,Float64}=nothing) where {T<:Real,
-                                                                                        S<:Union{Nothing,
-                                                                                                 Matrix{<:Real}}}
+    replicates::Union{Nothing, Matrix{Int}}
+    noise_correlation::Union{Nothing, Float64}
+    function PayoffTable{T, S}(
+            actions::Vector{Symbol}, states::Vector{Symbol},
+            Q::Matrix{T}, standard_errors::S,
+            replicates::Union{Nothing, Matrix{Int}} = nothing,
+            noise_correlation::Union{Nothing, Float64} = nothing
+        ) where {
+            T <: Real,
+            S <: Union{
+                Nothing,
+                Matrix{<:Real},
+            },
+        }
         (isempty(actions) || isempty(states)) &&
             throw(InvalidPayoffError("a payoff table needs at least one action and one state"))
         size(Q) == (length(actions), length(states)) ||
-            throw(InvalidPayoffError("the payoff matrix has size $(size(Q)) for " *
-                                     "$(length(actions)) actions (rows) and " *
-                                     "$(length(states)) states (columns)"))
+            throw(
+            InvalidPayoffError(
+                "the payoff matrix has size $(size(Q)) for " *
+                    "$(length(actions)) actions (rows) and " *
+                    "$(length(states)) states (columns)"
+            )
+        )
         allunique(actions) ||
             throw(InvalidPayoffError("action labels must be distinct, got $actions"))
         allunique(states) ||
             throw(InvalidPayoffError("state labels must be distinct, got $states"))
         i = findfirst(!isfinite, Q)
         i === nothing ||
-            throw(InvalidPayoffError("the payoff of action $(actions[i[1]]) in state " *
-                                     "$(states[i[2]]) is $(Q[i]), which is not finite"))
+            throw(
+            InvalidPayoffError(
+                "the payoff of action $(actions[i[1]]) in state " *
+                    "$(states[i[2]]) is $(Q[i]), which is not finite"
+            )
+        )
         if standard_errors !== nothing
             size(standard_errors) == size(Q) ||
-                throw(InvalidPayoffError("standard errors have size " *
-                                         "$(size(standard_errors)), the payoff matrix " *
-                                         "$(size(Q))"))
+                throw(
+                InvalidPayoffError(
+                    "standard errors have size " *
+                        "$(size(standard_errors)), the payoff matrix " *
+                        "$(size(Q))"
+                )
+            )
             all(x -> isfinite(x) && x >= 0, standard_errors) ||
                 throw(InvalidPayoffError("standard errors must be finite and nonnegative"))
         end
         if replicates !== nothing
             size(replicates) == size(Q) ||
-                throw(InvalidPayoffError("replicate counts have size $(size(replicates)), " *
-                                         "the payoff matrix $(size(Q))"))
+                throw(
+                InvalidPayoffError(
+                    "replicate counts have size $(size(replicates)), " *
+                        "the payoff matrix $(size(Q))"
+                )
+            )
             all(>=(1), replicates) ||
                 throw(InvalidPayoffError("every cell needs at least one replicate"))
         end
         if noise_correlation !== nothing
             (isfinite(noise_correlation) && -1.0 <= noise_correlation <= 1.0) ||
-                throw(InvalidPayoffError("noise_correlation must lie in [-1, 1], got " *
-                                         "$noise_correlation"))
+                throw(
+                InvalidPayoffError(
+                    "noise_correlation must lie in [-1, 1], got " *
+                        "$noise_correlation"
+                )
+            )
         end
-        return new{T,S}(actions, states, Q, standard_errors, replicates, noise_correlation)
+        return new{T, S}(actions, states, Q, standard_errors, replicates, noise_correlation)
     end
 end
 
-function PayoffTable(actions, states, Q::AbstractMatrix{T};
-                     standard_errors::Union{Nothing,AbstractMatrix{<:Real}}=nothing,
-                     replicates::Union{Nothing,AbstractMatrix{<:Integer}}=nothing,
-                     noise_correlation::Union{Nothing,Real}=nothing) where {T<:Real}
+function PayoffTable(
+        actions, states, Q::AbstractMatrix{T};
+        standard_errors::Union{Nothing, AbstractMatrix{<:Real}} = nothing,
+        replicates::Union{Nothing, AbstractMatrix{<:Integer}} = nothing,
+        noise_correlation::Union{Nothing, Real} = nothing
+    ) where {T <: Real}
     E = T === Bool ? Int : T
     se = standard_errors === nothing ? nothing : Matrix(standard_errors)
     reps = replicates === nothing ? nothing : Matrix{Int}(replicates)
     nc = noise_correlation === nothing ? nothing : Float64(noise_correlation)
-    return PayoffTable{E,typeof(se)}(_labels(actions), _labels(states), Matrix{E}(Q), se,
-                                     reps, nc)
+    return PayoffTable{E, typeof(se)}(
+        _labels(actions), _labels(states), Matrix{E}(Q), se,
+        reps, nc
+    )
 end
 
-function PayoffTable(Q::AbstractMatrix{<:Real};
-                     actions=_default_labels("a", size(Q, 1)),
-                     states=_default_labels("s", size(Q, 2)), standard_errors=nothing,
-                     replicates=nothing, noise_correlation=nothing)
+function PayoffTable(
+        Q::AbstractMatrix{<:Real};
+        actions = _default_labels("a", size(Q, 1)),
+        states = _default_labels("s", size(Q, 2)), standard_errors = nothing,
+        replicates = nothing, noise_correlation = nothing
+    )
     return PayoffTable(actions, states, Q; standard_errors, replicates, noise_correlation)
 end
 
@@ -122,14 +154,20 @@ Base.eltype(::PayoffTable{T}) where {T} = T
 
 function Base.:(==)(a::PayoffTable, b::PayoffTable)
     return a.actions == b.actions && a.states == b.states && a.Q == b.Q &&
-           a.standard_errors == b.standard_errors && a.replicates == b.replicates &&
-           a.noise_correlation == b.noise_correlation
+        a.standard_errors == b.standard_errors && a.replicates == b.replicates &&
+        a.noise_correlation == b.noise_correlation
 end
 function Base.hash(t::PayoffTable, h::UInt)
-    return hash(t.noise_correlation,
-                hash(t.replicates,
-                     hash(t.standard_errors,
-                          hash(t.Q, hash(t.states, hash(t.actions, hash(:PT, h)))))))
+    return hash(
+        t.noise_correlation,
+        hash(
+            t.replicates,
+            hash(
+                t.standard_errors,
+                hash(t.Q, hash(t.states, hash(t.actions, hash(:PT, h))))
+            )
+        )
+    )
 end
 
 """
@@ -161,9 +199,11 @@ action_labels(t::PayoffTable) = t.actions
 function _subtable(t::PayoffTable, rows, cols)
     se = t.standard_errors === nothing ? nothing : t.standard_errors[rows, cols]
     reps = t.replicates === nothing ? nothing : t.replicates[rows, cols]
-    return PayoffTable(t.actions[rows], t.states[cols], t.Q[rows, cols];
-                       standard_errors=se, replicates=reps,
-                       noise_correlation=t.noise_correlation)
+    return PayoffTable(
+        t.actions[rows], t.states[cols], t.Q[rows, cols];
+        standard_errors = se, replicates = reps,
+        noise_correlation = t.noise_correlation
+    )
 end
 
 # Arithmetic on tables with the same labels
@@ -186,22 +226,28 @@ function Base.:-(a::PayoffTable, b::PayoffTable)
     return PayoffTable(a.actions, a.states, a.Q - b.Q)
 end
 function Base.:-(a::PayoffTable)
-    return PayoffTable(a.actions, a.states, -a.Q; standard_errors=a.standard_errors,
-                       replicates=a.replicates, noise_correlation=a.noise_correlation)
+    return PayoffTable(
+        a.actions, a.states, -a.Q; standard_errors = a.standard_errors,
+        replicates = a.replicates, noise_correlation = a.noise_correlation
+    )
 end
 function Base.:*(c::Real, a::PayoffTable)
     isfinite(c) || throw(ArgumentError("a payoff table cannot be multiplied by $c"))
     se = a.standard_errors === nothing ? nothing : abs(c) .* a.standard_errors
-    return PayoffTable(a.actions, a.states, c .* a.Q; standard_errors=se,
-                       replicates=a.replicates, noise_correlation=a.noise_correlation)
+    return PayoffTable(
+        a.actions, a.states, c .* a.Q; standard_errors = se,
+        replicates = a.replicates, noise_correlation = a.noise_correlation
+    )
 end
 Base.:*(a::PayoffTable, c::Real) = c * a
 function Base.:/(a::PayoffTable, c::Real)
     (isfinite(c) && !iszero(c)) ||
         throw(ArgumentError("a payoff table cannot be divided by $c"))
     se = a.standard_errors === nothing ? nothing : a.standard_errors ./ abs(c)
-    return PayoffTable(a.actions, a.states, a.Q ./ c; standard_errors=se,
-                       replicates=a.replicates, noise_correlation=a.noise_correlation)
+    return PayoffTable(
+        a.actions, a.states, a.Q ./ c; standard_errors = se,
+        replicates = a.replicates, noise_correlation = a.noise_correlation
+    )
 end
 
 """
@@ -225,7 +271,7 @@ julia> combine_payoffs(uninfected => 1, infected => -1 // 2).Q
  470  190
 ```
 """
-function combine_payoffs(terms::Pair{<:PayoffTable,<:Real}...)
+function combine_payoffs(terms::Pair{<:PayoffTable, <:Real}...)
     isempty(terms) && throw(ArgumentError("combine_payoffs needs at least one table"))
     return reduce(+, (w * t for (t, w) in terms))
 end
@@ -233,20 +279,28 @@ end
 # A named collection: a named tuple, a dictionary, or a collection of `name => item`
 # pairs, each item of type `T`. `what` names the items in error messages.
 function _named_items(items, ::Type{T}, what::AbstractString) where {T}
-    out = Pair{Symbol,T}[]
+    out = Pair{Symbol, T}[]
     for (name, item) in pairs(items)
         if item isa Pair
             name, item = item
         end
         item isa T ||
-            throw(ArgumentError("expected named $what (a named tuple, a dictionary or " *
-                                "`name => item` pairs), got an entry of type " *
-                                "$(typeof(item))"))
+            throw(
+            ArgumentError(
+                "expected named $what (a named tuple, a dictionary or " *
+                    "`name => item` pairs), got an entry of type " *
+                    "$(typeof(item))"
+            )
+        )
         push!(out, Symbol(name) => item)
     end
     allunique(first.(out)) ||
-        throw(ArgumentError("the names of the $what must be distinct, got " *
-                            "$(first.(out))"))
+        throw(
+        ArgumentError(
+            "the names of the $what must be distinct, got " *
+                "$(first.(out))"
+        )
+    )
     return out
 end
 
@@ -260,17 +314,25 @@ function _named_table(tables, name)
     named = _named_tables(tables)
     i = findfirst(p -> first(p) == Symbol(name), named)
     i === nothing &&
-        throw(ArgumentError("there is no outcome table named $name among " *
-                            "$(first.(named))"))
+        throw(
+        ArgumentError(
+            "there is no outcome table named $name among " *
+                "$(first.(named))"
+        )
+    )
     return last(named[i])
 end
 
 function _count_table(table::PayoffTable, what::AbstractString)
     i = findfirst(<(0), table.Q)
     i === nothing ||
-        throw(InvalidPayoffError("the $what count of action $(table.actions[i[1]]) in " *
-                                 "state $(table.states[i[2]]) is $(table.Q[i]); a count " *
-                                 "cannot be negative"))
+        throw(
+        InvalidPayoffError(
+            "the $what count of action $(table.actions[i[1]]) in " *
+                "state $(table.states[i[2]]) is $(table.Q[i]); a count " *
+                "cannot be negative"
+        )
+    )
     return table
 end
 
@@ -298,8 +360,10 @@ true
 ```
 """
 function individuals_payoff(counts::PayoffTable)
-    return _linear_payoff(IndividualsUtility(:n),
-                          _ -> counts)
+    return _linear_payoff(
+        IndividualsUtility(:n),
+        _ -> counts
+    )
 end
 individuals_payoff(outcomes, name) = individuals_payoff(_named_table(outcomes, name))
 
@@ -345,14 +409,18 @@ julia> infection_payoff((; uninfected, infected); weight=0) == uninfected
 true
 ```
 """
-function infection_payoff(; uninfected::PayoffTable, infected::PayoffTable, weight::Real=1)
+function infection_payoff(; uninfected::PayoffTable, infected::PayoffTable, weight::Real = 1)
     u = InfectionUtility(; weight)
     return _linear_payoff(u, name -> name == u.uninfected ? uninfected : infected)
 end
-function infection_payoff(outcomes; uninfected=:uninfected, infected=:infected,
-                          weight::Real=1)
-    return infection_payoff(; uninfected=_named_table(outcomes, uninfected),
-                            infected=_named_table(outcomes, infected), weight)
+function infection_payoff(
+        outcomes; uninfected = :uninfected, infected = :infected,
+        weight::Real = 1
+    )
+    return infection_payoff(;
+        uninfected = _named_table(outcomes, uninfected),
+        infected = _named_table(outcomes, infected), weight
+    )
 end
 
 """
@@ -362,9 +430,11 @@ A random table of `m` actions by `n` states, for tests and examples. With a `Rat
 element type `T` the entries are integers from `-20:20` (so ties do occur and
 arithmetic is exact); otherwise they are standard normal draws.
 """
-function random_payoff_table(rng::AbstractRNG, m::Integer, n::Integer;
-                             T::Type{<:Real}=Float64, actions=_default_labels("a", m),
-                             states=_default_labels("s", n))
+function random_payoff_table(
+        rng::AbstractRNG, m::Integer, n::Integer;
+        T::Type{<:Real} = Float64, actions = _default_labels("a", m),
+        states = _default_labels("s", n)
+    )
     Q = T <: Rational ? T.(rand(rng, -20:20, m, n)) : randn(rng, T, m, n)
     return PayoffTable(actions, states, Q)
 end
