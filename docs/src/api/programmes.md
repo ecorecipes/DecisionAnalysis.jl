@@ -17,11 +17,22 @@ mixed_dominance_model
 separating_payoff_model
 budget_selection_model
 constrained_policy_model
+guardrail_dual_model
 generator_redundancy_model
 prune_generators
 DecisionProgram
 solve_program
 ProgramSolution
+```
+
+## Safe Minimum Standard guardrails and shadow costs
+
+```@docs
+ChanceGuardrail
+GuardrailAudit
+guardrail_satisfaction
+guardrail_audit
+shadow_cost_curve
 ```
 
 ## Reports and certificates
@@ -44,6 +55,8 @@ STOCHASTIC_DOMINANCE_SCHEMA
 export_stochastic_dominance_certificate
 INFO_GAP_CERTIFICATE_SCHEMA
 export_info_gap_certificate
+GUARDRAIL_CERTIFICATE_SCHEMA
+export_guardrail_certificate
 ```
 
 ## Exceptions

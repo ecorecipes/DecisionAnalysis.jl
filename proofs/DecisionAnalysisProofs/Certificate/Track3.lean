@@ -2,6 +2,7 @@ import DecisionAnalysisProofs.Certificate.Refutation
 import DecisionAnalysisProofs.Finite.StochasticDominance
 import DecisionAnalysisProofs.Finite.InfoGap
 import DecisionAnalysisProofs.Finite.ImplementationAndModel
+import DecisionAnalysisProofs.Finite.Guardrails
 
 /-!
 # DecisionAnalysisProofs.Certificate.Track3
@@ -290,5 +291,126 @@ theorem RawInfoGap.accepts_sound {r : RawInfoGap} (h : checkInfoGap r = true) :
   obtain ⟨p, hp, hdrop⟩ := exists_tvBall_attaining_shift r.q hp1 hδ
   refine ⟨p, hp, ?_⟩
   linarith
+
+/-! ### `"guardrail-certificate/1"` -/
+
+/-- A decoded `"guardrail-certificate/1"` document. -/
+structure RawGuardrail where
+  /-- Primary measurable payoff table: rows are actions, columns are states. -/
+  payoff : List (List ℚ)
+  /-- Prior over states. -/
+  prior : List ℚ
+  /-- List of `m` guardrail payoff tables, each of the same shape as `payoff`. -/
+  guardrailPayoffs : List (List (List ℚ))
+  /-- Safety thresholds `τ_k` for each guardrail. -/
+  thresholds : List ℚ
+  /-- Required minimum satisfaction probabilities `c_k ∈ [0, 1]`. -/
+  confidences : List ℚ
+  /-- Claimed unconstrained Bayes value `actNowValue`. -/
+  naiveValue : ℚ
+  /-- Claimed optimal mixed policy `μ*` over actions. -/
+  mixedPolicy : List ℚ
+  /-- Claimed optimal constrained mixed value. -/
+  mixedValue : ℚ
+  /-- Claimed shadow cost `naiveValue - mixedValue`. -/
+  shadowCostMixed : ℚ
+  /-- Dual intercept `y₀`. -/
+  dualY0 : ℚ
+  /-- Dual shadow prices `y_k ≥ 0`. -/
+  dualY : List ℚ
+
+/-- Primary payoff table indexed on nonempty action/state types. -/
+def RawGuardrail.u (r : RawGuardrail) :
+    Fin (r.payoff.tail.length + 1) → Fin (r.prior.tail.length + 1) → ℚ :=
+  table r.payoff (r.payoff.tail.length + 1) (r.prior.tail.length + 1)
+
+/-- Prior over states. -/
+def RawGuardrail.p (r : RawGuardrail) : Fin (r.prior.tail.length + 1) → ℚ :=
+  vec r.prior (r.prior.tail.length + 1)
+
+/-- Guardrail payoff table `k`. -/
+def RawGuardrail.gPayoff (r : RawGuardrail) (k : Fin r.guardrailPayoffs.length) :
+    Fin (r.payoff.tail.length + 1) → Fin (r.prior.tail.length + 1) → ℚ :=
+  table (r.guardrailPayoffs.get k) (r.payoff.tail.length + 1) (r.prior.tail.length + 1)
+
+/-- Guardrail threshold vector. -/
+def RawGuardrail.τ (r : RawGuardrail) : Fin r.guardrailPayoffs.length → ℚ :=
+  vec r.thresholds r.guardrailPayoffs.length
+
+/-- Guardrail confidence vector. -/
+def RawGuardrail.c (r : RawGuardrail) : Fin r.guardrailPayoffs.length → ℚ :=
+  vec r.confidences r.guardrailPayoffs.length
+
+/-- Satisfaction probability matrix `s k a = guardrailSatProb (gPayoff k) p (τ k) a`. -/
+def RawGuardrail.s (r : RawGuardrail) (k : Fin r.guardrailPayoffs.length)
+    (a : Fin (r.payoff.tail.length + 1)) : ℚ :=
+  guardrailSatProb (r.gPayoff k) r.p (r.τ k) a
+
+/-- Claimed mixed policy `μ`. -/
+def RawGuardrail.μ (r : RawGuardrail) : Fin (r.payoff.tail.length + 1) → ℚ :=
+  vec r.mixedPolicy (r.payoff.tail.length + 1)
+
+/-- Claimed dual shadow prices `y`. -/
+def RawGuardrail.y (r : RawGuardrail) : Fin r.guardrailPayoffs.length → ℚ :=
+  vec r.dualY r.guardrailPayoffs.length
+
+/-- What the guardrail certificate checker decides. -/
+def RawGuardrail.Accepts (r : RawGuardrail) : Prop :=
+  0 < r.payoff.length ∧
+  0 < r.prior.length ∧
+  0 < r.guardrailPayoffs.length ∧
+  rect r.payoff (r.payoff.tail.length + 1) (r.prior.tail.length + 1) = true ∧
+  (∀ k : Fin r.guardrailPayoffs.length,
+    rect (r.guardrailPayoffs.get k) (r.payoff.tail.length + 1) (r.prior.tail.length + 1) = true) ∧
+  r.thresholds.length = r.guardrailPayoffs.length ∧
+  r.confidences.length = r.guardrailPayoffs.length ∧
+  r.mixedPolicy.length = r.payoff.length ∧
+  r.dualY.length = r.guardrailPayoffs.length ∧
+  NonnegPrior r.p ∧ NormalisedPrior r.p ∧
+  (∀ k : Fin r.guardrailPayoffs.length, 0 ≤ r.c k ∧ r.c k ≤ 1) ∧
+  GuardrailFeasible r.s r.c r.μ ∧
+  GuardrailDualFeasible r.u r.p r.s r.dualY0 r.y ∧
+  r.naiveValue = actNowValue r.u r.p ∧
+  r.mixedValue = mixedExpectedUtility r.u r.p r.μ ∧
+  r.mixedValue = r.dualY0 - ∑ k : Fin r.guardrailPayoffs.length, r.y k * r.c k ∧
+  r.shadowCostMixed = r.naiveValue - r.mixedValue
+
+instance (r : RawGuardrail) : Decidable r.Accepts := by
+  unfold RawGuardrail.Accepts GuardrailFeasible GuardrailDualFeasible; infer_instance
+
+/-- The guardrail certificate checker run by `lake exe check_certificate`. -/
+def checkGuardrail (r : RawGuardrail) : Bool := decide r.Accepts
+
+/-- **Soundness of `"guardrail-certificate/1"`.** If accepted, `r.μ` is globally optimal
+over all chance-constrained feasible mixed policies (`IsGuardrailOptimal`), `r.shadowCostMixed`
+equals the exact nonnegative shadow cost `shadowCost r.u r.p r.μ`, every pure compliant
+action pays at least `r.shadowCostMixed`, and tightening confidence to any `c' ≥ c` incurs
+at least the marginal dual shadow-price increment `∑ k, r.y k * (c' k - r.c k)`. -/
+theorem RawGuardrail.accepts_sound {r : RawGuardrail} (h : checkGuardrail r = true) :
+    NonnegPrior r.p ∧ NormalisedPrior r.p ∧
+      IsGuardrailOptimal r.u r.p r.s r.c r.μ ∧
+      r.shadowCostMixed = shadowCost r.u r.p r.μ ∧
+      0 ≤ r.shadowCostMixed ∧
+      (∀ a, PureGuardrailFeasible r.s r.c a →
+        r.shadowCostMixed ≤ actNowValue r.u r.p - expectedUtility r.u r.p a) ∧
+      (∀ c' ν, GuardrailFeasible r.s c' ν →
+        r.shadowCostMixed + ∑ k : Fin r.guardrailPayoffs.length, r.y k * (c' k - r.c k) ≤
+          shadowCost r.u r.p ν) := by
+  have h' : r.Accepts := of_decide_eq_true h
+  obtain ⟨-, -, -, -, -, -, -, -, -, hp0, hp1, -, hprimal, hdual, hnaive, hmv, hgap, hsc⟩ := h'
+  have hgap' : mixedExpectedUtility r.u r.p r.μ =
+      r.dualY0 - ∑ k : Fin r.guardrailPayoffs.length, r.y k * r.c k := hmv.symm.trans hgap
+  have hopt : IsGuardrailOptimal r.u r.p r.s r.c r.μ :=
+    guardrail_strong_duality_optimal r.u r.p hprimal hdual hgap'
+  have hsc_eq : r.shadowCostMixed = shadowCost r.u r.p r.μ := by
+    unfold shadowCost; rw [hsc, hnaive, hmv]
+  refine ⟨hp0, hp1, hopt, hsc_eq, ?_, ?_, ?_⟩
+  · rw [hsc_eq]; exact shadowCost_nonneg r.u r.p hprimal
+  · intro a ha
+    rw [hsc_eq]
+    exact pure_shadowCost_ge_mixed_shadowCost r.u r.p hopt ha
+  · intro c' ν hν
+    rw [hsc_eq]
+    exact dual_sensitivity_lower_bound r.u r.p hdual hgap' hν
 
 end DecisionAnalysisProofs.Certificate

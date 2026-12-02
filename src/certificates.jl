@@ -619,6 +619,14 @@ The schema identifier, `"info-gap-certificate/1"`, written by
 const INFO_GAP_CERTIFICATE_SCHEMA = "info-gap-certificate/1"
 
 """
+    GUARDRAIL_CERTIFICATE_SCHEMA
+
+The schema identifier, `"guardrail-certificate/1"`, written by
+[`export_guardrail_certificate`](@ref).
+"""
+const GUARDRAIL_CERTIFICATE_SCHEMA = "guardrail-certificate/1"
+
+"""
     export_redundant_generator_witness(io::IO, credal::CredalSet, index::Integer;
                                        optimizer=nothing,
                                        rounding_tol=(1e-8, 1e-10, 1e-12))
@@ -905,6 +913,144 @@ function export_info_gap_certificate(
     )
     return _to_path(
         io -> export_info_gap_certificate(io, problem, action, requirement),
+        path
+    )
+end
+
+"""
+    export_guardrail_certificate(io::IO, problem::DecisionProblem,
+                                 guardrails::AbstractVector{<:ChanceGuardrail};
+                                 optimizer=nothing, rounding_tol=(1e-8, 1e-10, 1e-12))
+    export_guardrail_certificate(path::AbstractString, problem::DecisionProblem,
+                                 guardrails::AbstractVector{<:ChanceGuardrail}; kw...)
+
+Write an exact chance-constrained Safe Minimum Standard guardrail certificate as JSON with
+schema `"guardrail-certificate/1"` ([`GUARDRAIL_CERTIFICATE_SCHEMA`](@ref)), backed by
+Lean's `Certificate.RawGuardrail.accepts_sound` and `guardrail_strong_duality_optimal`.
+
+Requires exact (`Rational` or integer) primary payoffs, prior, guardrail payoffs,
+thresholds, and confidence floors ([`InexactCertificateError`](@ref) otherwise), with
+`min_expected === nothing` on every guardrail. Solves both the primal policy LP and the
+exact dual shadow-price LP ([`guardrail_dual_model`](@ref)), verifies primal feasibility,
+dual feasibility, zero duality gap, and `shadow_cost_mixed = naive_value - mixed_value` in
+exact `Rational{BigInt}` arithmetic before writing, and throws [`WitnessError`](@ref) if
+the guardrails are infeasible or exact certification fails.
+"""
+function export_guardrail_certificate(
+        io::IO,
+        problem::DecisionProblem,
+        guardrails::AbstractVector{<:ChanceGuardrail};
+        optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
+    prior = _validate_guardrails(problem, guardrails, :export_guardrail_certificate)
+    Q = _feasible_Q(problem)
+    _require_exact("payoff", Q)
+    _require_exact("prior", prior)
+    for g in guardrails
+        g.min_expected === nothing ||
+            throw(
+            ArgumentError(
+                "export_guardrail_certificate supports chance-only guardrails " *
+                    "(got min_expected = $(g.min_expected) on :$(g.name))"
+            )
+        )
+        _require_exact("guardrail payoff :$(g.name)", g.payoff.Q)
+        _is_exact(typeof(g.threshold)) ||
+            throw(InexactCertificateError("guardrail threshold :$(g.name)", typeof(g.threshold)))
+        _is_exact(typeof(g.min_prob)) ||
+            throw(InexactCertificateError("guardrail min_prob :$(g.name)", typeof(g.min_prob)))
+    end
+
+    aud = guardrail_audit(problem, guardrails; optimizer, rounding_tol)
+    aud.feasible ||
+        throw(WitnessError("the chance-constrained guardrail LP is infeasible"))
+    aud.dual_y0 === nothing &&
+        throw(WitnessError("exact dual shadow-price witness could not be obtained"))
+
+    actions = aud.actions
+    na = length(actions)
+    m = length(guardrails)
+    p_rat = [_BigRat(x) for x in prior]
+    Q_rat = [_BigRat(Q[a, j]) for a in 1:na, j in axes(Q, 2)]
+    eu_rat = [sum(Q_rat[a, j] * p_rat[j] for j in axes(Q_rat, 2)) for a in 1:na]
+    naive_rat = maximum(eu_rat)
+
+    g_mats = Matrix{_BigRat}[
+        _BigRat.(_feasible_rows(problem, g.payoff.Q)) for g in guardrails
+    ]
+    thr_rat = _BigRat[_BigRat(g.threshold) for g in guardrails]
+    conf_rat = _BigRat[_BigRat(g.min_prob) for g in guardrails]
+    sat_rat = Matrix{_BigRat}(undef, m, na)
+    for k in 1:m, a in 1:na
+        acc = zero(_BigRat)
+        M = g_mats[k]
+        for j in axes(M, 2)
+            if M[a, j] >= thr_rat[k]
+                acc += p_rat[j]
+            end
+        end
+        sat_rat[k, a] = acc
+    end
+
+    μ_rat = _BigRat[_BigRat(x) for x in aud.mixed_policy]
+    y0_rat = _BigRat(aud.dual_y0)
+    y_rat = _BigRat[_BigRat(x) for x in aud.dual_y]
+    mv_rat = sum(μ_rat[a] * eu_rat[a] for a in 1:na)
+    sc_rat = naive_rat - mv_rat
+    dual_obj = y0_rat - sum(y_rat[k] * conf_rat[k] for k in 1:m)
+
+    # Exact verification matching Lean's `RawGuardrail.Accepts`.
+    primal_ok = length(μ_rat) == na &&
+        all(x -> x >= zero(_BigRat), μ_rat) &&
+        sum(μ_rat) == one(_BigRat) &&
+        all(k -> sum(μ_rat[a] * sat_rat[k, a] for a in 1:na) >= conf_rat[k], 1:m)
+    dual_ok = length(y_rat) == m &&
+        all(v -> v >= zero(_BigRat), y_rat) &&
+        all(a -> y0_rat - sum(y_rat[k] * sat_rat[k, a] for k in 1:m) >= eu_rat[a], 1:na)
+    gap_ok = (mv_rat == dual_obj) && (sc_rat >= zero(_BigRat))
+    (primal_ok && dual_ok && gap_ok) ||
+        throw(
+        WitnessError(
+            "the guardrail primal-dual witness did not pass exact verification " *
+                "(primal=$primal_ok, dual=$dual_ok, zero_gap=$gap_ok)"
+        )
+    )
+
+    g_mats_json = "[" * join((_json(M) for M in g_mats), ", ") * "]"
+    _write_object(
+        io,
+        Pair{String, String}[
+            "schema" => _json_string(GUARDRAIL_CERTIFICATE_SCHEMA),
+            "actions" => _json(actions),
+            "states" => _json(problem.payoff.states),
+            "payoff" => _json(Q_rat),
+            "prior" => _json(p_rat),
+            "guardrail_names" => _json(aud.guardrail_names),
+            "guardrail_payoffs" => g_mats_json,
+            "thresholds" => _json(thr_rat),
+            "confidences" => _json(conf_rat),
+            "naive_value" => _json(naive_rat),
+            "mixed_policy" => _json(μ_rat),
+            "mixed_value" => _json(mv_rat),
+            "shadow_cost_mixed" => _json(sc_rat),
+            "dual_y0" => _json(y0_rat),
+            "dual_y" => _json(y_rat),
+        ],
+        0
+    )
+    println(io)
+    return nothing
+end
+
+function export_guardrail_certificate(
+        path::AbstractString,
+        problem::DecisionProblem,
+        guardrails::AbstractVector{<:ChanceGuardrail};
+        kw...
+    )
+    return _to_path(
+        io -> export_guardrail_certificate(io, problem, guardrails; kw...),
         path
     )
 end

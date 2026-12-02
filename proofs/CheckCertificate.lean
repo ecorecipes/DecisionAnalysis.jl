@@ -214,6 +214,39 @@ def decodeInfoGap (j : Json) : Except String RawInfoGap := do
       threshold := ← ratOfJson (← field j "threshold")
       shift }
 
+def decodeGuardrail (j : Json) : Except String RawGuardrail := do
+  let nA ← labelCount j "actions"
+  let nS ← labelCount j "states"
+  let nG ← labelCount j "guardrail_names"
+  if nA = 0 ∨ nS = 0 ∨ nG = 0 then
+    throw "needs at least one action, state, and guardrail"
+  let payoff ← ratMatrix (← field j "payoff")
+  requireRect "payoff" payoff nA nS
+  let prior ← ratList (← field j "prior")
+  if prior.length ≠ nS then throw s!"prior has {prior.length} entries for {nS} states"
+  let gArr ← (← field j "guardrail_payoffs").getArr?
+  let guardrailPayoffs ← gArr.toList.mapM ratMatrix
+  if guardrailPayoffs.length ≠ nG then
+    throw s!"guardrail_payoffs has {guardrailPayoffs.length} matrices for {nG} guardrails"
+  for gm in guardrailPayoffs do
+    requireRect "guardrail_payoff" gm nA nS
+  let thresholds ← ratList (← field j "thresholds")
+  let confidences ← ratList (← field j "confidences")
+  let mixedPolicy ← ratList (← field j "mixed_policy")
+  let dualY ← ratList (← field j "dual_y")
+  pure
+    { payoff
+      prior
+      guardrailPayoffs
+      thresholds
+      confidences
+      naiveValue := ← ratOfJson (← field j "naive_value")
+      mixedPolicy
+      mixedValue := ← ratOfJson (← field j "mixed_value")
+      shadowCostMixed := ← ratOfJson (← field j "shadow_cost_mixed")
+      dualY0 := ← ratOfJson (← field j "dual_y0")
+      dualY }
+
 /-- The conjuncts of `CoreMatches` and `InfoMatches`, decided one by one (printing only). -/
 def components (I : Instance) (r : Raw) : List (String × Bool) :=
   let c := r.claims
@@ -379,6 +412,20 @@ def runInfoGap (j : Json) : IO UInt32 := do
     else
       return 1
 
+def runGuardrail (j : Json) : IO UInt32 := do
+  match decodeGuardrail j with
+  | .error e => IO.eprintln s!"malformed guardrail certificate: {e}"; return 2
+  | .ok r =>
+    IO.println s!"schema: guardrail-certificate/1"
+    IO.println s!"actions: {r.payoff.length}, states: {r.prior.length}, guardrails: {r.guardrailPayoffs.length}, shadow_cost_mixed: {r.shadowCostMixed}"
+    let ok := checkGuardrail r
+    IO.println s!"accepted: {if ok then "yes" else "no"}"
+    if ok then
+      IO.println "theorem Certificate.RawGuardrail.accepts_sound: applies"
+      return 0
+    else
+      return 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | [path] =>
@@ -397,6 +444,7 @@ def main (args : List String) : IO UInt32 := do
         | .ok "redundant-generator-witness/1" => runRedundantGenerator j
         | .ok "stochastic-dominance-certificate/1" => runStochasticDominance j
         | .ok "info-gap-certificate/1" => runInfoGap j
+        | .ok "guardrail-certificate/1" => runGuardrail j
         | .ok s => IO.eprintln s!"unknown schema {s.quote}"; return 2
         | .error e => IO.eprintln s!"malformed document: {e}"; return 2
   | _ =>

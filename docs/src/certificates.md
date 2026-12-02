@@ -352,6 +352,28 @@ total-variation ball of radius `horizon` around `prior` (Lean
 | `threshold` | number `≥ min(q)` | payoff threshold `t` separating saturated and untouched states |
 | `shift` | array of `n` numbers | feasible greedy mass shift `δ*[θ]` |
 
+## Schema `guardrail-certificate/1`
+
+Establishes exact primal feasibility, dual shadow-price feasibility, zero duality gap
+(hence global optimality over all chance-constrained mixed policies), and exact shadow
+cost for a Safe Minimum Standard [`ChanceGuardrail`](@ref) problem (Lean
+`Certificate.RawGuardrail.accepts_sound`, `guardrail_strong_duality_optimal`,
+`shadowCost_monotone_in_confidence`, `dual_sensitivity_lower_bound`), written by
+[`export_guardrail_certificate`](@ref).
+
+| member | type | meaning |
+|---|---|---|
+| `schema` | string | always `"guardrail-certificate/1"` |
+| `actions`, `states` | arrays of strings | feasible action and state labels |
+| `payoff` | `m` arrays of `n` numbers | primary measurable payoff table `Q[a][θ]` |
+| `prior` | array of `n` numbers | probability vector `p[θ]` |
+| `guardrail_names` | array of `k` strings | guardrail identifiers |
+| `guardrail_payoffs` | `k` matrices (`m × n`) | secondary/latent metric tables `R_r[a][θ]` |
+| `thresholds`, `confidences` | arrays of `k` numbers | safety thresholds `τ_r` and floors `c_r ∈ [0, 1]` |
+| `naive_value`, `mixed_value`, `shadow_cost_mixed` | numbers | unconstrained value, optimal constrained value, and shadow cost |
+| `mixed_policy` | array of `m` numbers | optimal simplex policy `μ*[a]` |
+| `dual_y0`, `dual_y` | number, array of `k` numbers | dual intercept `y₀` and marginal shadow prices `y_r ≥ 0` |
+
 ## The fixture file
 
 `test/fixtures/worked_examples.json` (schema `"decision-fixtures/1"`) holds the three

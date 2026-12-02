@@ -1,0 +1,20 @@
+{
+  "schema": "guardrail-certificate/1",
+  "actions": ["coerced_high_yield", "guardrailed_adapt", "status_quo"],
+  "states": ["mild", "moderate", "severe"],
+  "payoff": [["100", "92", "84"], ["80", "80", "80"], ["50", "50", "50"]],
+  "prior": ["1/2", "1/4", "1/4"],
+  "guardrail_names": ["basin", "reactivity"],
+  "guardrail_payoffs": [
+    [["12", "4", "2"], ["15", "14", "12"], ["11", "11", "9"]],
+    [["5", "2", "-4"], ["4", "4", "3"], ["2", "1", "1"]]
+  ],
+  "thresholds": ["10", "0"],
+  "confidences": ["4/5", "4/5"],
+  "naive_value": "94",
+  "mixed_policy": ["2/5", "3/5", "0"],
+  "mixed_value": "428/5",
+  "shadow_cost_mixed": "42/5",
+  "dual_y0": "108",
+  "dual_y": ["28", "0"]
+}

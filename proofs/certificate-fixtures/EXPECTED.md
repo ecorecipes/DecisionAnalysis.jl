@@ -73,3 +73,6 @@ No Julia exporter writes these yet.
 | `info_gap_exact.json` | payoff `[10, 0]`, prior `[4/5, 1/5]`, requirement `5`, horizon `3/10`, threshold `10`, shift `[3/10, 0]` | accepted (exit 0) |
 | `reject_info_gap_overstated_horizon.json` | same problem with overstated horizon `2/5` (worst expectation `4 < 5`) | rejected (exit 1) |
 | `malformed_info_gap_missing_shift.json` | `shift` member omitted | malformed (exit 2) |
+| `guardrail_coerced.json` | 3-action coerced-resilience SMS problem (`shadow_cost_mixed = 42/5`, `dual_y = [28, 0]`) | accepted (exit 0) |
+| `reject_guardrail_bad_dual.json` | same problem with `dual_y0 = 107` (dual infeasible / nonzero gap) | rejected (exit 1) |
+| `reject_guardrail_infeasible.json` | naive coerced policy `[1, 0, 0]` violating both chance guardrails | rejected (exit 1) |

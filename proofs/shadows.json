@@ -74,6 +74,12 @@
       "module": "CertificateSoundness",
       "shadows": 4,
       "informal_claim": "All 8 rational certificate and witness checkers (decision, garbling, E-admissible, not-E-admissible, not-garbling, redundant-generator, stochastic-dominance, info-gap) are sound against verified library definitions, and the flood, epidemic, and equipment worked examples match exact rational ground truth."
+    },
+    {
+      "id": "da.guardrails-shadow-cost",
+      "module": "GuardrailsAndShadowCost",
+      "shadows": 4,
+      "informal_claim": "Chance-constrained Safe Minimum Standard guardrails have bounded, threshold-antitone satisfaction probabilities and confidence-antitone feasible sets; shadow cost is nonnegative, zero when a Bayes action is compliant, and strictly positive under coerced resilience; LP strong duality certifies global optimality, monotonicity of shadow cost in confidence, pure-vs-mixed dominance, and marginal dual shadow-price sensitivity; Blackwell proxy garbling/deficiency bounds EVSI loss on latent metrics and guardrail-certificate/1 is sound."
     }
   ]
 }

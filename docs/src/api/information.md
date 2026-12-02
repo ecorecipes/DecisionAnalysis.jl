@@ -54,4 +54,5 @@ payoff_range
 largest_action_range
 largest_regret
 deficiency_value_bound
+proxy_monitor_bound
 ```

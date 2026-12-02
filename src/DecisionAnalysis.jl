@@ -146,8 +146,10 @@ export policy_regions, one_way_thresholds, two_way_policy_regions, decision_curv
 export DecisionProgram, ProgramSolution, solve_program, eadmissibility_model,
     garbling_model, deficiency_model, evpi_envelope_model, mixed_dominance_model,
     separating_payoff_model, budget_selection_model, constrained_policy_model,
-    generator_redundancy_model, prune_generators
-# Fidelity
+    generator_redundancy_model, prune_generators, guardrail_dual_model
+# Guardrails, shadow costs and fidelity
+export ChanceGuardrail, GuardrailAudit, guardrail_satisfaction, guardrail_audit,
+    shadow_cost_curve, proxy_monitor_bound
 export total_variation, decision_loss_bound, payoff_range, largest_action_range,
     largest_regret, deficiency_value_bound
 # Reports and certificates
@@ -158,7 +160,8 @@ export DecisionReport, CERTIFICATE_SCHEMA, export_decision_certificate,
     export_not_garbling_witness, REDUNDANT_GENERATOR_WITNESS_SCHEMA,
     export_redundant_generator_witness, STOCHASTIC_DOMINANCE_SCHEMA,
     export_stochastic_dominance_certificate, INFO_GAP_CERTIFICATE_SCHEMA,
-    export_info_gap_certificate
+    export_info_gap_certificate, GUARDRAIL_CERTIFICATE_SCHEMA,
+    export_guardrail_certificate
 
 include("errors.jl")
 include("lp.jl")
@@ -184,6 +187,7 @@ include("sensitivity.jl")
 include("programs.jl")
 include("solve.jl")
 include("fidelity.jl")
+include("guardrails.jl")
 include("design.jl")
 include("survey.jl")
 include("adaptive.jl")
