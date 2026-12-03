@@ -221,8 +221,22 @@ Fields:
 - `satisfaction::Matrix{P}` — `m × n_a` matrix of `P_p(R_k(a, θ) ≥ τ_k)`.
 - `expected_guardrails::Matrix{T}` — `m × n_a` matrix of `E_p[R_k(a, θ)]`.
 - `naive_violates::Vector{Symbol}` — guardrail names breached by `naive_action`.
-- `coerced_detected::Bool` — `true` if `naive_action` breaches any guardrail (or degrades
-  any guardrail expectation relative to `baseline` when `baseline !== nothing`).
+- `naive_degrades_baseline::Vector{Symbol}` — guardrail names whose expected value under
+  `naive_action` falls strictly below `baseline` (`E_p[R_k(naive)] < E_p[R_k(baseline)]`;
+  empty when `baseline === nothing`).
+- `guardrail_breach_detected::Bool` — `true` iff `!isempty(naive_violates)` (`naive_action`
+  misses at least one Safe Minimum Standard threshold).
+- `baseline_erosion_detected::Bool` — `true` iff `!isempty(naive_degrades_baseline)`
+  (`naive_action` actively erodes at least one guardrail axis below `baseline`, i.e., strict
+  coerced resilience).
+- `divergence_class::Symbol` — three-way classification of `naive_action`:
+  `:active_erosion` (erodes at least one axis below `baseline`), `:guardrail_shortfall`
+  (improves or preserves all axes relative to `baseline` yet still breaches a guardrail
+  threshold), or `:aligned` (no breach and no erosion).
+- `coerced_detected::Bool` — umbrella divergence flag (`guardrail_breach_detected ||
+  baseline_erosion_detected`, i.e., `divergence_class !== :aligned`), retained for backward
+  compatibility; inspect `baseline_erosion_detected` and `divergence_class` to separate
+  active baseline erosion from guardrail shortfall.
 - `feasible::Bool` — whether the chance-constrained mixed policy LP is feasible.
 - `mixed_policy::Vector{D}` — optimal simplex weights `μ*` over `actions` (empty if infeasible).
 - `mixed_value::Union{Nothing, D}` — optimal constrained mixed expected primary payoff.
@@ -244,6 +258,10 @@ struct GuardrailAudit{T <: Real, P <: Real, D <: Real}
     satisfaction::Matrix{P}
     expected_guardrails::Matrix{T}
     naive_violates::Vector{Symbol}
+    naive_degrades_baseline::Vector{Symbol}
+    guardrail_breach_detected::Bool
+    baseline_erosion_detected::Bool
+    divergence_class::Symbol
     coerced_detected::Bool
     feasible::Bool
     mixed_policy::Vector{D}
@@ -322,8 +340,8 @@ function guardrail_audit(
     chance_tuples = Tuple{PayoffTable, Real, Real}[]
     exp_tuples = Tuple{PayoffTable, Symbol, Real}[]
     naive_violates = Symbol[]
+    naive_degrades_baseline = Symbol[]
     pure_ok = trues(na)
-    degrades_baseline = false
 
     for (k, g) in enumerate(guardrails)
         M = _feasible_rows(problem, g.payoff.Q)
@@ -350,7 +368,7 @@ function guardrail_audit(
         breach && push!(naive_violates, g.name)
 
         if base_idx !== nothing && exp_mat[k, naive_idx] + tol_e < exp_mat[k, base_idx]
-            degrades_baseline = true
+            push!(naive_degrades_baseline, g.name)
         end
 
         for a in 1:na
@@ -363,7 +381,16 @@ function guardrail_audit(
         end
     end
 
-    coerced = !isempty(naive_violates) || degrades_baseline
+    guardrail_breach = !isempty(naive_violates)
+    baseline_erosion = !isempty(naive_degrades_baseline)
+    divergence_class = if baseline_erosion
+        :active_erosion
+    elseif guardrail_breach
+        :guardrail_shortfall
+    else
+        :aligned
+    end
+    coerced = guardrail_breach || baseline_erosion
 
     # Solve primal chance-constrained policy LP
     prog = constrained_policy_model(problem; constraints = exp_tuples, chance = chance_tuples)
@@ -431,6 +458,10 @@ function guardrail_audit(
         sat_mat,
         exp_mat,
         naive_violates,
+        naive_degrades_baseline,
+        guardrail_breach,
+        baseline_erosion,
+        divergence_class,
         coerced,
         feasible,
         mixed_policy,

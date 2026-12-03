@@ -57,7 +57,11 @@ using JSON: JSON
         @test aud.naive_action === :coerced_high_yield
         @test aud.naive_value == 94 // 1
         @test aud.coerced_detected
+        @test aud.guardrail_breach_detected
+        @test aud.baseline_erosion_detected
+        @test aud.divergence_class === :active_erosion
         @test aud.naive_violates == [:basin, :reactivity]
+        @test aud.naive_degrades_baseline == [:basin]
         @test aud.feasible
         # At c = 4/5, basin constraint: (1/2) μ1 + 1 μ2 >= 4/5 => μ2 >= 3/5, μ1 = 2/5
         # Reactivity check at μ = [2/5, 3/5, 0]: (2/5)(3/4) + (3/5)(1) = 9/10 >= 4/5 (slack!)
@@ -84,6 +88,48 @@ using JSON: JSON
         end
         # Exact marginal shadow price on binding basin constraint: d(shadow_cost)/dc1 = 14 / (1/2) = 28
         @test aud.dual_y == [28 // 1, 0 // 1]
+    end
+
+    @testset "Active baseline erosion vs. guardrail shortfall vs. aligned" begin
+        # Guardrail shortfall: naive choice improves latent resilience over baseline
+        # (E = 8 > E_base = 2), yet falls short of the threshold 10 (P = 1/2 < 4/5).
+        pt_shortfall = PayoffTable(
+            actions, states,
+            [
+                10 // 1 6 // 1 6 // 1;   # naive: E = 8 > 2, P(>=10) = 1/2 (shortfall, NOT erosion)
+                12 // 1 12 // 1 12 // 1; # guardrailed: E = 12, P(>=10) = 1
+                2 // 1 2 // 1 2 // 1     # baseline: E = 2
+            ]
+        )
+        g_sf = ChanceGuardrail(:persistence, pt_shortfall, 10 // 1, 4 // 5)
+        aud_sf = guardrail_audit(dp, [g_sf])
+        @test aud_sf.guardrail_breach_detected
+        @test !aud_sf.baseline_erosion_detected
+        @test isempty(aud_sf.naive_degrades_baseline)
+        @test aud_sf.naive_violates == [:persistence]
+        @test aud_sf.divergence_class === :guardrail_shortfall
+        @test aud_sf.coerced_detected
+        @test aud_sf.shadow_cost_mixed == 42 // 5
+
+        # Aligned: naive choice clears threshold AND improves over baseline.
+        pt_aligned = PayoffTable(
+            actions, states,
+            [
+                12 // 1 11 // 1 10 // 1; # naive: E = 45/4, P(>=10) = 1
+                11 // 1 11 // 1 10 // 1;
+                8 // 1 8 // 1 8 // 1
+            ]
+        )
+        g_al = ChanceGuardrail(:persistence, pt_aligned, 10 // 1, 4 // 5)
+        aud_al = guardrail_audit(dp, [g_al])
+        @test !aud_al.guardrail_breach_detected
+        @test !aud_al.baseline_erosion_detected
+        @test isempty(aud_al.naive_violates)
+        @test isempty(aud_al.naive_degrades_baseline)
+        @test aud_al.divergence_class === :aligned
+        @test !aud_al.coerced_detected
+        @test aud_al.shadow_cost_mixed == 0 // 1
+        @test aud_al.shadow_cost_pure == 0 // 1
     end
 
     @testset "shadow_cost_curve monotonicity & dual sensitivity lower bound" begin
