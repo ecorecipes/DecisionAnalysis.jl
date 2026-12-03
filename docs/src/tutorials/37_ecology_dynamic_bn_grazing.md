@@ -138,8 +138,7 @@ png_figure(plt_tw)
 ## 2. Mutual information versus EVSI
 
 In ecological Bayesian-network practice, variables are commonly ranked
-by **mutual information** (entropy reduction on the target node, Marcot
-2012) using `BayesianNetworkInference.mutual_information`. Yet
+by **mutual information** (entropy reduction on the target node, Marcot 2012) using `BayesianNetworkInference.mutual_information`. Yet
 information theory alone ignores the actions and payoffs: a variable
 with high mutual information can still have **zero** expected value of
 sample information (`evsi`) if the same action remains optimal after

@@ -378,8 +378,7 @@ In the normal model used as a check in the previous vignette (payoffs 0
 and p₁ − p₂, p₁ ~ N(1, 1), p₂ ~ N(0, 2²)), a study of `m` observations
 of p₁ with standard deviation 1 has a closed-form EVSI: the preposterior
 mean of p₁ is normal with variance m / (m + 1), which gives 0.0723251
-for m = 10 and 0.0821176 for m = 100. The prior effective sample size is
-1.
+for m = 10 and 0.0821176 for m = 100. The prior effective sample size is 1.
 
 ``` julia
 rng = Xoshiro(20261123)

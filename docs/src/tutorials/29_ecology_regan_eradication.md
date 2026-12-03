@@ -238,8 +238,7 @@ For the best estimates the dynamic programme asks for one survey more
 than the rule, and for the hardest combination two more: nine empty
 surveys.
 
-The paper compares the two methods at a cost ratio of 1 : 100 (its Fig.
-2) and says that when persistence is above 0.8 the rule underestimates
+The paper compares the two methods at a cost ratio of 1 : 100 (its Fig. 2) and says that when persistence is above 0.8 the rule underestimates
 “by one or two surveys if the probability of detection is high (q =
 0.95), and about five surveys if the probability of detection is very
 low (q = 0.05)”.

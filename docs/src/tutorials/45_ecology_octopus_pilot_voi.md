@@ -72,8 +72,7 @@ additive regression) to answer those four questions via:
   al. (2019) Mallorca PIT-tag SCR (72 tagged, 19 recaptured, 121.8 m
   activity radius), Marchessaux et al. (2023) Trapani juvenile quadrats
   ($15 \pm 8\text{ m}^{-2}$) and Sept–Oct ovigerous migrations, Grosholz
-  et al. (2021) Seadrift Lagoon Hydra rebound, and Powell et al.
-  2022) aquaculture welfare constraints.
+  et al. (2021) Seadrift Lagoon Hydra rebound, and Powell et al. 2022) aquaculture welfare constraints.
 - **Illustrative quantities:** The coupled ODE rates, parameter priors,
   study sampling variances, and survey ecological disturbance burdens
   (expressed in the payoff’s own unit, **native-bivalve-equivalent
