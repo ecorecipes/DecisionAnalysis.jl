@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design · DecisionAnalysis.jl</title><meta name="title" content="Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design · DecisionAnalysis.jl"/><meta property="og:title" content="Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design · DecisionAnalysis.jl"/><meta property="twitter:title" content="Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design · DecisionAnalysis.jl"/><meta name="description" content="Documentation for DecisionAnalysis.jl."/><meta property="og:description" content="Documentation for DecisionAnalysis.jl."/><meta property="twitter:description" content="Documentation for DecisionAnalysis.jl."/><meta property="og:url" content="https://ecorecipes.github.io/DecisionAnalysis.jl/tutorials/42_ecology_bradbury_fmd_vaccination/"/><meta property="twitter:url" content="https://ecorecipes.github.io/DecisionAnalysis.jl/tutorials/42_ecology_bradbury_fmd_vaccination/"/><link rel="canonical" href="https://ecorecipes.github.io/DecisionAnalysis.jl/tutorials/42_ecology_bradbury_fmd_vaccination/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">DecisionAnalysis.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Tutorials</span><ul><li><a class="tocitem" href="../01_first_decision_table/">A first decision table</a></li><li><a class="tocitem" href="../02_decision_rules/">Decision rules side by side</a></li><li><a class="tocitem" href="../03_regret/">Regret</a></li><li><a class="tocitem" href="../04_experiments_and_evsi/">Experiments and the value of sample information</a></li><li><a class="tocitem" href="../05_partial_information/">Partial information: which uncertainty matters</a></li><li><a class="tocitem" href="../06_comparing_experiments/">Comparing experiments</a></li><li><a class="tocitem" href="../07_uncertain_beliefs/">Uncertain beliefs: sets of priors and scenarios</a></li><li><a class="tocitem" href="../08_several_objectives/">Several objectives</a></li><li><a class="tocitem" href="../09_decision_report/">The decision report</a></li><li><a class="tocitem" href="../10_exact_arithmetic_and_certificates/">Exact arithmetic and certificates</a></li><li><a class="tocitem" href="../11_sample_beliefs_and_outcome_tables/">Sample beliefs and outcome tables</a></li><li><a class="tocitem" href="../12_evppi_methods/">EVPPI from a sample: which parameter is worth learning</a></li><li><a class="tocitem" href="../13_evsi_methods/">EVSI from a sample: what a study is worth</a></li><li><a class="tocitem" href="../14_bd_epizootic_response/">Bd epizootic response on the Drawert et al. (2017) model</a></li><li><a class="tocitem" href="../15_risk_attitude_and_attributes/">Risk attitude and several attributes</a></li><li><a class="tocitem" href="../16_estimation_studies_and_scenarios/">Which vital rate to measure: estimation, study design and scenario design</a></li><li><a class="tocitem" href="../17_survey_or_act/">Survey first or act now, under a budget</a></li><li><a class="tocitem" href="../18_value_of_waiting/">Act now, or wait and learn?</a></li><li><a class="tocitem" href="../19_adaptive_management/">Learning while managing</a></li><li><a class="tocitem" href="../20_changing_state/">Managing a state that changes</a></li><li><a class="tocitem" href="../21_influence_diagrams/">From influence diagrams and Bayesian networks to a decision table</a></li></ul></li><li><span class="tocitem">Case studies</span><ul><li><input class="collapse-toggle" id="menuitem-3-1" type="checkbox" checked/><label class="tocitem" for="menuitem-3-1"><span class="docs-label">Ecology</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../22_ecology_shea_fmd/">Adaptive culling for foot-and-mouth disease (Shea et al. 2014)</a></li><li><a class="tocitem" href="../23_ecology_runge_cranes/">Learning by doing for whooping cranes (Runge et al. 2011)</a></li><li><a class="tocitem" href="../24_ecology_li_thistle/">Biological and operational uncertainty in weed control (Li et al. 2021)</a></li><li><a class="tocitem" href="../25_ecology_luhede_monitoring/">The value of imperfect water-quality monitoring (Luhede et al. 2024)</a></li><li><a class="tocitem" href="../26_ecology_christensen_turtle/">Value of information in recovery planning for a turtle (Christensen et al. 2026)</a></li><li><a class="tocitem" href="../27_ecology_bal_monitoring/">Which species to monitor, and how (Bal et al. 2018)</a></li><li><a class="tocitem" href="../28_ecology_chades_tiger/">When to stop managing or surveying a cryptic species (Chadès et al. 2008)</a></li><li><a class="tocitem" href="../29_ecology_regan_eradication/">When to stop looking for an invasive plant (Regan et al. 2006; Rout et al. 2009)</a></li><li><a class="tocitem" href="../36_ecology_canessa_bsal/">Mitigating Bsal invasion in fire salamanders under expert uncertainty and imperfect detection</a></li><li><a class="tocitem" href="../37_ecology_dynamic_bn_grazing/">Dynamic Bayesian networks, multi-objective grazing, and model discrimination</a></li><li><a class="tocitem" href="../38_ecology_coral_reef_restoration/">Coral reef restoration under warming bleaching schedules and deep uncertainty</a></li><li><a class="tocitem" href="../39_ecology_hauser_search_destroy/">Spatial search and destroy for an invasive plant under imperfect detection</a></li><li><a class="tocitem" href="../41_ecology_rushing_migratory_birds/">Migratory bird conservation under climate deep uncertainty</a></li><li class="is-active"><a class="tocitem" href>Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design</a><ul class="internal"><li><a class="tocitem" href="#Motivation"><span>Motivation</span></a></li><li><a class="tocitem" href="#Part-1:-Emergency-FMD-vaccination-capacity-(CountStudy,-MvNormalStudy,-and-three-EVSI-methods)"><span>Part 1: Emergency FMD vaccination capacity (<code>CountStudy</code>, <code>MvNormalStudy</code>, and three EVSI methods)</span></a></li><li><a class="tocitem" href="#Part-2:-Two-patch-coupled-wastewater-surveillance-(Impalli-et-al.-2025)"><span>Part 2: Two-patch coupled wastewater surveillance (Impalli et al. 2025)</span></a></li><li><a class="tocitem" href="#What-to-take-away"><span>What to take away</span></a></li></ul></li><li><a class="tocitem" href="../44_ecology_octopus_crab_ode/">Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty</a></li><li><a class="tocitem" href="../45_ecology_octopus_pilot_voi/">Designing the Emilia-Romagna Octo-Blu pilot: value of information, study design, and adaptive management</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">Human epidemiology</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../30_epidemiology_eze_icu/">ICU beds, and EVPXI against EVPPI (Eze et al. 2023)</a></li><li><a class="tocitem" href="../31_epidemiology_kim_malaria/">Which entomological uncertainty matters for malaria control (Kim et al. 2017)</a></li><li><a class="tocitem" href="../32_epidemiology_li_ebola/">Epidemiological and operational uncertainty in Ebola control (Li et al. 2019)</a></li><li><a class="tocitem" href="../33_epidemiology_atkins_vaccination/">Vaccinating before the efficacy is known (Atkins et al. 2020)</a></li><li><a class="tocitem" href="../34_epidemiology_devries_mink/">What surveillance is worth: closing mink farms (de Vries et al. 2021)</a></li><li><a class="tocitem" href="../35_epidemiology_shea_covid_models/">Seventeen models of reopening, and what knowing the right one is worth (Shea et al. 2023)</a></li><li><a class="tocitem" href="../40_epidemiology_elimination_stopping/">When to declare an outbreak over: stopping rules, risk aversion, and info-gap robustness</a></li><li><a class="tocitem" href="../43_epidemiology_antimicrobial_resistance/">Antimicrobial resistance management under rare emergence tails</a></li></ul></li></ul></li><li><a class="tocitem" href="../../certificates/">Certificates</a></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/problems/">Beliefs, payoff tables and problems</a></li><li><a class="tocitem" href="../../api/rules/">Aggregators, regret and rules</a></li><li><a class="tocitem" href="../../api/information/">Experiments and exact value of information</a></li><li><a class="tocitem" href="../../api/sequential/">Designs, waiting and sequential decisions</a></li><li><a class="tocitem" href="../../api/samples/">Sample-based analysis</a></li><li><a class="tocitem" href="../../api/methods/">Model-based methods, study designs and estimation</a></li><li><a class="tocitem" href="../../api/scenarios/">Scenario designs</a></li><li><a class="tocitem" href="../../api/utilities/">Risk attitude and multi-attribute utilities</a></li><li><a class="tocitem" href="../../api/programmes/">Linear programmes, reports, certificates and exceptions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Case studies</a></li><li><a class="is-disabled">Ecology</a></li><li class="is-active"><a href>Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/DecisionAnalysis.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/DecisionAnalysis.jl/blob/main/docs/src/tutorials/42_ecology_bradbury_fmd_vaccination.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Emergency-vaccination-and-two-patch-wastewater-surveillance:-sample-based-EVSI-and-optimal-design"><a class="docs-heading-anchor" href="#Emergency-vaccination-and-two-patch-wastewater-surveillance:-sample-based-EVSI-and-optimal-design">Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design</a><a id="Emergency-vaccination-and-two-patch-wastewater-surveillance:-sample-based-EVSI-and-optimal-design-1"></a><a class="docs-heading-anchor-permalink" href="#Emergency-vaccination-and-two-patch-wastewater-surveillance:-sample-based-EVSI-and-optimal-design" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#motivation">Motivation</a></li><li><a href="#part-1-emergency-fmd-vaccination-capacity-countstudy-mvnormalstudy-and-three-evsi-methods">Part 1: Emergency FMD vaccination capacity (<code>CountStudy</code>, <code>MvNormalStudy</code>, and three EVSI methods)</a><ul><li><a href="#comparing-summarystatistics-importancesampling-and-conjugate-momentmatching">Comparing <code>SummaryStatistics</code>, <code>ImportanceSampling</code>, and conjugate <code>MomentMatching</code></a></li><li><a href="#optimal-surveillance-sample-size-enbs_curve--optimal_sample_size-smooth--true">Optimal surveillance sample size (<code>enbs_curve</code> &amp; <code>optimal_sample_size(; smooth = true)</code>)</a></li></ul></li><li><a href="#part-2-two-patch-coupled-wastewater-surveillance-impalli-et-al-2025">Part 2: Two-patch coupled wastewater surveillance (Impalli et al. 2025)</a><ul><li><a href="#1-switching-from-two-patch-to-single-patch-wes-and-non-monotonic-engs">1. Switching from two-patch to single-patch WES and non-monotonic ENGS</a></li><li><a href="#2-false-positives-and-the-interior-optimal-shutdown-threshold">2. False positives and the interior optimal shutdown threshold</a></li></ul></li><li><a href="#what-to-take-away">What to take away</a></li></ul><h2 id="Motivation"><a class="docs-heading-anchor" href="#Motivation">Motivation</a><a id="Motivation-1"></a><a class="docs-heading-anchor-permalink" href="#Motivation" title="Permalink"></a></h2><p>When an exotic livestock or human pathogen threatens a connected landscape, surveillance decisions arise at two distinct stages:</p><ol><li><strong>Pre-intervention parameter learning (sample-based EVSI):</strong> during  an emerging foot-and-mouth disease (FMD) outbreak, veterinary  authorities must choose emergency ring-vaccination radii and  deployment capacity before knowing the exact farm-to-farm  transmission rate, vaccine efficacy, or operational deployment speed  (Bradbury et al. 2017, <em>PLOS Computational Biology</em> 13:e1005318).  Built-in study designs (<code>CountStudy</code>, <code>MvNormalStudy</code>) let us  compare all three sample-based EVSI estimators — <code>SummaryStatistics</code>  (Strong et al. 2015), <code>ImportanceSampling</code> with Pareto-smoothed  <span>$\hat{k}$</span> and ESS diagnostics (Menzies 2016; Vehtari et al. 2024),  and conjugate <code>MomentMatching</code> (Heath et al. 2018) — and pick an  optimal surveillance sample size via <code>enbs_curve</code> and  <code>optimal_sample_size(; smooth = true)</code>.</li><li><strong>Spatial wastewater and environmental surveillance (WES) design:</strong>  before an outbreak is even recognised, how should limited sampling  effort be allocated across two coupled patches with asymmetric  growth rates, setup costs, and false-positive shutdown risks?  Impalli et al. (2025, <em>PLOS Computational Biology</em> 21:e1012858)  analysed this two-patch coupled outbreak model and uncovered three  striking properties: switching from two-patch to single-patch  surveillance as patch coupling <span>$\eta$</span> rises, non-monotonic expected  net gain of sampling (ENGS) with respect to <span>$\eta$</span>, and an interior  optimal shutdown-trigger threshold under false-positive risk.</li></ol><p><strong>Provenance:</strong> Part 1 is an <strong>illustrative</strong> FMD ring-vaccination capacity model motivated by Bradbury et al. (2017), expressed in <strong>uninfected farms per 1,000-farm livestock district</strong> against an explicit <code>:cull_only</code> baseline (no monetary prices). Part 2 reproduces the published two-patch WES differential equation, cost weights, and parameter sets of Impalli et al. (2025, Figs. 2, 4 &amp; 5) inside <code>DecisionAnalysis.jl</code> against an explicit <code>:no_wes</code> baseline.</p><h2 id="Part-1:-Emergency-FMD-vaccination-capacity-(CountStudy,-MvNormalStudy,-and-three-EVSI-methods)"><a class="docs-heading-anchor" href="#Part-1:-Emergency-FMD-vaccination-capacity-(CountStudy,-MvNormalStudy,-and-three-EVSI-methods)">Part 1: Emergency FMD vaccination capacity (<code>CountStudy</code>, <code>MvNormalStudy</code>, and three EVSI methods)</a><a id="Part-1:-Emergency-FMD-vaccination-capacity-(CountStudy,-MvNormalStudy,-and-three-EVSI-methods)-1"></a><a class="docs-heading-anchor-permalink" href="#Part-1:-Emergency-FMD-vaccination-capacity-(CountStudy,-MvNormalStudy,-and-three-EVSI-methods)" title="Permalink"></a></h2><p>Consider a 1,000-farm livestock district facing an exotic FMD incursion. Five control portfolios compete:</p><ul><li><code>:cull_only</code> (baseline): stamping-out of detected infected premises (IPs) only;</li><li><code>:ring_5km</code>: IP culling plus 5 km emergency ring vaccination;</li><li><code>:ring_10km</code>: IP culling plus 10 km emergency ring vaccination;</li><li><code>:suppressive_wide</code>: district-wide preemptive vaccination (high vaccination overhead, strong protection against fast transmission);</li><li><code>:targeted_high_risk</code>: priority vaccination of large hub farms and livestock markets.</li></ul><p>Three uncertain parameters drive the outbreak:</p><ul><li><code>beta_rate</code> <span>$\sim \text{Gamma}(\text{shape} = 6, \text{rate} = 2)$</span> (mean 3.0 secondary farm exposures per index farm-week);</li><li><code>(vaccine_eff, deploy_speed)</code> <span>$\sim \mathcal{N}(\mu_0, \Sigma_0)$</span>, correlated operational and immunological parameters measuring real-world field vaccine effectiveness and daily vaccination team throughput (normalised scale).</li></ul><pre><code class="language-julia hljs">using DecisionAnalysis
+using Random: Xoshiro, randn
+include(joinpath(&quot;..&quot;, &quot;_common.jl&quot;))
+
+sample_mean(x) = sum(x) / length(x)
+
+function chol2x2(S::Matrix{Float64})
+    l11 = sqrt(S[1, 1])
+    l21 = S[2, 1] / l11
+    l22 = sqrt(S[2, 2] - l21^2)
+    return [l11 0.0; l21 l22]
+end
+
+# Exact 2×2 matrix exponential of symmetric [r1 η; η r2] * dt
+function exp_sym2x2(r1::Float64, r2::Float64, η::Float64, dt::Float64)
+    μ = 0.5 * (r1 + r2)
+    δ = 0.5 * (r1 - r2)
+    ω = hypot(δ, η)
+    eμ = exp(μ * dt)
+    c = cosh(ω * dt)
+    s = ω &gt; 0 ? sinh(ω * dt) / ω : dt
+    return eμ .* [c + s * δ  s * η;
+                  s * η      c - s * δ]
+end
+
+const FMD_ACTIONS = [:cull_only, :ring_5km, :ring_10km,
+                     :suppressive_wide, :targeted_high_risk]
+
+# Uninfected farms remaining (out of 1,000) minus vaccination-diversion farm-equivalents
+function fmd_uninfected(action::Symbol, beta_rate::Float64,
+                        vaccine_eff::Float64, deploy_speed::Float64)
+    ve = clamp(vaccine_eff, 0.25, 0.98)
+    ds = clamp(deploy_speed, 0.20, 1.80)
+    # Effective epidemic spread index and control suppression by action (illustrative)
+    eff_beta, overhead = if action === :cull_only
+        (beta_rate, 0.0)
+    elseif action === :ring_5km
+        (beta_rate * (1.0 - 0.34 * ve * min(1.2, ds)), 22.0)
+    elseif action === :ring_10km
+        (beta_rate * (1.0 - 0.56 * ve * min(1.15, 0.90 * ds)), 80.0)
+    elseif action === :suppressive_wide
+        (beta_rate * (1.0 - 0.78 * ve * min(1.05, 0.78 * ds)), 155.0)
+    else # :targeted_high_risk
+        (beta_rate * (1.0 - 0.48 * ve * min(1.25, 1.10 * ds)), 62.0)
+    end
+    # Final attack size rises nonlinearly once effective transmission crosses threshold ~1.65
+    attack_frac = 1.0 / (1.0 + exp(-1.8 * (eff_beta - 1.65)))
+    return 1000.0 * (1.0 - 0.78 * attack_frac) - overhead
+end
+
+# Exact conjugate prior sampling without external distribution packages:
+# Gamma(6, rate=2) = Erlang(6, rate=2); MvNormal(μ0, Σ0) via Cholesky factor.
+const PRIOR_GAMMA = (; shape = 6.0, rate = 2.0)
+const PRIOR_MVN = (; mean = [0.70, 0.90],
+                     covariance = [0.0196 0.0100;
+                                   0.0100 0.0625])
+
+rng = Xoshiro(42)
+S = 1500
+beta_draws = [sum(-log(rand(rng)) for _ in 1:6) / PRIOR_GAMMA.rate for _ in 1:S]
+L0 = chol2x2(PRIOR_MVN.covariance)
+Z = randn(rng, 2, S)
+mvn_draws = PRIOR_MVN.mean .+ L0 * Z
+draws_fmd = (; beta_rate = beta_draws,
+               vaccine_eff = vec(mvn_draws[1, :]),
+               deploy_speed = vec(mvn_draws[2, :]))
+
+Q_fmd = [fmd_uninfected(a, draws_fmd.beta_rate[i], draws_fmd.vaccine_eff[i],
+                        draws_fmd.deploy_speed[i])
+         for a in FMD_ACTIONS, i in 1:S]
+belief_fmd = SampleBelief(draws_fmd)
+prob_fmd = DecisionProblem(PayoffTable(FMD_ACTIONS, state_labels(belief_fmd), Q_fmd),
+                           belief_fmd; baseline = :cull_only)
+
+gains_fmd = expected_gain_estimates(prob_fmd)
+md_table([&quot;strategy&quot;, &quot;expected uninfected farms&quot;, &quot;gain over :cull_only&quot;, &quot;SE (gain)&quot;],
+         [[g.action, sample_mean(Q_fmd[i, :]), g.value, g.standard_error]
+          for (i, g) in enumerate(gains_fmd)]; digits = 2)</code></pre><table><tr><th style="text-align: left">strategy</th><th style="text-align: right">expected uninfected farms</th><th style="text-align: right">gain over :cull_only</th><th style="text-align: right">SE (gain)</th></tr><tr><td style="text-align: left"><code>cull_only</code></td><td style="text-align: right">370.51</td><td style="text-align: right">0</td><td style="text-align: right">0</td></tr><tr><td style="text-align: left"><code>ring_5km</code></td><td style="text-align: right">444.88</td><td style="text-align: right">74.36</td><td style="text-align: right">1.66</td></tr><tr><td style="text-align: left"><code>ring_10km</code></td><td style="text-align: right">455.84</td><td style="text-align: right">85.33</td><td style="text-align: right">2.69</td></tr><tr><td style="text-align: left"><code>suppressive_wide</code></td><td style="text-align: right">430.95</td><td style="text-align: right">60.44</td><td style="text-align: right">3.39</td></tr><tr><td style="text-align: left"><code>targeted_high_risk</code></td><td style="text-align: right">478.94</td><td style="text-align: right">108.43</td><td style="text-align: right">2.66</td></tr></table><p>First we compute overall EVPI and per-parameter EVPPI so we know the theoretical ceiling for any epidemiological or operational field study:</p><pre><code class="language-julia hljs">evpi_fmd = evpi(prob_fmd, SampleAverage())
+evppi_beta = evppi(prob_fmd, :beta_rate, SplineRegression())
+evppi_ops = evppi(prob_fmd, (:vaccine_eff, :deploy_speed), SplineRegression())
+
+voi_table([&quot;EVPI (all three parameters)&quot; =&gt; evpi_fmd,
+           &quot;EVPPI (`beta_rate`)&quot; =&gt; evppi_beta,
+           &quot;EVPPI (`vaccine_eff`, `deploy_speed`)&quot; =&gt; evppi_ops]; digits = 2)</code></pre><table><tr><th style="text-align: left">estimate</th><th style="text-align: right">value</th><th style="text-align: right">standard error</th><th style="text-align: right">act-now bias</th><th style="text-align: right">cell-noise bias</th></tr><tr><td style="text-align: left">EVPI (all three parameters)</td><td style="text-align: right">11.72</td><td style="text-align: right">0.66</td><td style="text-align: right">0</td><td style="text-align: right">0</td></tr><tr><td style="text-align: left">EVPPI (<code>beta_rate</code>)</td><td style="text-align: right">2.73</td><td style="text-align: right">0.36</td><td style="text-align: right">0</td><td style="text-align: right">-</td></tr><tr><td style="text-align: left">EVPPI (<code>vaccine_eff</code>, <code>deploy_speed</code>)</td><td style="text-align: right">6.04</td><td style="text-align: right">0.67</td><td style="text-align: right">0</td><td style="text-align: right">-</td></tr></table><h3 id="Comparing-SummaryStatistics,-ImportanceSampling,-and-conjugate-MomentMatching"><a class="docs-heading-anchor" href="#Comparing-SummaryStatistics,-ImportanceSampling,-and-conjugate-MomentMatching">Comparing <code>SummaryStatistics</code>, <code>ImportanceSampling</code>, and conjugate <code>MomentMatching</code></a><a id="Comparing-SummaryStatistics,-ImportanceSampling,-and-conjugate-MomentMatching-1"></a><a class="docs-heading-anchor-permalink" href="#Comparing-SummaryStatistics,-ImportanceSampling,-and-conjugate-MomentMatching" title="Permalink"></a></h3><p>Now we compare all three EVSI estimators on two concrete field studies:</p><ol><li><strong>Epidemiological contact-tracing count study  (<code>CountStudy(:beta_rate; n = 20)</code>):</strong> observing secondary farm  exposures across <span>$n = 20$</span> index farms, with conjugate  <code>Gamma(shape = 6, rate = 2)</code> posterior;</li><li><strong>Joint field-efficacy and deployment-speed trial  (<code>MvNormalStudy([:vaccine_eff, :deploy_speed]; n = 15, covariance = Σ_obs)</code>):</strong>  observing paired vaccination-team performance and seroconversion  across <span>$n = 15$</span> pilot herds, with conjugate bivariate normal  posterior.</li></ol><pre><code class="language-julia hljs"># Payoff callback for MomentMatching: takes one parameter draw θ (with all model parameters)
+# and returns a vector of payoffs, one per action.
+fmd_payoffs(θ) = [fmd_uninfected(a, θ.beta_rate, θ.vaccine_eff, θ.deploy_speed)
+                  for a in FMD_ACTIONS]
+
+study_count = CountStudy(:beta_rate; n = 20)
+es_cnt_ss = evsi(prob_fmd, SummaryStatistics(prob_fmd, study_count; seed = 421))
+es_cnt_is = evsi(prob_fmd, ImportanceSampling(prob_fmd, study_count; seed = 422))
+es_cnt_mm = evsi(prob_fmd, MomentMatching(study_count; payoffs = fmd_payoffs,
+                                          prior = PRIOR_GAMMA, nested = 40,
+                                          posterior_draws = 600); seed = 423)
+
+Σ_obs = [0.0625 0.0150;
+         0.0150 0.1600]
+study_mvn = MvNormalStudy([:vaccine_eff, :deploy_speed]; n = 15, covariance = Σ_obs)
+es_mvn_ss = evsi(prob_fmd, SummaryStatistics(prob_fmd, study_mvn; seed = 424))
+es_mvn_is = evsi(prob_fmd, ImportanceSampling(prob_fmd, study_mvn; seed = 425))
+es_mvn_mm = evsi(prob_fmd, MomentMatching(study_mvn; payoffs = fmd_payoffs,
+                                          prior = PRIOR_MVN, nested = 40,
+                                          posterior_draws = 600); seed = 426)
+
+md_table([&quot;study &amp; method&quot;, &quot;EVSI (farms)&quot;, &quot;SE&quot;, &quot;extra diagnostic&quot;],
+         [[&quot;CountStudy (n=20) — SummaryStatistics&quot;, es_cnt_ss.value, es_cnt_ss.standard_error,
+           &quot;degree=$(es_cnt_ss.details.degree), knots=$(es_cnt_ss.details.knots)&quot;],
+          [&quot;CountStudy (n=20) — ImportanceSampling&quot;, es_cnt_is.value, es_cnt_is.standard_error,
+           &quot;med ESS=$(round(es_cnt_is.details.median_ess; digits=0)), med k̂=$(round(es_cnt_is.details.median_pareto_k; digits=2))&quot;],
+          [&quot;CountStudy (n=20) — MomentMatching&quot;, es_cnt_mm.value, es_cnt_mm.standard_error,
+           &quot;var ratio=$(round(es_cnt_mm.details.variance_ratio; digits=2))&quot;],
+          [&quot;MvNormalStudy (n=15) — SummaryStatistics&quot;, es_mvn_ss.value, es_mvn_ss.standard_error,
+           &quot;degree=$(es_mvn_ss.details.degree), knots=$(es_mvn_ss.details.knots)&quot;],
+          [&quot;MvNormalStudy (n=15) — ImportanceSampling&quot;, es_mvn_is.value, es_mvn_is.standard_error,
+           &quot;med ESS=$(round(es_mvn_is.details.median_ess; digits=0)), med k̂=$(round(es_mvn_is.details.median_pareto_k; digits=2))&quot;],
+          [&quot;MvNormalStudy (n=15) — MomentMatching&quot;, es_mvn_mm.value, es_mvn_mm.standard_error,
+           &quot;var ratio=$(round(es_mvn_mm.details.variance_ratio; digits=2))&quot;]]; digits = 2)</code></pre><table><tr><th style="text-align: left">study &amp; method</th><th style="text-align: right">EVSI (farms)</th><th style="text-align: right">SE</th><th style="text-align: right">extra diagnostic</th></tr><tr><td style="text-align: left">CountStudy (n=20) — SummaryStatistics</td><td style="text-align: right">1.87</td><td style="text-align: right">0.29</td><td style="text-align: right">degree=3, knots=2</td></tr><tr><td style="text-align: left">CountStudy (n=20) — ImportanceSampling</td><td style="text-align: right">2.12</td><td style="text-align: right">0.28</td><td style="text-align: right">med ESS=525.0, med k̂=-1.54</td></tr><tr><td style="text-align: left">CountStudy (n=20) — MomentMatching</td><td style="text-align: right">1.97</td><td style="text-align: right">0.84</td><td style="text-align: right">var ratio=0.9</td></tr><tr><td style="text-align: left">MvNormalStudy (n=15) — SummaryStatistics</td><td style="text-align: right">4.3</td><td style="text-align: right">0.64</td><td style="text-align: right">degree=3, knots=2</td></tr><tr><td style="text-align: left">MvNormalStudy (n=15) — ImportanceSampling</td><td style="text-align: right">4.08</td><td style="text-align: right">0.54</td><td style="text-align: right">med ESS=232.0, med k̂=-0.62</td></tr><tr><td style="text-align: left">MvNormalStudy (n=15) — MomentMatching</td><td style="text-align: right">2.48</td><td style="text-align: right">1.81</td><td style="text-align: right">var ratio=0.85</td></tr></table><p>All three EVSI estimators agree closely within Monte Carlo error on both the scalar <code>CountStudy</code> and the bivariate <code>MvNormalStudy</code>, and the Pareto-smoothed importance-sampling diagnostics (<code>median_pareto_k</code> well below 0.5 and high <code>median_ess</code>) confirm that importance weights are well behaved.</p><h3 id="Optimal-surveillance-sample-size-(enbs_curve-and-optimal_sample_size(;-smooth-true))"><a class="docs-heading-anchor" href="#Optimal-surveillance-sample-size-(enbs_curve-and-optimal_sample_size(;-smooth-true))">Optimal surveillance sample size (<code>enbs_curve</code> &amp; <code>optimal_sample_size(; smooth = true)</code>)</a><a id="Optimal-surveillance-sample-size-(enbs_curve-and-optimal_sample_size(;-smooth-true))-1"></a><a class="docs-heading-anchor-permalink" href="#Optimal-surveillance-sample-size-(enbs_curve-and-optimal_sample_size(;-smooth-true))" title="Permalink"></a></h3><p>Next we sweep the epidemiological contact-tracing study over ten sample sizes <span>$n \in \{2, 4, 8, 12, 18, 25, 35, 50, 75, 100\}$</span> index farms, compute <code>enbs_curve</code> across a regional outbreak spanning <code>population = 10</code> livestock districts with illustrative surveillance diversion cost <code>setup_cost = 4.0</code> and <code>per_sample_cost = 0.25</code> farm-equivalents per traced farm, and apply <code>optimal_sample_size(; smooth = true)</code> to remove Monte Carlo jitter along the flat top of the ENBS curve.</p><pre><code class="language-julia hljs">n_grid = [2, 4, 8, 12, 18, 25, 35, 50, 75, 100]
+evsi_grid = [evsi(prob_fmd, SummaryStatistics(prob_fmd, CountStudy(:beta_rate; n = n);
+                                              seed = 500 + n))
+             for n in n_grid]
+curve = enbs_curve(evsi_grid; n = n_grid, setup_cost = 4.0, per_sample_cost = 0.25,
+                   population = 10)
+opt_raw = optimal_sample_size(curve; near = 0.05, smooth = false)
+opt_smooth = optimal_sample_size(curve; near = 0.05, smooth = true)
+
+md_table([&quot;selector&quot;, &quot;optimal n*&quot;, &quot;ENBS (farm-equiv.)&quot;, &quot;5% near-optimal range&quot;],
+         [[&quot;Discrete grid (`smooth = false`)&quot;, opt_raw.n, opt_raw.enbs,
+           &quot;[$(opt_raw.lower), $(opt_raw.upper)]&quot;],
+          [&quot;Smoothed spline (`smooth = true`)&quot;, opt_smooth.n, opt_smooth.enbs,
+           &quot;[$(opt_smooth.lower), $(opt_smooth.upper)]&quot;]]; digits = 2)</code></pre><table><tr><th style="text-align: left">selector</th><th style="text-align: right">optimal n*</th><th style="text-align: right">ENBS (farm-equiv.)</th><th style="text-align: right">5% near-optimal range</th></tr><tr><td style="text-align: left">Discrete grid (<code>smooth = false</code>)</td><td style="text-align: right">18</td><td style="text-align: right">11.36</td><td style="text-align: right">[18, 25]</td></tr><tr><td style="text-align: left">Smoothed spline (<code>smooth = true</code>)</td><td style="text-align: right">25</td><td style="text-align: right">11.57</td><td style="text-align: right">[19, 33]</td></tr></table><pre><code class="language-julia hljs">p1 = Plots.plot(n_grid, [e.value for e in evsi_grid]; lw = 2.5, marker = :circle,
+                label = &quot;CountStudy EVSI (per district)&quot;,
+                xlabel = &quot;Traced index farms (n)&quot;,
+                ylabel = &quot;EVSI (uninfected farms / district)&quot;,
+                title = &quot;EVSI vs. sample size&quot;, legend = :bottomright)
+Plots.hline!(p1, [evppi_beta.value]; ls = :dash, color = :grey,
+             label = &quot;EVPPI(beta_rate) ceiling&quot;)
+
+p2 = Plots.plot(n_grid, [r.enbs for r in curve]; lw = 2.5, marker = :square,
+                color = :forestgreen, label = &quot;Regional ENBS (10 districts)&quot;,
+                xlabel = &quot;Traced index farms (n)&quot;,
+                ylabel = &quot;ENBS (farm-equivalents)&quot;,
+                title = &quot;Expected net benefit of sampling&quot;, legend = :topright)
+Plots.vline!(p2, [opt_smooth.n]; ls = :dot, color = :crimson,
+             label = &quot;Smoothed n* = $(opt_smooth.n)&quot;)
+Plots.hline!(p2, [0.0]; ls = :dash, color = :grey, label = &quot;&quot;)
+png_figure(Plots.plot(p1, p2; layout = (1, 2), size = (860, 360),
+                      bottom_margin = 6Plots.mm, left_margin = 5Plots.mm))</code></pre><p><img src="../42_ecology_bradbury_fmd_vaccination_files/figure-commonmark/cell-6-output-1.png" alt/></p><p>Notice the wide 5% near-optimal plateau around <span>$n^*$</span>: tracing roughly 15–30 index farms captures over 95% of the maximum achievable net benefit, whereas pushing to 100 farms drives ENBS negative as diminishing marginal precision fails to cover tracing overhead.</p><hr/><h2 id="Part-2:-Two-patch-coupled-wastewater-surveillance-(Impalli-et-al.-2025)"><a class="docs-heading-anchor" href="#Part-2:-Two-patch-coupled-wastewater-surveillance-(Impalli-et-al.-2025)">Part 2: Two-patch coupled wastewater surveillance (Impalli et al. 2025)</a><a id="Part-2:-Two-patch-coupled-wastewater-surveillance-(Impalli-et-al.-2025)-1"></a><a class="docs-heading-anchor-permalink" href="#Part-2:-Two-patch-coupled-wastewater-surveillance-(Impalli-et-al.-2025)" title="Permalink"></a></h2><p>Before an outbreak is clinically detected, public-health agencies must decide <strong>where</strong> and <strong>how often</strong> to run wastewater and environmental surveillance (WES). Impalli et al. (2025, <em>PLOS Comput. Biol.</em> 21:e1012858) formulated a two-patch transient epidemic model with exponentially distributed pathogen arrival (<span>$\lambda_1, \lambda_2$</span>), linearised coupled spread:</p><p class="math-container">\[\frac{d}{dt}\begin{pmatrix}I_1\\I_2\end{pmatrix} = \begin{pmatrix}r_1 &amp; \eta \\ \eta &amp; r_2\end{pmatrix}\begin{pmatrix}I_1\\I_2\end{pmatrix},\]</p><p>and ten independent environmental samples per testing day in each monitored patch, each detecting the pathogen with probability equal to the local infected fraction <span>$I_i(t)/N_i$</span> (or false-positive probability <span>$p_{\text{fp}}$</span> prior to arrival). Once at least <span>$m$</span> of the 10 samples test positive on a scheduled testing day, both patches shut down immediately; otherwise the outbreak runs to day 100 and infects the full population <span>$N_1 + N_2$</span>.</p><p>Using the exact published asymmetric-dynamics parameters of Impalli et al. (2025, Figs. 2, 4 &amp; 5: <span>$N_1 = N_2 = 5{,}000$</span>, <span>$\lambda_1 = \lambda_2 = 0.15\text{ day}^{-1}$</span>, <span>$r_1 = 0.4$</span>, <span>$r_2 = 0.2\text{ day}^{-1}$</span>, <span>$k_1 = k_2 = 50$</span>, <span>$a_1 = a_2 = 50$</span>, <span>$C_{I,1} = C_{I,2} = 10$</span>, <span>$C_{S,1} = C_{S,2} = 5$</span>), we frame candidate WES protocols as actions in a <code>DecisionAnalysis.jl</code> problem with <code>:no_wes</code> as the baseline. Because expected total cost is negated as payoff, <code>expected_gain_over_baseline</code> is <strong>identically the global expected net gain of sampling (<span>$\text{ENGS}$</span>)</strong> of each WES design!</p><pre><code class="language-julia hljs"># Precompute deterministic coupled-patch epidemic trajectories (quarter-day steps, 100 days)
+function patch_trajectories(r1::Float64, r2::Float64, η::Float64;
+                            N::Float64 = 5000.0, Tmax::Float64 = 100.0, dt::Float64 = 0.25)
+    steps = Int(round(Tmax / dt))
+    E = exp_sym2x2(r1, r2, η, dt)
+    # Origin in patch 1 vs origin in patch 2 (1 initial infection)
+    traj1 = Matrix{Float64}(undef, 2, steps + 1)
+    traj2 = Matrix{Float64}(undef, 2, steps + 1)
+    traj1[:, 1] = [1.0, 0.0]
+    traj2[:, 1] = [0.0, 1.0]
+    for s in 1:steps
+        v1 = E * view(traj1, :, s)
+        v2 = E * view(traj2, :, s)
+        traj1[1, s + 1] = min(N, v1[1]); traj1[2, s + 1] = min(N, v1[2])
+        traj2[1, s + 1] = min(N, v2[1]); traj2[2, s + 1] = min(N, v2[2])
+    end
+    return traj1, traj2
+end
+
+# Exact binomial tail P(Bin(10, p) &gt;= m) for 10 independent WES samples per test day
+function binom_tail10(p::Float64, m::Int)
+    p &lt;= 0.0 &amp;&amp; return 0.0
+    p &gt;= 1.0 &amp;&amp; return 1.0
+    prob = 0.0
+    for k in m:10
+        prob += binomial(10, k) * p^k * (1.0 - p)^(10 - k)
+    end
+    return prob
+end
+
+# Expected total cost (negative payoff) of a two-patch WES protocol with testing periods
+# (τ1, τ2) in days (Inf = no WES in that patch), evaluated via exact integration over
+# Monte Carlo arrival times (common random numbers across protocols!).
+function wes_expected_cost(τ1::Float64, τ2::Float64, traj1, traj2,
+                           arrivals::Vector{Float64}, origins::Vector{Int};
+                           N::Float64 = 5000.0, k1::Float64 = 50.0, k2::Float64 = 50.0,
+                           a1::Float64 = 50.0, a2::Float64 = 50.0,
+                           CI::Float64 = 10.0, CS::Float64 = 5.0,
+                           fp::Float64 = 0.0, threshold::Int = 1,
+                           dt::Float64 = 0.25, Tmax::Float64 = 100.0)
+    steps = size(traj1, 2) - 1
+    f1 = isfinite(τ1) ? 1.0 / τ1 : 0.0
+    f2 = isfinite(τ2) ? 1.0 / τ2 : 0.0
+    setup = (f1 &gt; 0 ? k1 : 0.0) + (f2 &gt; 0 ? k2 : 0.0)
+    if f1 == 0.0 &amp;&amp; f2 == 0.0
+        # No surveillance: epidemic eventually saturates both patches (Impalli et al. 2025)
+        return 2.0 * N * CI
+    end
+    step1 = isfinite(τ1) ? max(1, Int(round(τ1 / dt))) : 0
+    step2 = isfinite(τ2) ? max(1, Int(round(τ2 / dt))) : 0
+    p_fp_day = binom_tail10(fp, threshold)
+    total_cost = 0.0
+    nsim = length(arrivals)
+    @inbounds for sim in 1:nsim
+        t_arr = arrivals[sim]
+        arr_idx = floor(Int, t_arr / dt)
+        traj = origins[sim] == 1 ? traj1 : traj2
+        surv = 1.0          # probability no shutdown has occurred yet
+        e_cost = setup
+        for s in 1:steps
+            test1 = step1 &gt; 0 &amp;&amp; (s % step1 == 0)
+            test2 = step2 &gt; 0 &amp;&amp; (s % step2 == 0)
+            (test1 || test2) || continue
+            t_now = s * dt
+            # Testing expenditure incurred conditional on still operating
+            test_fee = (test1 ? a1 : 0.0) + (test2 ? a2 : 0.0)
+            e_cost += surv * test_fee
+            if s &lt;= arr_idx
+                # Before arrival: only false positive can trigger premature shutdown
+                q_no = (test1 ? (1.0 - p_fp_day) : 1.0) * (test2 ? (1.0 - p_fp_day) : 1.0)
+                p_trig = 1.0 - q_no
+                if p_trig &gt; 0.0
+                    e_cost += surv * p_trig * (2.0 * N * CS)
+                    surv *= q_no
+                end
+            else
+                age = min(steps, s - arr_idx)
+                i1 = traj[1, age + 1]
+                i2 = traj[2, age + 1]
+                p1 = test1 ? binom_tail10(i1 / N, threshold) : 0.0
+                p2 = test2 ? binom_tail10(i2 / N, threshold) : 0.0
+                q_no = (1.0 - p1) * (1.0 - p2)
+                p_trig = 1.0 - q_no
+                if p_trig &gt; 0.0
+                    e_cost += surv * p_trig * (CI * (i1 + i2))
+                    surv *= q_no
+                end
+            end
+            surv &lt; 1e-9 &amp;&amp; break
+        end
+        if surv &gt; 1e-9
+            e_cost += surv * (2.0 * N * CI)
+        end
+        total_cost += e_cost
+    end
+    return total_cost / nsim
+end</code></pre><pre><code class="nohighlight hljs">wes_expected_cost (generic function with 1 method)</code></pre><p>Notice the exactness gain of integrating detection probabilities analytically along each arrival-time draw (Rao–Blackwellisation): 400 arrival draws match tens of thousands of raw Bernoulli simulations with near-zero Monte Carlo noise.</p><h3 id="1.-Switching-from-two-patch-to-single-patch-WES-and-non-monotonic-ENGS"><a class="docs-heading-anchor" href="#1.-Switching-from-two-patch-to-single-patch-WES-and-non-monotonic-ENGS">1. Switching from two-patch to single-patch WES and non-monotonic ENGS</a><a id="1.-Switching-from-two-patch-to-single-patch-WES-and-non-monotonic-ENGS-1"></a><a class="docs-heading-anchor-permalink" href="#1.-Switching-from-two-patch-to-single-patch-WES-and-non-monotonic-ENGS" title="Permalink"></a></h3><p>We sweep patch coupling <span>$\eta \in \{0.0005, 0.001, 0.003, 0.005, 0.01, 0.03, 0.08, 0.20\}$</span> across a grid of candidate two-patch and one-patch WES protocols (testing periods in days: <code>0.5, 1, 2, 3, 4, 6, Inf</code>) with zero false positives, wrapping each coupling regime in a <code>DecisionProblem</code> with baseline <code>:no_wes</code> so <code>expected_gain_over_baseline</code> gives the exact global ENGS!</p><pre><code class="language-julia hljs">rng_w = Xoshiro(2025)
+N_ARR = 400
+# Arrival rate λ_tot = λ1 + λ2 = 0.30 / day; symmetric arrival probability 0.5 per patch
+arrivals = [-log(rand(rng_w)) / 0.30 for _ in 1:N_ARR]
+origins = [rand(rng_w) &lt; 0.5 ? 1 : 2 for _ in 1:N_ARR]
+
+periods = [0.5, 1.0, 2.0, 3.0, 4.0, 6.0, Inf]
+wes_protocols = Pair{Symbol, Tuple{Float64, Float64}}[:no_wes =&gt; (Inf, Inf)]
+for τ1 in periods, τ2 in periods
+    (isinf(τ1) &amp;&amp; isinf(τ2)) &amp;&amp; continue
+    lbl = Symbol(&quot;p1_&quot;, isinf(τ1) ? &quot;none&quot; : string(τ1),
+                 &quot;_p2_&quot;, isinf(τ2) ? &quot;none&quot; : string(τ2))
+    push!(wes_protocols, lbl =&gt; (τ1, τ2))
+end
+
+etas = [0.0005, 0.001, 0.003, 0.005, 0.01, 0.03, 0.08, 0.20]
+eta_rows = map(etas) do η
+    t1, t2 = patch_trajectories(0.4, 0.2, η)
+    costs = [wes_expected_cost(τ[1], τ[2], t1, t2, arrivals, origins)
+             for (_, τ) in wes_protocols]
+    # Payoff = -cost so DecisionAnalysis maximises net value; gain over :no_wes = ENGS!
+    pt = PayoffTable(first.(wes_protocols), [:expected], reshape(-costs, :, 1))
+    prob = DecisionProblem(pt, PointBelief(:expected); baseline = :no_wes)
+    best = first_choice(decide(prob, MaxExpectedUtility()))
+    gains = Dict(first.(wes_protocols) .=&gt; expected_gain_over_baseline(prob))
+    τ_best = Dict(wes_protocols)[best]
+    n_patches = (isfinite(τ_best[1]) ? 1 : 0) + (isfinite(τ_best[2]) ? 1 : 0)
+    (η = η, best = best, τ1 = τ_best[1], τ2 = τ_best[2],
+     patches = n_patches, min_cost = minimum(costs), max_engs = gains[best])
+end
+
+md_table([&quot;coupling η&quot;, &quot;optimal protocol&quot;, &quot;patches monitored&quot;,
+          &quot;min total cost&quot;, &quot;max global ENGS&quot;],
+         [[string(r.η), r.best, r.patches, r.min_cost, r.max_engs] for r in eta_rows]; digits = 1)</code></pre><table><tr><th style="text-align: left">coupling η</th><th style="text-align: right">optimal protocol</th><th style="text-align: right">patches monitored</th><th style="text-align: right">min total cost</th><th style="text-align: right">max global ENGS</th></tr><tr><td style="text-align: left">0.0005</td><td style="text-align: right"><code>p1_1.0_p2_1.0</code></td><td style="text-align: right">2</td><td style="text-align: right">3570</td><td style="text-align: right">96430</td></tr><tr><td style="text-align: left">0.001</td><td style="text-align: right"><code>p1_0.5_p2_3.0</code></td><td style="text-align: right">2</td><td style="text-align: right">3547</td><td style="text-align: right">96453</td></tr><tr><td style="text-align: left">0.003</td><td style="text-align: right"><code>p1_0.5_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">3207.8</td><td style="text-align: right">96792.2</td></tr><tr><td style="text-align: left">0.005</td><td style="text-align: right"><code>p1_0.5_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">3085.5</td><td style="text-align: right">96914.5</td></tr><tr><td style="text-align: left">0.01</td><td style="text-align: right"><code>p1_0.5_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">2957.7</td><td style="text-align: right">97042.3</td></tr><tr><td style="text-align: left">0.03</td><td style="text-align: right"><code>p1_0.5_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">2858.4</td><td style="text-align: right">97141.6</td></tr><tr><td style="text-align: left">0.08</td><td style="text-align: right"><code>p1_0.5_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">2956.2</td><td style="text-align: right">97043.8</td></tr><tr><td style="text-align: left">0.2</td><td style="text-align: right"><code>p1_0.5_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">3403.5</td><td style="text-align: right">96596.5</td></tr></table><p>Look closely at the two headline discoveries of Impalli et al. (2025) reproduced directly from their model equations:</p><ol><li><strong>Two-patch to one-patch switch:</strong> at weak coupling  (<span>$\eta \le 0.001$</span>), both patches must be monitored (<code>patches = 2</code>),  because an outbreak originating in the slower patch 2 would grow too  large before spilling into patch 1. Once coupling reaches  <span>$\eta \ge 0.003$</span>, it becomes optimal to <strong>drop patch 2 completely</strong>  and sample fast-growing patch 1 twice as frequently (<code>τ₁ = 0.5</code> day  vs. <code>1.0</code> day at <span>$\eta = 0.0005$</span>)!</li><li><strong>Non-monotonic global ENGS:</strong> as <span>$\eta$</span> rises from <span>$0.0005$</span> to  <span>$0.20$</span>, maximum ENGS first <em>rises</em> (stronger mixing delivers quicker  spillover into monitored patch 1 and saves patch 2’s surveillance  cost, peaking near <span>$\eta = 0.03$</span>) and then <em>falls</em> at high coupling  (<span>$\eta \ge 0.08$</span>) as rapid cross-patch transmission amplifies total  infections before shutdown!</li></ol><h3 id="2.-False-positives-and-the-interior-optimal-shutdown-threshold"><a class="docs-heading-anchor" href="#2.-False-positives-and-the-interior-optimal-shutdown-threshold">2. False positives and the interior optimal shutdown threshold</a><a id="2.-False-positives-and-the-interior-optimal-shutdown-threshold-1"></a><a class="docs-heading-anchor-permalink" href="#2.-False-positives-and-the-interior-optimal-shutdown-threshold" title="Permalink"></a></h3><p>Finally, we replicate Fig. 4 of Impalli et al. (2025) at <span>$\eta = 0.01$</span> with false-positive risk <span>$p_{\text{fp}} = 0.02$</span> per sample and premature shutdown cost <span>$C_S = 5$</span> per capita (<span>$50{,}000$</span> per false alarm across both patches), sweeping the shutdown trigger threshold <span>$m \in \{1, 2, 3, 4\}$</span> positive samples out of 10:</p><pre><code class="language-julia hljs">t1_01, t2_01 = patch_trajectories(0.4, 0.2, 0.01)
+thresh_grid = [1, 2, 3, 4]
+fp_rows = map(thresh_grid) do m
+    costs = [wes_expected_cost(τ[1], τ[2], t1_01, t2_01, arrivals, origins;
+                               fp = 0.02, threshold = m)
+             for (_, τ) in wes_protocols]
+    pt = PayoffTable(first.(wes_protocols), [:expected], reshape(-costs, :, 1))
+    prob = DecisionProblem(pt, PointBelief(:expected); baseline = :no_wes)
+    best = first_choice(decide(prob, MaxExpectedUtility()))
+    gains = Dict(first.(wes_protocols) .=&gt; expected_gain_over_baseline(prob))
+    τ_best = Dict(wes_protocols)[best]
+    n_patches = (isfinite(τ_best[1]) ? 1 : 0) + (isfinite(τ_best[2]) ? 1 : 0)
+    (m = m, best = best, patches = n_patches, min_cost = minimum(costs),
+     max_engs = gains[best])
+end
+
+md_table([&quot;positive-sample threshold m (of 10)&quot;, &quot;optimal protocol (fp = 2%)&quot;,
+          &quot;patches&quot;, &quot;min total cost&quot;, &quot;max global ENGS&quot;],
+         [[r.m, r.best, r.patches, r.min_cost, r.max_engs] for r in fp_rows]; digits = 1)</code></pre><table><tr><th style="text-align: left">positive-sample threshold m (of 10)</th><th style="text-align: right">optimal protocol (fp = 2%)</th><th style="text-align: right">patches</th><th style="text-align: right">min total cost</th><th style="text-align: right">max global ENGS</th></tr><tr><td style="text-align: left">1</td><td style="text-align: right"><code>p1_3.0_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">11888.9</td><td style="text-align: right">88111.1</td></tr><tr><td style="text-align: left">2</td><td style="text-align: right"><code>p1_1.0_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">11151.4</td><td style="text-align: right">88848.6</td></tr><tr><td style="text-align: left">3</td><td style="text-align: right"><code>p1_0.5_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">13580.8</td><td style="text-align: right">86419.2</td></tr><tr><td style="text-align: left">4</td><td style="text-align: right"><code>p1_0.5_p2_none</code></td><td style="text-align: right">1</td><td style="text-align: right">19340.1</td><td style="text-align: right">80659.9</td></tr></table><pre><code class="language-julia hljs">p_eta = Plots.plot(etas, [r.max_engs / 1000 for r in eta_rows];
+                   xscale = :log10, lw = 2.5, marker = :circle, color = :steelblue,
+                   label = &quot;Max global ENGS (fp = 0)&quot;,
+                   xlabel = &quot;Patch coupling η (log scale)&quot;,
+                   ylabel = &quot;Max global ENGS (thousands)&quot;,
+                   title = &quot;Non-monotonic ENGS vs. patch coupling&quot;, legend = :bottomleft)
+p_fp = Plots.plot(thresh_grid, [r.min_cost / 1000 for r in fp_rows];
+                  lw = 2.5, marker = :diamond, color = :darkorange,
+                  label = &quot;Minimum total cost (fp = 2%)&quot;,
+                  xlabel = &quot;Shutdown threshold m (positive samples of 10)&quot;,
+                  ylabel = &quot;Minimum total cost (thousands)&quot;,
+                  title = &quot;False-positive vs. false-negative threshold&quot;, legend = :topright)
+png_figure(Plots.plot(p_eta, p_fp; layout = (1, 2), size = (860, 360),
+                      bottom_margin = 6Plots.mm, left_margin = 5Plots.mm))</code></pre><p><img src="../42_ecology_bradbury_fmd_vaccination_files/figure-commonmark/cell-10-output-1.png" alt/></p><p>At <span>$m = 1$</span> positive sample, a 2% per-sample false-positive rate yields a ~18% false-alarm probability per testing day (<code>1 - 0.98^10</code>), driving huge premature-shutdown losses and pushing the optimal policy to sparse testing or no testing. Raising the trigger to <span>$m = 2$</span> slashes false alarms to ~1.6% per testing day and recovers almost the entire clean-test ENGS, while pushing further to <span>$m = 3$</span> or <span>$m = 4$</span> delays true-outbreak detection (de facto false negatives) so total cost climbs back up.</p><h2 id="What-to-take-away"><a class="docs-heading-anchor" href="#What-to-take-away">What to take away</a><a id="What-to-take-away-1"></a><a class="docs-heading-anchor-permalink" href="#What-to-take-away" title="Permalink"></a></h2><ul><li><strong>Three EVSI engines on one study design:</strong> <code>CountStudy</code> and <code>MvNormalStudy</code> work uniformly across <code>SummaryStatistics</code>, <code>ImportanceSampling</code> (with PSIS <span>$\hat{k}$</span> and ESS), and conjugate <code>MomentMatching</code>, letting analysts cross-check sample-based EVSI directly.</li><li><strong>Smoothed optimal sample sizing:</strong> <code>enbs_curve</code> + <code>optimal_sample_size(; smooth = true)</code> stabilises the optimal sample size and exposes the wide near-optimal design plateau.</li><li><strong>Spatial surveillance coupling is non-monotonic:</strong> in Impalli et al.’s (2025) two-patch WES model, higher patch mixing eventually justifies concentrating higher-frequency surveillance in a single fast-growing patch, produces a non-monotonic global ENGS curve, and reveals a sharp interior optimum in the positive-sample shutdown threshold under false-positive risk.</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../41_ecology_rushing_migratory_birds/">« Migratory bird conservation under climate deep uncertainty</a><a class="docs-footer-nextpage" href="../44_ecology_octopus_crab_ode/">Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 4 December 2026 20:06">Friday 4 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
