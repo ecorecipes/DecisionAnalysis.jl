@@ -115,12 +115,14 @@ export AbstractTransform, IdentityTransform, RegretTransform, RelativeRegretTran
 # Experiments
 export Experiment, signal_labels, random_experiment, gaussian_experiment,
     BayesianInversion, bayes_invert, garble, is_garbling, is_garbling_of,
-    garbling_witness, garbling_result, GarblingResult, deficiency
+    garbling_witness, garbling_result, GarblingResult, deficiency, joint_experiment
 # Value of information
 export act_now_value, value_with_information, evpi, evppi, hypothesis_partition,
     two_stage_value, evsi, enbs, ce_evpi, ce_evppi, ce_evsi, evim, evmi,
     information_can_change_decision, RobustVOI,
-    robust_evpi, robust_evsi, voi_profile, expected_variance_reduction,
+    robust_evpi, robust_evsi, ConjunctiveVOIScreen, conjunctive_voi_screen,
+    StudyPortfolioResult, select_studies_under_budget, ValueFrameVOIReport,
+    value_frame_voi, voi_profile, expected_variance_reduction,
     optimal_design, normal_form, survey_or_act, select_under_budget,
     value_of_waiting, adaptive_management
 # Sample-based value of information
@@ -131,7 +133,8 @@ export VOIEstimate, AbstractVOIMethod, AbstractRegression, SampleAverage, Groupi
     importance_loglikelihoods, GaussianApproximation, variance_components,
     evppi_nested, MultilevelMC, MomentMatching, AbstractStudyDesign, BinomialStudy,
     TwoArmBinomialStudy, NormalStudy, CountStudy, OccupancyStudy,
-    CaptureRecaptureStudy, MvNormalStudy, simulate_study, study_loglikelihood,
+    CaptureRecaptureStudy, MvNormalStudy, JointStudyDesign, simulate_study,
+    study_loglikelihood,
     study_posterior, variance_reduction_table, equivalent_binomial_sample_size,
     population_value, enbs_curve, optimal_sample_size, regression_check,
     compare_regressions, ScenarioAxis, decision_axis, uncertainty_axis, ScenarioDesign,
@@ -144,12 +147,14 @@ export policy_regions, one_way_thresholds, two_way_policy_regions, decision_curv
     weight_sweep, rank_reversals
 # Linear programmes as JuMP models
 export DecisionProgram, ProgramSolution, solve_program, eadmissibility_model,
-    garbling_model, deficiency_model, evpi_envelope_model, mixed_dominance_model,
+    garbling_model, deficiency_model, evpi_envelope_model, evpi_envelope_dual_model,
+    mixed_dominance_model,
     separating_payoff_model, budget_selection_model, constrained_policy_model,
     generator_redundancy_model, prune_generators, guardrail_dual_model
 # Guardrails, shadow costs and fidelity
 export ChanceGuardrail, GuardrailAudit, guardrail_satisfaction, guardrail_audit,
-    shadow_cost_curve, proxy_monitor_bound
+    shadow_cost_curve, proxy_monitor_bound, guardrailed_value, guardrailed_evpi,
+    guardrailed_evppi, guardrailed_evsi, guardrailed_enbs
 export total_variation, decision_loss_bound, payoff_range, largest_action_range,
     largest_regret, deficiency_value_bound
 # Reports and certificates
@@ -161,7 +166,8 @@ export DecisionReport, CERTIFICATE_SCHEMA, export_decision_certificate,
     export_redundant_generator_witness, STOCHASTIC_DOMINANCE_SCHEMA,
     export_stochastic_dominance_certificate, INFO_GAP_CERTIFICATE_SCHEMA,
     export_info_gap_certificate, GUARDRAIL_CERTIFICATE_SCHEMA,
-    export_guardrail_certificate
+    export_guardrail_certificate, VOI_CERTIFICATE_SCHEMA, export_voi_certificate,
+    ROBUST_VOI_CERTIFICATE_SCHEMA, export_robust_voi_certificate
 
 include("errors.jl")
 include("lp.jl")

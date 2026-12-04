@@ -18,6 +18,7 @@ garbling_witness
 garbling_result
 GarblingResult
 deficiency
+joint_experiment
 ```
 
 ## Value of information
@@ -37,6 +38,12 @@ information_can_change_decision
 robust_evpi
 robust_evsi
 RobustVOI
+ConjunctiveVOIScreen
+conjunctive_voi_screen
+StudyPortfolioResult
+select_studies_under_budget
+ValueFrameVOIReport
+value_frame_voi
 ```
 
 ## Influence diagrams

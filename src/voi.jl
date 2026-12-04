@@ -803,6 +803,720 @@ function robust_evsi(
     )
 end
 
+# Conjunctive multi-experiment VOI screening and budgeted portfolio selection
+# ---------------------------------------------------------------------------
+
+const _ConjunctivePairEntry{V, N} = NamedTuple{
+    (:indices, :names, :evsi, :enbs, :synergy),
+    Tuple{Tuple{Int, Int}, Tuple{Symbol, Symbol}, V, N, V},
+}
+const _ConjunctiveTripleEntry{V, N} = NamedTuple{
+    (:indices, :names, :evsi, :enbs, :synergy),
+    Tuple{Tuple{Int, Int, Int}, Tuple{Symbol, Symbol, Symbol}, V, N, V},
+}
+
+"""
+    ConjunctiveVOIScreen{V, N}
+
+Structured result of [`conjunctive_voi_screen`](@ref), screening single experiments,
+pairs, and (when `max_order ≥ 3`) triples for conjunctive (superadditive) value of
+information.
+
+Fields:
+- `names::Vector{Symbol}` — experiment names, in input order.
+- `evpi::V` — exact [`evpi`](@ref) of the problem.
+- `single_evsi::Vector{V}` — [`evsi`](@ref) of each individual experiment.
+- `single_enbs::Vector{N}` — [`enbs`](@ref) of each individual experiment.
+- `pairs` — vector of `(; indices, names, evsi, enbs, synergy)` entries for all
+  `i < j`, where `synergy = evsi(eᵢ ⊗ eⱼ) − evsi(eᵢ) − evsi(eⱼ)`.
+- `triples` — vector of `(; indices, names, evsi, enbs, synergy)` entries for all
+  `i < j < k` when `max_order ≥ 3` (empty otherwise), where
+  `synergy = evsi(eᵢ ⊗ eⱼ ⊗ eₖ) − evsi(eᵢ) − evsi(eⱼ) − evsi(eₖ)`.
+- `superadditive_pairs::Vector{Tuple{Symbol, Symbol}}` — pairs with strictly positive
+  synergy (`synergy > tol`).
+- `max_synergy::V` — largest synergy found across all screened pairs and triples
+  (`zero(V)` if none were screened).
+- `hidden_conjunctive_value::Bool` — `true` when every individual experiment has
+  vanishing EVSI (`maximum(single_evsi) ≤ tol`) yet at least one screened joint
+  experiment has strictly positive EVSI (`> tol`).
+"""
+struct ConjunctiveVOIScreen{V <: Real, N <: Real}
+    names::Vector{Symbol}
+    evpi::V
+    single_evsi::Vector{V}
+    single_enbs::Vector{N}
+    pairs::Vector{_ConjunctivePairEntry{V, N}}
+    triples::Vector{_ConjunctiveTripleEntry{V, N}}
+    superadditive_pairs::Vector{Tuple{Symbol, Symbol}}
+    max_synergy::V
+    hidden_conjunctive_value::Bool
+end
+
+function _experiment_names(
+        experiments::AbstractVector{<:Experiment},
+        names::Union{Nothing, AbstractVector}
+    )
+    m = length(experiments)
+    if names === nothing
+        return _default_labels("e", m)
+    end
+    labs = _labels(names)
+    length(labs) == m ||
+        throw(ArgumentError("$(length(labs)) names for $m experiments"))
+    allunique(labs) ||
+        throw(ArgumentError("experiment names must be distinct, got $labs"))
+    return labs
+end
+
+"""
+    conjunctive_voi_screen(problem::DecisionProblem,
+                           experiments::AbstractVector{<:Experiment};
+                           names=nothing, max_order=2, atol=nothing) -> ConjunctiveVOIScreen
+
+Screen a collection of candidate `experiments` for **conjunctive (non-additive) value of
+information** on a single-prior `problem`. Computes [`evpi`](@ref), every individual
+[`evsi`](@ref) and [`enbs`](@ref), every pair `joint_experiment(eᵢ, eⱼ)` (when
+`max_order ≥ 2`), and every triple (when `max_order ≥ 3`), together with exact synergy
+`evsi(eᵢ ⊗ eⱼ) − evsi(eᵢ) − evsi(eⱼ)`.
+
+When `hidden_conjunctive_value` is `true`, screening studies one at a time sees zero
+value (`maximum(single_evsi) ≤ tol`), even though combining two or more experiments
+unlocks strictly positive decision value (Lean `conjunctive_superadditivity_exists`).
+
+Exact rational arithmetic is preserved for rational problems and experiments; `atol`
+defaults to zero for exact types and `1e-12` for floating-point types.
+
+```jldoctest
+julia> pt = PayoffTable([:even, :odd], [:s00, :s01, :s10, :s11], [1 0 0 1; 0 1 1 0]);
+
+julia> p = DecisionProblem(pt, [1 // 4, 1 // 4, 1 // 4, 1 // 4]);
+
+julia> e1 = Experiment([1 1 0 0; 0 0 1 1]; signals=[:x0, :x1], states=state_labels(p));
+
+julia> e2 = Experiment([1 0 1 0; 0 1 0 1]; signals=[:y0, :y1], states=state_labels(p));
+
+julia> s = conjunctive_voi_screen(p, [e1, e2]; names=[:bit1, :bit2]);
+
+julia> s.single_evsi, s.pairs[1].synergy, s.hidden_conjunctive_value
+(Rational{Int64}[0, 0], 1//2, true)
+```
+"""
+function conjunctive_voi_screen(
+        problem::DecisionProblem,
+        experiments::AbstractVector{<:Experiment};
+        names::Union{Nothing, AbstractVector} = nothing,
+        max_order::Integer = 2,
+        atol::Union{Nothing, Real} = nothing
+    )
+    isempty(experiments) &&
+        throw(ArgumentError("conjunctive_voi_screen requires at least one experiment"))
+    max_order >= 1 ||
+        throw(ArgumentError("max_order must be at least 1, got $max_order"))
+    if atol !== nothing && !(isfinite(atol) && atol >= 0)
+        throw(ArgumentError("atol must be finite and nonnegative, got $atol"))
+    end
+    _prior(problem, :conjunctive_voi_screen)
+    for e in experiments
+        _check_states(e, problem.payoff.states, "payoff table")
+    end
+    exp_names = _experiment_names(experiments, names)
+    m = length(experiments)
+
+    evpi_val = evpi(problem)
+    raw_single_evsi = [evsi(problem, e) for e in experiments]
+    raw_single_enbs = [enbs(problem, e) for e in experiments]
+
+    V = promote_type(typeof(evpi_val), mapreduce(typeof, promote_type, raw_single_evsi))
+    N = promote_type(V, mapreduce(typeof, promote_type, raw_single_enbs))
+
+    raw_pairs = Tuple{Tuple{Int, Int}, Tuple{Symbol, Symbol}, Real, Real, Real}[]
+    if max_order >= 2 && m >= 2
+        for i in 1:(m - 1), j in (i + 1):m
+            ej = joint_experiment(experiments[i], experiments[j])
+            ev_ij = evsi(problem, ej)
+            en_ij = ev_ij - ej.cost
+            syn_ij = ev_ij - raw_single_evsi[i] - raw_single_evsi[j]
+            V = promote_type(V, typeof(ev_ij), typeof(syn_ij))
+            N = promote_type(N, typeof(en_ij))
+            push!(raw_pairs, ((i, j), (exp_names[i], exp_names[j]), ev_ij, en_ij, syn_ij))
+        end
+    end
+
+    raw_triples = Tuple{
+        Tuple{Int, Int, Int}, Tuple{Symbol, Symbol, Symbol}, Real, Real, Real,
+    }[]
+    if max_order >= 3 && m >= 3
+        for i in 1:(m - 2), j in (i + 1):(m - 1), k in (j + 1):m
+            ej = joint_experiment(
+                Experiment[experiments[i], experiments[j], experiments[k]]
+            )
+            ev_ijk = evsi(problem, ej)
+            en_ijk = ev_ijk - ej.cost
+            syn_ijk = ev_ijk - raw_single_evsi[i] - raw_single_evsi[j] - raw_single_evsi[k]
+            V = promote_type(V, typeof(ev_ijk), typeof(syn_ijk))
+            N = promote_type(N, typeof(en_ijk))
+            push!(
+                raw_triples,
+                (
+                    (i, j, k),
+                    (exp_names[i], exp_names[j], exp_names[k]),
+                    ev_ijk, en_ijk, syn_ijk,
+                )
+            )
+        end
+    end
+
+    V_evpi = convert(V, evpi_val)
+    s_evsi = V[convert(V, v) for v in raw_single_evsi]
+    s_enbs = N[convert(N, v) for v in raw_single_enbs]
+    pairs_out = _ConjunctivePairEntry{V, N}[
+        (
+            indices = idx, names = nms, evsi = convert(V, ev),
+            enbs = convert(N, en), synergy = convert(V, syn),
+        ) for (idx, nms, ev, en, syn) in raw_pairs
+    ]
+    triples_out = _ConjunctiveTripleEntry{V, N}[
+        (
+            indices = idx, names = nms, evsi = convert(V, ev),
+            enbs = convert(N, en), synergy = convert(V, syn),
+        ) for (idx, nms, ev, en, syn) in raw_triples
+    ]
+
+    tol = atol === nothing ? (_is_exact(V) ? zero(V) : float(V)(1.0e-12)) : atol
+    super_pairs = Tuple{Symbol, Symbol}[
+        entry.names for entry in pairs_out if entry.synergy > tol
+    ]
+    max_syn = zero(V)
+    has_higher = !isempty(pairs_out) || !isempty(triples_out)
+    max_higher_evsi = zero(V)
+    if has_higher
+        first_set = false
+        for entry in pairs_out
+            if !first_set || entry.synergy > max_syn
+                max_syn = entry.synergy
+                first_set = true
+            end
+            entry.evsi > max_higher_evsi && (max_higher_evsi = entry.evsi)
+        end
+        for entry in triples_out
+            if !first_set || entry.synergy > max_syn
+                max_syn = entry.synergy
+                first_set = true
+            end
+            entry.evsi > max_higher_evsi && (max_higher_evsi = entry.evsi)
+        end
+    end
+    hidden = has_higher && (maximum(s_evsi) <= tol) && (max_higher_evsi > tol)
+    return ConjunctiveVOIScreen{V, N}(
+        exp_names, V_evpi, s_evsi, s_enbs, pairs_out, triples_out,
+        super_pairs, max_syn, hidden
+    )
+end
+
+"""
+    StudyPortfolioResult{V, C, E}
+
+Result of [`select_studies_under_budget`](@ref), selecting the subset of studies that
+maximises true joint non-additive expected net benefit of sampling
+`evsi(⊗_{k ∈ S} e_k) − Σ_{k ∈ S} cost_k` subject to `Σ_{k ∈ S} cost_k ≤ budget`.
+
+Fields:
+- `selected_indices::Vector{Int}` — 1-based sorted indices of the selected experiments.
+- `selected_names::Vector{Symbol}` — names of the selected experiments.
+- `joint_experiment::E` — the combined [`Experiment`](@ref) (`nothing` if no study is
+  selected).
+- `joint_evsi::V` — true joint [`evsi`](@ref) of the selected portfolio (`0` if empty).
+- `total_cost::C` — total cost `Σ_{k ∈ S} cost_k`.
+- `joint_enbs::V` — `joint_evsi − total_cost ≥ 0`.
+- `budget::C` — the budget limit.
+- `additive_evsi_sum::V` — `Σ_{k ∈ S} evsi(e_k)`, for comparison against `joint_evsi`.
+- `synergy::V` — `joint_evsi − additive_evsi_sum`.
+- `evaluated_subsets::Int` — number of subsets evaluated during search.
+- `method::Symbol` — `:exact` or `:greedy`.
+"""
+struct StudyPortfolioResult{V <: Real, C <: Real, E <: Union{Nothing, Experiment}}
+    selected_indices::Vector{Int}
+    selected_names::Vector{Symbol}
+    joint_experiment::E
+    joint_evsi::V
+    total_cost::C
+    joint_enbs::V
+    budget::C
+    additive_evsi_sum::V
+    synergy::V
+    evaluated_subsets::Int
+    method::Symbol
+end
+
+struct _PortfolioNode{T <: Real}
+    next_pos::Int
+    weights::Matrix{T}
+    cost::T
+    indices::Vector{Int}
+end
+
+function _step_joint_weights(W::Matrix{T}, L::Matrix{T}) where {T <: Real}
+    nz1, nθ = size(W)
+    nz2 = size(L, 1)
+    kept_rows = Vector{T}[]
+    sizehint!(kept_rows, nz1 * nz2)
+    @inbounds for z1 in 1:nz1, z2 in 1:nz2
+        nonzero = false
+        for j in 1:nθ
+            if !iszero(W[z1, j]) && !iszero(L[z2, j])
+                nonzero = true
+                break
+            end
+        end
+        nonzero || continue
+        row = Vector{T}(undef, nθ)
+        for j in 1:nθ
+            row[j] = W[z1, j] * L[z2, j]
+        end
+        push!(kept_rows, row)
+    end
+    isempty(kept_rows) && return zeros(T, 1, nθ)
+    out = Matrix{T}(undef, length(kept_rows), nθ)
+    @inbounds for (r, row) in enumerate(kept_rows), j in 1:nθ
+        out[r, j] = row[j]
+    end
+    return out
+end
+
+function _evsi_from_weights(
+        Q::Matrix{T}, W::Matrix{T}, v0::T, q_scale::Float64
+    ) where {T <: Real}
+    na, nθ = size(Q)
+    informed = zero(T)
+    @inbounds for z in axes(W, 1)
+        best = zero(T)
+        for a in 1:na
+            acc = zero(T)
+            for j in 1:nθ
+                acc += Q[a, j] * W[z, j]
+            end
+            if a == 1 || acc > best
+                best = acc
+            end
+        end
+        informed += best
+    end
+    val = informed - v0
+    if _is_exact(T)
+        return val
+    end
+    return _clamp_nonneg_float(
+        val, max(abs(float(informed)), abs(float(v0)), q_scale); extra_tol = 1.0e-7
+    )
+end
+
+function _portfolio_better(
+        enbs1::T, cost1::T, idx1::Vector{Int},
+        enbs2::T, cost2::T, idx2::Vector{Int}, tol::T
+    ) where {T <: Real}
+    if enbs1 > enbs2 + tol
+        return true
+    elseif enbs2 > enbs1 + tol
+        return false
+    elseif cost1 < cost2 - tol
+        return true
+    elseif cost2 < cost1 - tol
+        return false
+    elseif length(idx1) != length(idx2)
+        return length(idx1) < length(idx2)
+    else
+        return idx1 < idx2
+    end
+end
+
+function _solve_study_portfolio(
+        Q::Matrix{T}, p::Vector{T}, Ls::Vector{Matrix{T}},
+        costs::Vector{T}, budget::T, evpi_val::T, v0::T,
+        method::Symbol
+    ) where {T <: Real}
+    nθ = length(p)
+    q_scale = _is_exact(T) ? 0.0 : Float64(maximum(abs, Q))
+    tol = _is_exact(T) ? zero(T) :
+        T(1.0e-11 * max(1.0, abs(Float64(evpi_val)), abs(Float64(v0)), q_scale))
+
+    cand = Int[i for i in eachindex(Ls) if costs[i] <= budget]
+    best_indices = Int[]
+    best_evsi = zero(T)
+    best_cost = zero(T)
+    best_enbs = zero(T)
+    evaluated = 1
+
+    isempty(cand) && return best_indices, evaluated
+
+    W0 = Matrix{T}(undef, 1, nθ)
+    @inbounds for j in 1:nθ
+        W0[1, j] = p[j]
+    end
+
+    if method === :greedy
+        cur_W = W0
+        cur_cost = zero(T)
+        cur_enbs = zero(T)
+        chosen = Int[]
+        used = falses(length(cand))
+        while true
+            pick = 0
+            pick_W = cur_W
+            pick_cost = cur_cost
+            pick_enbs = cur_enbs
+            for pos in eachindex(cand)
+                used[pos] && continue
+                idx = cand[pos]
+                new_cost = cur_cost + costs[idx]
+                new_cost <= budget || continue
+                W_try = _step_joint_weights(cur_W, Ls[idx])
+                ev_try = _evsi_from_weights(Q, W_try, v0, q_scale)
+                en_try = ev_try - new_cost
+                evaluated += 1
+                if en_try > pick_enbs + tol ||
+                        (
+                        pick != 0 && abs(en_try - pick_enbs) <= tol &&
+                            new_cost < pick_cost - tol
+                    )
+                    pick = pos
+                    pick_W = W_try
+                    pick_cost = new_cost
+                    pick_enbs = en_try
+                end
+            end
+            pick == 0 && break
+            used[pick] = true
+            push!(chosen, cand[pick])
+            cur_W = pick_W
+            cur_cost = pick_cost
+            cur_enbs = pick_enbs
+        end
+        sort!(chosen)
+        return chosen, evaluated
+    end
+
+    # Exact branch-and-bound maximising true joint ENBS using the Blackwell upper bound
+    # `evsi(S') <= evpi_val` and cost monotonicity `cost(S') >= cost(S)`.
+    nc = length(cand)
+    suffix_min_cost = Vector{T}(undef, nc)
+    suffix_min_cost[nc] = costs[cand[nc]]
+    for pos in (nc - 1):-1:1
+        suffix_min_cost[pos] = min(costs[cand[pos]], suffix_min_cost[pos + 1])
+    end
+
+    stack = _PortfolioNode{T}[_PortfolioNode{T}(1, W0, zero(T), Int[])]
+    while !isempty(stack)
+        node = pop!(stack)
+        for pos in node.next_pos:nc
+            idx = cand[pos]
+            new_cost = node.cost + costs[idx]
+            new_cost <= budget || continue
+            ub_here = evpi_val - new_cost
+            if ub_here < best_enbs - tol
+                continue
+            end
+            W_new = _step_joint_weights(node.weights, Ls[idx])
+            ev_new = _evsi_from_weights(Q, W_new, v0, q_scale)
+            en_new = ev_new - new_cost
+            evaluated += 1
+            new_indices = copy(node.indices)
+            push!(new_indices, idx)
+            if _portfolio_better(
+                    en_new, new_cost, new_indices, best_enbs, best_cost, best_indices, tol
+                )
+                best_evsi = ev_new
+                best_cost = new_cost
+                best_enbs = en_new
+                best_indices = new_indices
+            end
+            if pos < nc
+                min_next_cost = new_cost + suffix_min_cost[pos + 1]
+                if min_next_cost <= budget &&
+                        evpi_val - min_next_cost >= best_enbs - tol &&
+                        ev_new < evpi_val - tol
+                    push!(stack, _PortfolioNode{T}(pos + 1, W_new, new_cost, new_indices))
+                end
+            end
+        end
+    end
+    sort!(best_indices)
+    return best_indices, evaluated
+end
+
+"""
+    select_studies_under_budget(problem::DecisionProblem,
+                                experiments::AbstractVector{<:Experiment},
+                                budget::Real; names=nothing,
+                                method=:exact) -> StudyPortfolioResult
+
+Select a portfolio of studies `S ⊆ {1, …, m}` maximising **true joint non-additive ENBS**,
+
+    EVSI(⊗_{k ∈ S} e_k) − Σ_{k ∈ S} cost_k,
+
+subject to `Σ_{k ∈ S} cost_k ≤ budget` (with the empty portfolio achieving `0`).
+
+Unlike additive knapsack heuristics, this accounts for both **redundancy** (subadditivity)
+and **conjunctive synergy** (superadditivity) between experiments.
+
+- `method = :exact` (default): exact branch-and-bound using the Blackwell upper bound
+  `EVSI(S′) ≤ EVPI` and cost monotonicity `cost(S′) ≥ cost(S)` to prune dominated
+  subtrees without sacrificing optimality.
+- `method = :greedy`: forward greedy selection by marginal joint ENBS gain (faster for
+  large collections, though it can miss conjunctive portfolios whose single studies have
+  zero EVSI).
+
+Preserves exact rational arithmetic when `problem`, `experiments`, and `budget` are exact.
+"""
+function select_studies_under_budget(
+        problem::DecisionProblem,
+        experiments::AbstractVector{<:Experiment},
+        budget::Real;
+        names::Union{Nothing, AbstractVector} = nothing,
+        method::Symbol = :exact
+    )
+    isempty(experiments) &&
+        throw(ArgumentError("select_studies_under_budget requires at least one experiment"))
+    (isfinite(budget) && budget >= 0) ||
+        throw(ArgumentError("the budget must be nonnegative and finite, got $budget"))
+    method in (:exact, :greedy) ||
+        throw(ArgumentError("method must be :exact or :greedy, got :$method"))
+    p = _prior(problem, :select_studies_under_budget)
+    for (i, e) in enumerate(experiments)
+        _check_states(e, problem.payoff.states, "payoff table")
+        e.cost >= 0 ||
+            throw(
+            ArgumentError(
+                "experiment $i has negative cost $(e.cost); " *
+                    "select_studies_under_budget requires nonnegative study costs"
+            )
+        )
+    end
+    exp_names = _experiment_names(experiments, names)
+    Q = _feasible_Q(problem)
+    all_exact = _is_exact(eltype(Q)) && _is_exact(eltype(p)) &&
+        _is_exact(typeof(budget)) &&
+        all(e -> _is_exact(eltype(e)) && _is_exact(typeof(e.cost)), experiments)
+
+    if all_exact
+        T = _BigRat
+        Q_w = Matrix{T}(T.(Q))
+        p_w = T[T(x) for x in p]
+        Ls_w = Matrix{T}[Matrix{T}(T.(e.likelihood)) for e in experiments]
+        costs_w = T[T(e.cost) for e in experiments]
+        B_w = T(budget)
+        evpi_w = T(evpi(problem))
+        v0_w = T(act_now_value(problem))
+        selected, evaluated = _solve_study_portfolio(
+            Q_w, p_w, Ls_w, costs_w, B_w, evpi_w, v0_w, method
+        )
+    else
+        Q_w = Matrix{Float64}(Float64.(Q))
+        p_w = Float64[Float64(x) for x in p]
+        Ls_w = Matrix{Float64}[Matrix{Float64}(Float64.(e.likelihood)) for e in experiments]
+        costs_w = Float64[Float64(e.cost) for e in experiments]
+        B_w = Float64(budget)
+        evpi_w = Float64(evpi(problem))
+        v0_w = Float64(act_now_value(problem))
+        selected, evaluated = _solve_study_portfolio(
+            Q_w, p_w, Ls_w, costs_w, B_w, evpi_w, v0_w, method
+        )
+    end
+
+    sel_names = exp_names[selected]
+    C = promote_type(typeof(budget), mapreduce(e -> typeof(e.cost), promote_type, experiments))
+    if isempty(selected)
+        V = promote_type(typeof(evpi(problem)), C)
+        return StudyPortfolioResult{V, C, Nothing}(
+            selected, sel_names, nothing, zero(V), zero(C), zero(V),
+            convert(C, budget), zero(V), zero(V), evaluated, method
+        )
+    end
+    ej = joint_experiment(Experiment[experiments[i] for i in selected])
+    j_evsi = evsi(problem, ej)
+    tot_cost = sum(experiments[i].cost for i in selected)
+    add_sum = sum(evsi(problem, experiments[i]) for i in selected)
+    V = promote_type(typeof(j_evsi), typeof(tot_cost), typeof(add_sum), C)
+    j_evsi_v = convert(V, j_evsi)
+    j_enbs_v = j_evsi_v - convert(V, tot_cost)
+    add_sum_v = convert(V, add_sum)
+    syn_v = j_evsi_v - add_sum_v
+    return StudyPortfolioResult{V, C, typeof(ej)}(
+        selected, sel_names, ej, j_evsi_v, convert(C, tot_cost), j_enbs_v,
+        convert(C, budget), add_sum_v, syn_v, evaluated, method
+    )
+end
+
+# Multi-frame value of information
+# --------------------------------
+
+"""
+    ValueFrameVOIReport{V, N}
+
+Structured result of [`value_frame_voi`](@ref), comparing optimal actions, [`evpi`](@ref),
+and optional experiment [`evsi`](@ref) and [`enbs`](@ref) across rival stakeholder value
+frames sharing a common belief.
+
+Fields:
+- `frames::Vector{Symbol}` — stakeholder value frame names, in order.
+- `actions::Vector{Symbol}` — shared action labels.
+- `optimal_actions::Vector{Symbol}` — [`first_choice`](@ref) Bayes-optimal action in each
+  frame.
+- `chosen_actions::Vector{Vector{Symbol}}` — full set of tied Bayes-optimal actions in
+  each frame.
+- `act_now_values::Vector{V}` — [`act_now_value`](@ref) in each frame.
+- `evpi::Vector{V}` — [`evpi`](@ref) in each frame.
+- `frame_robust_actions::Vector{Symbol}` — actions that are Bayes-optimal in **every**
+  value frame (in table order).
+- `all_frames_agree::Bool` — `true` iff `!isempty(frame_robust_actions)`.
+- `experiments::Vector{Symbol}` — evaluated experiment names (empty if none supplied).
+- `evsi::Matrix{V}` — `n_frames × n_experiments` matrix of [`evsi`](@ref).
+- `enbs::Matrix{N}` — `n_frames × n_experiments` matrix of [`enbs`](@ref).
+- `always_positive_evsi::Vector{Symbol}` — experiments with strictly positive EVSI in
+  every frame.
+- `always_positive_enbs::Vector{Symbol}` — frame-robust studies with strictly positive
+  ENBS in every frame.
+- `any_positive_enbs::Vector{Symbol}` — experiments with strictly positive ENBS in at
+  least one frame.
+"""
+struct ValueFrameVOIReport{V <: Real, N <: Real}
+    frames::Vector{Symbol}
+    actions::Vector{Symbol}
+    optimal_actions::Vector{Symbol}
+    chosen_actions::Vector{Vector{Symbol}}
+    act_now_values::Vector{V}
+    evpi::Vector{V}
+    frame_robust_actions::Vector{Symbol}
+    all_frames_agree::Bool
+    experiments::Vector{Symbol}
+    evsi::Matrix{V}
+    enbs::Matrix{N}
+    always_positive_evsi::Vector{Symbol}
+    always_positive_enbs::Vector{Symbol}
+    any_positive_enbs::Vector{Symbol}
+end
+
+"""
+    value_frame_voi(payoffs_by_frame, belief; experiments=nothing, baseline=nothing,
+                    atol=nothing) -> ValueFrameVOIReport
+
+Evaluate optimal actions, [`evpi`](@ref), and (when `experiments` are supplied)
+[`evsi`](@ref) and [`enbs`](@ref) across rival stakeholder value frames sharing the same
+actions, states, and single-prior `belief`.
+
+- `payoffs_by_frame`: a named collection (`NamedTuple`, `AbstractDict`, or vector of
+  `name => PayoffTable` pairs) of [`PayoffTable`](@ref)s with identical action and state
+  labels.
+- `belief`: a [`FiniteBelief`](@ref), [`PointBelief`](@ref), [`SampleBelief`](@ref), or
+  probability vector over the shared states.
+- `experiments`: optional named collection or vector of [`Experiment`](@ref)s.
+- `baseline`: optional shared baseline action label.
+
+Identifies **frame-robust actions** (`frame_robust_actions`, optimal under every frame)
+and **frame-robust studies** (`always_positive_enbs`, strictly net-beneficial under every
+frame). Preserves exact rational arithmetic when all payoffs, belief, and experiments are
+exact.
+"""
+function value_frame_voi(
+        payoffs_by_frame,
+        belief::Union{AbstractBelief, AbstractVector{<:Real}};
+        experiments = nothing,
+        baseline::Union{Nothing, Symbol, AbstractString} = nothing,
+        atol::Union{Nothing, Real} = nothing
+    )
+    if atol !== nothing && !(isfinite(atol) && atol >= 0)
+        throw(ArgumentError("atol must be finite and nonnegative, got $atol"))
+    end
+    named_frames = _named_items(payoffs_by_frame, PayoffTable, "value frames")
+    isempty(named_frames) &&
+        throw(ArgumentError("value_frame_voi requires at least one value frame"))
+    first_pt = last(first(named_frames))
+    for (_, pt) in named_frames
+        _check_same_labels(first_pt, pt)
+    end
+    bel = belief isa AbstractVector{<:Real} ?
+        FiniteBelief(first_pt.states, belief) : belief
+
+    named_exps = if experiments === nothing
+        Pair{Symbol, Experiment}[]
+    elseif experiments isa AbstractVector{<:Experiment}
+        Pair{Symbol, Experiment}[
+            Symbol("e", i) => experiments[i] for i in eachindex(experiments)
+        ]
+    else
+        _named_items(experiments, Experiment, "experiments")
+    end
+    for (_, e) in named_exps
+        _check_states(e, first_pt.states, "payoff table")
+    end
+
+    nf = length(named_frames)
+    ne = length(named_exps)
+    frame_names = Symbol[first(p) for p in named_frames]
+    exp_names = Symbol[first(p) for p in named_exps]
+    actions = copy(first_pt.actions)
+
+    opt_actions = Vector{Symbol}(undef, nf)
+    chosen_list = Vector{Vector{Symbol}}(undef, nf)
+    raw_v0 = Vector{Real}(undef, nf)
+    raw_evpi = Vector{Real}(undef, nf)
+    raw_evsi = Matrix{Real}(undef, nf, ne)
+    raw_enbs = Matrix{Real}(undef, nf, ne)
+
+    for (f, (_, pt)) in enumerate(named_frames)
+        prob = DecisionProblem(pt, bel; baseline)
+        _prior(prob, :value_frame_voi)
+        res = decide(prob, MaxExpectedUtility())
+        opt_actions[f] = first_choice(res)
+        chosen_list[f] = copy(res.chosen)
+        raw_v0[f] = act_now_value(prob)
+        raw_evpi[f] = evpi(prob)
+        for (k, (_, ex)) in enumerate(named_exps)
+            raw_evsi[f, k] = evsi(prob, ex)
+            raw_enbs[f, k] = enbs(prob, ex)
+        end
+    end
+
+    V = promote_type(
+        mapreduce(typeof, promote_type, raw_v0),
+        mapreduce(typeof, promote_type, raw_evpi)
+    )
+    if ne > 0
+        V = promote_type(V, mapreduce(typeof, promote_type, raw_evsi))
+        N = promote_type(V, mapreduce(typeof, promote_type, raw_enbs))
+    else
+        N = V
+    end
+
+    v0_vec = V[convert(V, x) for x in raw_v0]
+    evpi_vec = V[convert(V, x) for x in raw_evpi]
+    evsi_mat = Matrix{V}(undef, nf, ne)
+    enbs_mat = Matrix{N}(undef, nf, ne)
+    for f in 1:nf, k in 1:ne
+        evsi_mat[f, k] = convert(V, raw_evsi[f, k])
+        enbs_mat[f, k] = convert(N, raw_enbs[f, k])
+    end
+
+    robust_actions = Symbol[a for a in actions if all(ch -> a in ch, chosen_list)]
+    tol_v = atol === nothing ? (_is_exact(V) ? zero(V) : float(V)(1.0e-12)) : atol
+    tol_n = atol === nothing ? (_is_exact(N) ? zero(N) : float(N)(1.0e-12)) : atol
+
+    pos_evsi = Symbol[
+        exp_names[k] for k in 1:ne if all(f -> evsi_mat[f, k] > tol_v, 1:nf)
+    ]
+    pos_enbs = Symbol[
+        exp_names[k] for k in 1:ne if all(f -> enbs_mat[f, k] > tol_n, 1:nf)
+    ]
+    any_enbs = Symbol[
+        exp_names[k] for k in 1:ne if any(f -> enbs_mat[f, k] > tol_n, 1:nf)
+    ]
+
+    return ValueFrameVOIReport{V, N}(
+        frame_names, actions, opt_actions, chosen_list,
+        v0_vec, evpi_vec, robust_actions, !isempty(robust_actions),
+        exp_names, evsi_mat, enbs_mat, pos_evsi, pos_enbs, any_enbs
+    )
+end
+
 # The bridge to influence diagrams
 # --------------------------------
 

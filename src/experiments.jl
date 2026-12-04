@@ -654,3 +654,125 @@ function is_garbling(
         separating = false
     ).is_garbling
 end
+
+# Conjunctive (joint) experiments
+# -------------------------------
+
+function _kron_likelihood_typed(
+        L1::AbstractMatrix, L2::AbstractMatrix, ::Type{T}
+    ) where {T <: Real}
+    nz1, nθ = size(L1)
+    nz2 = size(L2, 1)
+    L = Matrix{T}(undef, nz1 * nz2, nθ)
+    @inbounds for j in 1:nθ
+        row = 0
+        for z1 in 1:nz1
+            v1 = T(L1[z1, j])
+            for z2 in 1:nz2
+                row += 1
+                L[row, j] = v1 * T(L2[z2, j])
+            end
+        end
+    end
+    return L
+end
+
+function _kron_likelihood(L1::AbstractMatrix, L2::AbstractMatrix)
+    T = promote_type(eltype(L1), eltype(L2))
+    if T <: Rational && !(T === Rational{BigInt})
+        try
+            return _kron_likelihood_typed(L1, L2, T)
+        catch err
+            err isa OverflowError || rethrow()
+            return _kron_likelihood_typed(L1, L2, Rational{BigInt})
+        end
+    end
+    return _kron_likelihood_typed(L1, L2, T)
+end
+
+"""
+    joint_experiment(e1::Experiment, e2::Experiment; cost=e1.cost + e2.cost,
+                     signal_sep="__") -> Experiment
+    joint_experiment(exps::AbstractVector{<:Experiment}; cost=nothing,
+                     signal_sep="__") -> Experiment
+
+The **joint (conjunctive) experiment** observing conditionally independent signals from
+`e1` and `e2` (or every experiment in `exps`) on the same state space. Its likelihood is
+the column-wise Kronecker product
+
+    L_joint[(z₁, z₂), θ] = L₁[z₁, θ] · L₂[z₂, θ],
+
+with rows ordered lexicographically by `(z₁, z₂)` and signal labels formed by joining
+component signal labels with `signal_sep`. Columns remain exact probability vectors
+(Lean `jointExperiment_stochastic`), and by Blackwell's theorem the joint experiment
+dominates each component (`jointExperiment_evsi_ge_left`, `jointExperiment_evsi_ge_right`,
+`jointExperiment_evsi_le_evpi`) while allowing strict superadditivity when signals are
+conjunctively informative (`conjunctive_superadditivity_exists`).
+
+Both experiments must share the same state space ([`InvalidExperimentError`](@ref) or
+[`LabelMismatchError`](@ref) otherwise). Exact rational arithmetic is preserved for
+rational or integer likelihoods.
+
+```jldoctest
+julia> e1 = Experiment([1 1 0 0; 0 0 1 1]; signals=[:a0, :a1]);
+
+julia> e2 = Experiment([1 0 1 0; 0 1 0 1]; signals=[:b0, :b1]);
+
+julia> ej = joint_experiment(e1, e2);
+
+julia> signal_labels(ej)
+4-element Vector{Symbol}:
+ :a0__b0
+ :a0__b1
+ :a1__b0
+ :a1__b1
+```
+"""
+function joint_experiment(
+        e1::Experiment, e2::Experiment;
+        cost::Real = e1.cost + e2.cost,
+        signal_sep::AbstractString = "__"
+    )
+    _check_same_states(e1, e2)
+    L = _kron_likelihood(e1.likelihood, e2.likelihood)
+    signals = Symbol[
+        Symbol(s1, signal_sep, s2)
+            for s1 in e1.signals for s2 in e2.signals
+    ]
+    states = e1.states !== nothing ? copy(e1.states) :
+        e2.states !== nothing ? copy(e2.states) : nothing
+    return Experiment(L; signals, states, cost, atol = _default_atol(eltype(L)))
+end
+
+function joint_experiment(
+        exps::AbstractVector{<:Experiment};
+        cost::Union{Nothing, Real} = nothing,
+        signal_sep::AbstractString = "__"
+    )
+    isempty(exps) && throw(ArgumentError("joint_experiment requires at least one experiment"))
+    if length(exps) == 1
+        e = first(exps)
+        c = cost === nothing ? e.cost : cost
+        return Experiment(
+            copy(e.likelihood);
+            signals = copy(e.signals),
+            states = e.states === nothing ? nothing : copy(e.states),
+            cost = c,
+            atol = _default_atol(eltype(e))
+        )
+    end
+    acc = joint_experiment(exps[1], exps[2]; signal_sep)
+    for k in 3:length(exps)
+        acc = joint_experiment(acc, exps[k]; signal_sep)
+    end
+    if cost === nothing
+        return acc
+    end
+    return Experiment(
+        copy(acc.likelihood);
+        signals = copy(acc.signals),
+        states = acc.states === nothing ? nothing : copy(acc.states),
+        cost,
+        atol = _default_atol(eltype(acc))
+    )
+end

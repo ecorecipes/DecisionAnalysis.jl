@@ -76,3 +76,9 @@ No Julia exporter writes these yet.
 | `guardrail_coerced.json` | 3-action coerced-resilience SMS problem (`shadow_cost_mixed = 42/5`, `dual_y = [28, 0]`) | accepted (exit 0) |
 | `reject_guardrail_bad_dual.json` | same problem with `dual_y0 = 107` (dual infeasible / nonzero gap) | rejected (exit 1) |
 | `reject_guardrail_infeasible.json` | naive coerced policy `[1, 0, 0]` violating both chance guardrails | rejected (exit 1) |
+| `voi_xor_superadditive.json` | 4-state XOR problem (`voi-certificate/1`) with EVPPI, EVSI/ENBS, and strict superadditivity witness (`synergy = 1/2`) | accepted (exit 0) |
+| `reject_voi_bad_synergy.json` | same XOR certificate with tampered `joint_synergy = 1/3` | rejected (exit 1) |
+| `reject_voi_false_superadditive.json` | same XOR certificate falsely claiming `superadditive = false` | rejected (exit 1) |
+| `robust_voi_interior.json` | 2-state credal EVPI envelope (`robust-voi-certificate/1`) with `lower = 0`, interior `upper = 1/2`, and minimax-regret dual `[1/2, 1/2]` | accepted (exit 0) |
+| `reject_robust_voi_bad_dual.json` | same credal envelope with invalid dual mixed action `[1, 0]` | rejected (exit 1) |
+| `reject_robust_voi_wrong_upper.json` | same credal envelope with understated `upper = 2/5` | rejected (exit 1) |

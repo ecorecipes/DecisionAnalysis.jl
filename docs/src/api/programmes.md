@@ -13,6 +13,7 @@ eadmissibility_model
 garbling_model
 deficiency_model
 evpi_envelope_model
+evpi_envelope_dual_model
 mixed_dominance_model
 separating_payoff_model
 budget_selection_model
@@ -33,6 +34,11 @@ GuardrailAudit
 guardrail_satisfaction
 guardrail_audit
 shadow_cost_curve
+guardrailed_value
+guardrailed_evpi
+guardrailed_evppi
+guardrailed_evsi
+guardrailed_enbs
 ```
 
 ## Reports and certificates
@@ -57,6 +63,10 @@ INFO_GAP_CERTIFICATE_SCHEMA
 export_info_gap_certificate
 GUARDRAIL_CERTIFICATE_SCHEMA
 export_guardrail_certificate
+VOI_CERTIFICATE_SCHEMA
+export_voi_certificate
+ROBUST_VOI_CERTIFICATE_SCHEMA
+export_robust_voi_certificate
 ```
 
 ## Exceptions

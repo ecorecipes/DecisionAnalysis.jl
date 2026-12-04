@@ -1,0 +1,14 @@
+{
+  "schema": "robust-voi-certificate/1",
+  "actions": ["guess0", "guess1"],
+  "states": ["s0", "s1"],
+  "payoff": [["1", "0"], ["0", "1"]],
+  "priors": [["1", "0"], ["0", "1"]],
+  "members": ["0", "0"],
+  "lower": "0",
+  "lower_generator": 0,
+  "upper": "1/2",
+  "upper_weights": ["1/2", "1/2"],
+  "upper_prior": ["1/2", "1/2"],
+  "dual_action_weights": ["1/2", "1/2"]
+}

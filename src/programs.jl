@@ -242,6 +242,55 @@ function evpi_envelope_model(problem::DecisionProblem)
     )
 end
 
+function _evpi_envelope_dual_program(E::AbstractMatrix, perfect::AbstractVector)
+    n, K = size(E)
+    T = _program_type(promote_type(eltype(E), eltype(perfect)))
+    Et, m = T.(E), T.(perfect)
+    model = JuMP.GenericModel{T}()
+    μ = JuMP.@variable(model, [1:n], lower_bound = zero(T), base_name = "μ")
+    α = JuMP.@variable(model, base_name = "α")
+    simplex = JuMP.@constraint(model, sum(μ) == one(T))
+    regret_bound = JuMP.@constraint(
+        model, [k = 1:K],
+        α + sum(Et[a, k] * μ[a] for a in 1:n) >= m[k]
+    )
+    JuMP.@objective(model, Min, α)
+    return DecisionProgram(
+        :evpi_envelope_dual, model, (; μ, α), (; simplex, regret_bound)
+    )
+end
+
+"""
+    evpi_envelope_dual_model(problem::DecisionProblem) -> DecisionProgram
+
+The exact LP dual of [`evpi_envelope_model`](@ref), finding a minimax-expected-regret
+mixed action `μ ∈ Δ(A)` that certifies the upper EVPI envelope over the credal set of
+`problem`:
+
+    minimise    α
+    subject to  Σ_a μ_a = 1,                                         (simplex)
+                α + Σ_a μ_a E[a, k] ≥ m_k   for every generator k,   (regret_bound[k])
+                μ_a ≥ 0,  α free,
+
+where `E[a, k]` is the expected utility of feasible action `a` at generating prior `p_k`
+and `m_k = Σ_θ p_k(θ) max_a Q[a, θ]`. Any feasible `(μ, α)` proves
+`evpi(p) ≤ α` for every prior `p` in the convex hull of the credal set; matching a
+primal mixture `λ` with `evpi(Σ_k λ_k p_k) = α` certifies global optimality in
+[`export_robust_voi_certificate`](@ref).
+
+Shape: `n + 1` variables (`variables.μ`, `variables.α`) and `K + 1` constraints
+(`constraints.simplex`, `constraints.regret_bound`), plus the `n` lower bounds on `μ`.
+"""
+function evpi_envelope_dual_model(problem::DecisionProblem)
+    v = _credal_view(problem, :evpi_envelope_dual_model)
+    Q = v.Q
+    best = [maximum(view(Q, :, j)) for j in axes(Q, 2)]
+    return _evpi_envelope_dual_program(
+        _expectations(Q, v.priors),
+        [dot(q, best) for q in v.priors]
+    )
+end
+
 # Certified "no" answers
 # ----------------------
 

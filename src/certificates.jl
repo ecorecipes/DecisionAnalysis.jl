@@ -627,6 +627,22 @@ The schema identifier, `"guardrail-certificate/1"`, written by
 const GUARDRAIL_CERTIFICATE_SCHEMA = "guardrail-certificate/1"
 
 """
+    VOI_CERTIFICATE_SCHEMA
+
+The schema identifier, `"voi-certificate/1"`, written by
+[`export_voi_certificate`](@ref).
+"""
+const VOI_CERTIFICATE_SCHEMA = "voi-certificate/1"
+
+"""
+    ROBUST_VOI_CERTIFICATE_SCHEMA
+
+The schema identifier, `"robust-voi-certificate/1"`, written by
+[`export_robust_voi_certificate`](@ref).
+"""
+const ROBUST_VOI_CERTIFICATE_SCHEMA = "robust-voi-certificate/1"
+
+"""
     export_redundant_generator_witness(io::IO, credal::CredalSet, index::Integer;
                                        optimizer=nothing,
                                        rounding_tol=(1e-8, 1e-10, 1e-12))
@@ -1053,4 +1069,311 @@ function export_guardrail_certificate(
         io -> export_guardrail_certificate(io, problem, guardrails; kw...),
         path
     )
+end
+
+"""
+    export_voi_certificate(io::IO, problem::DecisionProblem;
+                           partition=nothing, experiment=nothing,
+                           joint_experiments=nothing)
+    export_voi_certificate(path::AbstractString, problem::DecisionProblem; kw...)
+
+Write an exact value-of-information certificate as JSON with schema `"voi-certificate/1"`
+([`VOI_CERTIFICATE_SCHEMA`](@ref)), backed by Lean's `Certificate.RawVOI.accepts_sound`
+and `Finite/ConjunctiveVOI.lean`.
+
+Requires exact (`Rational` or integer) payoffs, single prior, and (when provided)
+experiment likelihoods and cost ([`InexactCertificateError`](@ref) otherwise). Records
+exact `act_now_value` and `evpi`, and optionally:
+
+- `partition`: state partition (encoded as zero-based cell indices) and exact `evppi`;
+- `experiment`: `signals`, `likelihood`, `cost`, `value_with_information`, `evsi`, and
+  `enbs`;
+- `joint_experiments`: a pair `(e1, e2)` of [`Experiment`](@ref)s on the same states,
+  recording both likelihoods, `joint_evsi_1`, `joint_evsi_2`, `joint_evsi`, exact
+  `joint_synergy = joint_evsi − joint_evsi_1 − joint_evsi_2`, and boolean `superadditive`.
+
+All bounds (`0 ≤ evpi`, `0 ≤ evppi ≤ evpi`, `0 ≤ evsi ≤ evpi`,
+`max(evsi₁, evsi₂) ≤ joint_evsi ≤ evpi`) are checked in exact `Rational{BigInt}`
+arithmetic before writing.
+"""
+function export_voi_certificate(
+        io::IO,
+        problem::DecisionProblem;
+        partition::Union{Nothing, AbstractVector} = nothing,
+        experiment::Union{Nothing, Experiment} = nothing,
+        joint_experiments::Union{
+            Nothing, Tuple{Experiment, Experiment}, AbstractVector{<:Experiment},
+        } = nothing
+    )
+    _no_sample(problem, :export_voi_certificate)
+    prior = _prior(problem, :export_voi_certificate)
+    Q = _feasible_Q(problem)
+    _require_exact("payoff", Q)
+    _require_exact("prior", prior)
+    actions = feasible_actions(problem)
+    states = problem.payoff.states
+    na, ns = size(Q)
+
+    Q_rat = Matrix{_BigRat}(_BigRat.(Q))
+    p_rat = _BigRat[_BigRat(x) for x in prior]
+    v0_rat = maximum(Q_rat * p_rat)
+    best_by_state = _BigRat[maximum(view(Q_rat, :, j)) for j in 1:ns]
+    evpi_rat = dot(p_rat, best_by_state) - v0_rat
+    evpi_rat >= zero(_BigRat) ||
+        throw(WitnessError("exact EVPI check failed (negative EVPI)"))
+
+    fields = Pair{String, String}[
+        "schema" => _json_string(VOI_CERTIFICATE_SCHEMA),
+        "actions" => _json(actions),
+        "states" => _json(states),
+        "payoff" => _json(Q_rat),
+        "prior" => _json(p_rat),
+        "act_now_value" => _json(v0_rat),
+        "evpi" => _json(evpi_rat),
+    ]
+
+    if partition !== nothing
+        length(partition) == ns ||
+            throw(
+            ArgumentError(
+                "the partition has $(length(partition)) entries for the $ns " *
+                    "states of the payoff table"
+            )
+        )
+        cols_list = _cell_columns(partition)
+        part_ids = Vector{Int}(undef, ns)
+        for (ci, cols) in enumerate(cols_list)
+            for j in cols
+                part_ids[j] = ci - 1
+            end
+        end
+        evppi_inf = sum(
+            cols -> maximum(view(Q_rat, :, cols) * view(p_rat, cols)),
+            cols_list
+        )
+        evppi_rat = evppi_inf - v0_rat
+        (zero(_BigRat) <= evppi_rat <= evpi_rat) ||
+            throw(WitnessError("exact EVPPI bounds check failed"))
+        push!(
+            fields,
+            "partition" => "[" * join(part_ids, ", ") * "]",
+            "evppi" => _json(evppi_rat)
+        )
+    end
+
+    if experiment !== nothing
+        _check_states(experiment, states, "payoff table")
+        _require_exact("likelihood", experiment.likelihood)
+        _is_exact(typeof(experiment.cost)) ||
+            throw(InexactCertificateError("experiment cost", typeof(experiment.cost)))
+        L_rat = Matrix{_BigRat}(_BigRat.(experiment.likelihood))
+        cost_rat = _BigRat(experiment.cost)
+        vwi_rat = _joint_value(Q_rat, p_rat, L_rat)
+        evsi_rat = vwi_rat - v0_rat
+        enbs_rat = evsi_rat - cost_rat
+        (zero(_BigRat) <= evsi_rat <= evpi_rat) ||
+            throw(WitnessError("exact EVSI bounds check failed"))
+        push!(
+            fields,
+            "signals" => _json(experiment.signals),
+            "likelihood" => _json(L_rat),
+            "cost" => _json(cost_rat),
+            "value_with_information" => _json(vwi_rat),
+            "evsi" => _json(evsi_rat),
+            "enbs" => _json(enbs_rat)
+        )
+    end
+
+    if joint_experiments !== nothing
+        e1, e2 = if joint_experiments isa Tuple{Experiment, Experiment}
+            joint_experiments
+        else
+            length(joint_experiments) == 2 ||
+                throw(
+                ArgumentError(
+                    "joint_experiments must contain exactly 2 experiments, got " *
+                        "$(length(joint_experiments))"
+                )
+            )
+            (joint_experiments[1], joint_experiments[2])
+        end
+        _check_states(e1, states, "payoff table")
+        _check_states(e2, states, "payoff table")
+        _require_exact("first joint experiment likelihood", e1.likelihood)
+        _require_exact("second joint experiment likelihood", e2.likelihood)
+        L1_rat = Matrix{_BigRat}(_BigRat.(e1.likelihood))
+        L2_rat = Matrix{_BigRat}(_BigRat.(e2.likelihood))
+        Lj_rat = _kron_likelihood_typed(L1_rat, L2_rat, _BigRat)
+        evsi1_rat = _joint_value(Q_rat, p_rat, L1_rat) - v0_rat
+        evsi2_rat = _joint_value(Q_rat, p_rat, L2_rat) - v0_rat
+        evsi_j_rat = _joint_value(Q_rat, p_rat, Lj_rat) - v0_rat
+        syn_rat = evsi_j_rat - evsi1_rat - evsi2_rat
+        is_super = syn_rat > zero(_BigRat)
+        ok_joint = zero(_BigRat) <= evsi1_rat <= evsi_j_rat &&
+            zero(_BigRat) <= evsi2_rat <= evsi_j_rat &&
+            evsi_j_rat <= evpi_rat
+        ok_joint ||
+            throw(WitnessError("exact conjunctive joint-experiment VOI bounds check failed"))
+        push!(
+            fields,
+            "joint_signals_1" => _json(e1.signals),
+            "joint_likelihood_1" => _json(L1_rat),
+            "joint_signals_2" => _json(e2.signals),
+            "joint_likelihood_2" => _json(L2_rat),
+            "joint_evsi_1" => _json(evsi1_rat),
+            "joint_evsi_2" => _json(evsi2_rat),
+            "joint_evsi" => _json(evsi_j_rat),
+            "joint_synergy" => _json(syn_rat),
+            "superadditive" => is_super ? "true" : "false"
+        )
+    end
+
+    _write_object(io, fields, 0)
+    println(io)
+    return nothing
+end
+
+function export_voi_certificate(
+        path::AbstractString,
+        problem::DecisionProblem;
+        kw...
+    )
+    return _to_path(io -> export_voi_certificate(io, problem; kw...), path)
+end
+
+"""
+    export_robust_voi_certificate(io::IO, problem::DecisionProblem;
+                                  optimizer=nothing,
+                                  rounding_tol=(1e-8, 1e-10, 1e-12))
+    export_robust_voi_certificate(path::AbstractString, problem::DecisionProblem; kw...)
+
+Write an exact credal EVPI envelope certificate as JSON with schema
+`"robust-voi-certificate/1"` ([`ROBUST_VOI_CERTIFICATE_SCHEMA`](@ref)), backed by Lean's
+`Certificate.RawRobustVOI.accepts_sound` and `Finite/Envelope.lean`.
+
+Requires exact (`Rational` or integer) payoffs and credal generating priors (or a single
+exact prior read as a one-point credal set; [`InexactCertificateError`](@ref) otherwise).
+Certifies both endpoints of the single-prior EVPI envelope over the entire convex hull
+`conv(P)`:
+
+- **Lower bound**: exact generating-point index `lower_generator` attaining
+  `lower = min_k EVPI(p_k) ≤ EVPI(p)` for every `p ∈ conv(P)` (concavity of EVPI).
+- **Upper bound**: primal convex weights `upper_weights` (`λ* ∈ Δ(K)`) giving
+  `upper_prior = Σ_k λ*_k p_k` with `EVPI(upper_prior) = upper`, paired with a minimax
+  expected-regret dual mixed action `dual_action_weights` (`μ* ∈ Δ(A)`) from
+  [`evpi_envelope_dual_model`](@ref) proving
+  `perfectValue(p_k) − Σ_a μ*_a E[a, k] ≤ upper` at every generator `k`, hence
+  `EVPI(p) ≤ upper` for every `p ∈ conv(P)`.
+
+Every primal and dual inequality is verified in exact `Rational{BigInt}` arithmetic before
+a byte is written.
+"""
+function export_robust_voi_certificate(
+        io::IO,
+        problem::DecisionProblem;
+        optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS
+    )
+    _no_sample(problem, :export_robust_voi_certificate)
+    v = _credal_view(problem, :export_robust_voi_certificate)
+    Q, priors = v.Q, v.priors
+    _require_exact("payoff", Q)
+    foreach(q -> _require_exact("credal set", q), priors)
+    actions = feasible_actions(problem)
+    states = problem.payoff.states
+    na, ns = size(Q)
+    K = length(priors)
+
+    Q_rat = Matrix{_BigRat}(_BigRat.(Q))
+    P_rat = [_BigRat[_BigRat(x) for x in q] for q in priors]
+    E_rat = Matrix{_BigRat}(undef, na, K)
+    best_by_state = _BigRat[maximum(view(Q_rat, :, j)) for j in 1:ns]
+    perfect_rat = Vector{_BigRat}(undef, K)
+    members_rat = Vector{_BigRat}(undef, K)
+    for k in 1:K
+        ek = Q_rat * P_rat[k]
+        for a in 1:na
+            E_rat[a, k] = ek[a]
+        end
+        pk = dot(P_rat[k], best_by_state)
+        perfect_rat[k] = pk
+        members_rat[k] = pk - maximum(ek)
+    end
+
+    lower_idx = argmin(members_rat)
+    lower_rat = members_rat[lower_idx]
+
+    # Solve primal upper-envelope LP and dual minimax-regret LP.
+    psol = solve_program(_evpi_envelope_program(E_rat, perfect_rat); optimizer, rounding_tol)
+    psol.status === :optimal || throw(LinearProgramError(:evpi_envelope, psol.status))
+    dsol = solve_program(
+        _evpi_envelope_dual_program(E_rat, perfect_rat); optimizer, rounding_tol
+    )
+    dsol.status === :optimal || throw(LinearProgramError(:evpi_envelope_dual, dsol.status))
+
+    λ_clean = psol.exact ? psol.values.λ : _clean_weights(psol.values.λ)
+    μ_clean = dsol.exact ? dsol.values.μ : _clean_weights(dsol.values.μ)
+    (λ_clean === nothing || μ_clean === nothing) &&
+        throw(
+        ExactVerificationError(
+            :robust_voi_certificate,
+            "rounded primal or dual weights could not be verified exactly"
+        )
+    )
+    λ_rat = _BigRat[_BigRat(x) for x in λ_clean]
+    μ_rat = _BigRat[_BigRat(x) for x in μ_clean]
+
+    upper_prior_rat = _BigRat[
+        sum(λ_rat[k] * P_rat[k][j] for k in 1:K) for j in 1:ns
+    ]
+    upper_eu = Q_rat * upper_prior_rat
+    upper_rat = dot(upper_prior_rat, best_by_state) - maximum(upper_eu)
+
+    # Exact verification matching Lean's `RawRobustVOI.Accepts`.
+    priors_ok = all(q -> all(>=(zero(_BigRat)), q) && isone(sum(q)), P_rat)
+    lower_ok = members_rat[lower_idx] == lower_rat && all(m -> lower_rat <= m, members_rat)
+    primal_ok = length(λ_rat) == K && all(>=(zero(_BigRat)), λ_rat) && isone(sum(λ_rat))
+    dual_ok = length(μ_rat) == na && all(>=(zero(_BigRat)), μ_rat) && isone(sum(μ_rat)) &&
+        all(
+        k -> perfect_rat[k] - sum(μ_rat[a] * E_rat[a, k] for a in 1:na) <= upper_rat,
+        1:K
+    )
+    (priors_ok && lower_ok && primal_ok && dual_ok) ||
+        throw(
+        WitnessError(
+            "the robust EVPI primal-dual envelope witness did not pass exact " *
+                "verification (priors=$priors_ok, lower=$lower_ok, primal=$primal_ok, " *
+                "dual=$dual_ok)"
+        )
+    )
+
+    priors_json = "[" * join((_json(q) for q in P_rat), ", ") * "]"
+    _write_object(
+        io,
+        Pair{String, String}[
+            "schema" => _json_string(ROBUST_VOI_CERTIFICATE_SCHEMA),
+            "actions" => _json(actions),
+            "states" => _json(states),
+            "payoff" => _json(Q_rat),
+            "priors" => priors_json,
+            "members" => _json(members_rat),
+            "lower" => _json(lower_rat),
+            "lower_generator" => string(lower_idx - 1),
+            "upper" => _json(upper_rat),
+            "upper_weights" => _json(λ_rat),
+            "upper_prior" => _json(upper_prior_rat),
+            "dual_action_weights" => _json(μ_rat),
+        ],
+        0
+    )
+    println(io)
+    return nothing
+end
+
+function export_robust_voi_certificate(
+        path::AbstractString,
+        problem::DecisionProblem;
+        kw...
+    )
+    return _to_path(io -> export_robust_voi_certificate(io, problem; kw...), path)
 end

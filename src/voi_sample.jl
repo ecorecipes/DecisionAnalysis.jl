@@ -1309,7 +1309,11 @@ function evppi(
         extra = (; focal = collect(keys(columns)))
     )
 end
-function evppi(problem::DecisionProblem, focal::Union{Symbol, Tuple{Vararg{Symbol}}}; kw...)
+function evppi(
+        problem::DecisionProblem,
+        focal::Union{Symbol, AbstractString, Tuple{Vararg{Union{Symbol, AbstractString}}}};
+        kw...
+    )
     _sample_problem(problem, :evppi)
     return evppi(
         problem, focal, _default_method(_focal_columns(problem.belief, focal));

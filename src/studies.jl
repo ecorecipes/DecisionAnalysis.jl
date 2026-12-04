@@ -211,6 +211,83 @@ function _study_parameters(s::CaptureRecaptureStudy)
 end
 _study_parameters(s::MvNormalStudy) = copy(s.parameters)
 
+@inline function _study_cost(d::D) where {D <: AbstractStudyDesign}
+    return hasfield(D, :cost) ? getfield(d, :cost) : 0
+end
+
+"""
+    JointStudyDesign(d1::AbstractStudyDesign, d2::AbstractStudyDesign;
+                     cost=_study_cost(d1) + _study_cost(d2))
+
+A **conjunctive (joint) study design** combining two conditionally independent studies
+`d1` and `d2` (for example two [`NormalStudy`](@ref) or [`BinomialStudy`](@ref) assays
+observing different parameters simultaneously).
+
+[`simulate_study`](@ref) draws independent observations from `d1` and `d2` and flattens
+their sufficient statistics into a single `NamedTuple` with `s1_` and `s2_` prefixes so
+summary-statistic names never collide, supporting [`SummaryStatistics`](@ref) directly.
+[`study_loglikelihood`](@ref) sums the component log-likelihoods for
+[`ImportanceSampling`](@ref) continuous conjunctive EVSI. When `d1` and `d2` observe
+disjoint parameters with conjugate analyses, [`study_posterior`](@ref) also accepts
+`prior = (; d1 = ..., d2 = ...)`.
+"""
+struct JointStudyDesign{
+        D1 <: AbstractStudyDesign, D2 <: AbstractStudyDesign, C <: Real,
+    } <: AbstractStudyDesign
+    d1::D1
+    d2::D2
+    cost::C
+    function JointStudyDesign(
+            d1::D1, d2::D2; cost::Real = _study_cost(d1) + _study_cost(d2)
+        ) where {D1 <: AbstractStudyDesign, D2 <: AbstractStudyDesign}
+        isfinite(cost) || throw(ArgumentError("the study cost must be finite, got $cost"))
+        c = cost isa Bool ? Int(cost) : cost
+        return new{D1, D2, typeof(c)}(d1, d2, c)
+    end
+end
+
+function _study_parameters(s::JointStudyDesign)
+    return unique(vcat(_study_parameters(s.d1), _study_parameters(s.d2)))
+end
+
+@generated function _merge_joint_data(
+        d1::NamedTuple{K1}, d2::NamedTuple{K2}
+    ) where {K1, K2}
+    names1 = Tuple(Symbol(:s1_, k) for k in K1)
+    names2 = Tuple(Symbol(:s2_, k) for k in K2)
+    all_names = (names1..., names2...)
+    exprs = Any[:(getfield(d1, $(QuoteNode(k)))) for k in K1]
+    for k in K2
+        push!(exprs, :(getfield(d2, $(QuoteNode(k)))))
+    end
+    return :(NamedTuple{$all_names}(($(exprs...),)))
+end
+
+@generated function _split_joint_data(data::NamedTuple{K}) where {K}
+    k1 = Symbol[]
+    src1 = Symbol[]
+    k2 = Symbol[]
+    src2 = Symbol[]
+    for k in K
+        str = String(k)
+        if startswith(str, "s1_")
+            push!(k1, Symbol(str[4:end]))
+            push!(src1, k)
+        elseif startswith(str, "s2_")
+            push!(k2, Symbol(str[4:end]))
+            push!(src2, k)
+        end
+    end
+    if isempty(k1) || isempty(k2)
+        return :(throw(ArgumentError("joint study data must contain s1_* and s2_* fields")))
+    end
+    n1 = Tuple(k1)
+    n2 = Tuple(k2)
+    e1 = Any[:(getfield(data, $(QuoteNode(k)))) for k in src1]
+    e2 = Any[:(getfield(data, $(QuoteNode(k)))) for k in src2]
+    return :(NamedTuple{$n1}(($(e1...),)), NamedTuple{$n2}(($(e2...),)))
+end
+
 function _nonnegative_rate(θ, name::Symbol)
     haskey(θ, name) || throw(ArgumentError("the draw has no parameter $name"))
     v = getproperty(θ, name)
@@ -493,6 +570,11 @@ function simulate_study(rng::AbstractRNG, s::MvNormalStudy, θ)
     names = Tuple(Symbol(:xbar_, name) for name in s.parameters)
     return NamedTuple{names}(Tuple(xbar))
 end
+function simulate_study(rng::AbstractRNG, s::JointStudyDesign, θ)
+    x1 = simulate_study(rng, s.d1, θ)
+    x2 = simulate_study(rng, s.d2, θ)
+    return _merge_joint_data(x1, x2)
+end
 
 _xlogy(x::Real, y::Real) = iszero(x) ? 0.0 : x * log(y)
 _binomial_loglikelihood(x::Real, n::Int, p::Float64) = _xlogy(x, p) + _xlogy(n - x, 1 - p)
@@ -560,6 +642,10 @@ function study_loglikelihood(s::MvNormalStudy, data, θ)
         diff[i] = xbi - Float64(getproperty(θ, name))
     end
     return -0.5 * s.n * dot(diff, s.precision * diff)
+end
+function study_loglikelihood(s::JointStudyDesign, data, θ)
+    x1, x2 = _split_joint_data(data)
+    return study_loglikelihood(s.d1, x1, θ) + study_loglikelihood(s.d2, x2, θ)
 end
 
 function _prior_fields(prior, names, design)
@@ -678,6 +764,26 @@ function study_posterior(
                 "a custom posterior in MomentMatching"
         )
     )
+end
+function study_posterior(
+        rng::AbstractRNG, s::JointStudyDesign, data, prior; draws::Integer = 1000
+    )
+    p1 = _study_parameters(s.d1)
+    p2 = _study_parameters(s.d2)
+    overlap = intersect(p1, p2)
+    isempty(overlap) ||
+        throw(
+        ArgumentError(
+            "JointStudyDesign has overlapping parameters $overlap and no " *
+                "generic closed-form conjugate posterior; use SummaryStatistics " *
+                "or ImportanceSampling"
+        )
+    )
+    pr = _prior_fields(prior, (:d1, :d2), s)
+    x1, x2 = _split_joint_data(data)
+    post1 = study_posterior(rng, s.d1, x1, pr.d1; draws)
+    post2 = study_posterior(rng, s.d2, x2, pr.d2; draws)
+    return merge(post1, post2)
 end
 
 _design_belief(b::SampleBelief) = b

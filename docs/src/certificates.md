@@ -374,6 +374,52 @@ cost for a Safe Minimum Standard [`ChanceGuardrail`](@ref) problem (Lean
 | `mixed_policy` | array of `m` numbers | optimal simplex policy `μ*[a]` |
 | `dual_y0`, `dual_y` | number, array of `k` numbers | dual intercept `y₀` and marginal shadow prices `y_r ≥ 0` |
 
+## Schema `voi-certificate/1`
+
+Certifies exact rational value-of-information quantities for a single-prior finite
+problem: [`act_now_value`](@ref) and [`evpi`](@ref), plus optional [`evppi`](@ref) on a
+state partition, optional [`value_with_information`](@ref) / [`evsi`](@ref) /
+[`enbs`](@ref) for a single [`Experiment`](@ref), and an optional conjunctive
+joint-experiment superadditivity witness `(e₁, e₂)` via [`joint_experiment`](@ref)
+(Lean `Certificate.RawVOI.accepts_sound`, `Finite/ConjunctiveVOI.lean`), written by
+[`export_voi_certificate`](@ref).
+
+| member | type | meaning |
+|---|---|---|
+| `schema` | string | always `"voi-certificate/1"` |
+| `actions`, `states` | arrays of strings | feasible action and state labels |
+| `payoff` | `m` arrays of `n` numbers | payoff table `Q[a][θ]` |
+| `prior` | array of `n` numbers | probability vector `p[θ]` |
+| `act_now_value`, `evpi` | numbers | exact `V₀` and `EVPI ≥ 0` |
+| `partition`, `evppi` | array of `n` integers, number (optional) | zero-based cell IDs and exact `0 ≤ EVPPI ≤ EVPI` |
+| `signals`, `likelihood`, `cost` | array of strings, `nz × n` matrix, number (optional) | single experiment and its cost |
+| `value_with_information`, `evsi`, `enbs` | numbers (optional, with `likelihood`) | exact `value(e)`, `0 ≤ EVSI ≤ EVPI`, `ENBS = EVSI − cost` |
+| `joint_signals_1`, `joint_likelihood_1`, `joint_signals_2`, `joint_likelihood_2` | arrays / matrices (optional) | two column-stochastic component experiments `e₁, e₂` |
+| `joint_evsi_1`, `joint_evsi_2`, `joint_evsi`, `joint_synergy` | numbers (optional, with joint pair) | exact marginal EVSIs, joint `EVSI(e₁ ⊗ e₂)`, and synergy `EVSI(e₁ ⊗ e₂) − EVSI(e₁) − EVSI(e₂)` |
+| `superadditive` | boolean (optional, with joint pair) | `true` iff `joint_synergy > 0` |
+
+## Schema `robust-voi-certificate/1`
+
+Certifies exact two-sided credal EVPI envelope bounds `[lower, upper]` over the entire
+convex hull `conv(P)` of a [`CredalSet`](@ref) (Lean
+`Certificate.RawRobustVOI.accepts_sound`, `Finite/Envelope.lean`), written by
+[`export_robust_voi_certificate`](@ref). The lower bound is certified at a generating
+extreme point (by concavity of EVPI), and the upper bound is certified simultaneously by
+a primal attaining convex mixture `λ*` and a minimax-expected-regret dual mixed action
+`μ* ∈ Δ(A)` from [`evpi_envelope_dual_model`](@ref).
+
+| member | type | meaning |
+|---|---|---|
+| `schema` | string | always `"robust-voi-certificate/1"` |
+| `actions`, `states` | arrays of strings | feasible action and state labels |
+| `payoff` | `m` arrays of `n` numbers | payoff table `Q[a][θ]` |
+| `priors` | `K` arrays of `n` numbers | generating priors `p_k[θ]` of the credal set |
+| `members` | array of `K` numbers | single-prior `EVPI(p_k)` at each generator |
+| `lower`, `lower_generator` | number, integer | `min_k EVPI(p_k)` and its zero-based generator index |
+| `upper` | number | exact global maximum `max_{p ∈ conv(P)} EVPI(p)` |
+| `upper_weights`, `upper_prior` | arrays of `K` and `n` numbers | simplex weights `λ*` and mixture prior `Σ_k λ*_k p_k` attaining `upper` |
+| `dual_action_weights` | array of `m` numbers | minimax-regret mixed action `μ* ∈ Δ(A)` proving `perfect(p_k) − Σ_a μ*_a E[a, k] ≤ upper` for all `k` |
+
 ## The fixture file
 
 `test/fixtures/worked_examples.json` (schema `"decision-fixtures/1"`) holds the three

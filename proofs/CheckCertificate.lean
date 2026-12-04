@@ -247,6 +247,103 @@ def decodeGuardrail (j : Json) : Except String RawGuardrail := do
       dualY0 := ← ratOfJson (← field j "dual_y0")
       dualY }
 
+def decodeVOI (j : Json) : Except String RawVOI := do
+  let nA ← labelCount j "actions"
+  let nS ← labelCount j "states"
+  if nA = 0 ∨ nS = 0 then throw "needs at least one action and one state"
+  let payoff ← ratMatrix (← field j "payoff")
+  requireRect "payoff" payoff nA nS
+  let prior ← ratList (← field j "prior")
+  if prior.length ≠ nS then throw s!"prior has {prior.length} entries for {nS} states"
+  let optRat (k : String) : Except String (Option ℚ) :=
+    match optField j k with
+    | none => pure none
+    | some v => do pure (some (← ratOfJson v))
+  let optBool (k : String) : Except String (Option Bool) :=
+    match optField j k with
+    | none => pure none
+    | some v => do pure (some (← v.getBool?))
+  let partition ← match optField j "partition" with
+    | none => pure none
+    | some v => do pure (some (← natList v))
+  let evppi ← optRat "evppi"
+  let likelihood ← match optField j "likelihood" with
+    | none =>
+      if (optField j "signals").isSome then throw "signals without likelihood" else pure none
+    | some l => do
+      let nZ ← labelCount j "signals"
+      let rows ← ratMatrix l
+      requireRect "likelihood" rows nZ nS
+      pure (some rows)
+  let cost ← optRat "cost"
+  let valueWithInformation ← optRat "value_with_information"
+  let evsi ← optRat "evsi"
+  let enbs ← optRat "enbs"
+  let jointLikelihood1 ← match optField j "joint_likelihood_1" with
+    | none =>
+      if (optField j "joint_signals_1").isSome then throw "joint_signals_1 without joint_likelihood_1"
+      else pure none
+    | some l => do
+      let nZ1 ← labelCount j "joint_signals_1"
+      let rows ← ratMatrix l
+      requireRect "joint_likelihood_1" rows nZ1 nS
+      pure (some rows)
+  let jointLikelihood2 ← match optField j "joint_likelihood_2" with
+    | none =>
+      if (optField j "joint_signals_2").isSome then throw "joint_signals_2 without joint_likelihood_2"
+      else pure none
+    | some l => do
+      let nZ2 ← labelCount j "joint_signals_2"
+      let rows ← ratMatrix l
+      requireRect "joint_likelihood_2" rows nZ2 nS
+      pure (some rows)
+  pure
+    { payoff
+      prior
+      actNowValue := ← ratOfJson (← field j "act_now_value")
+      evpi := ← ratOfJson (← field j "evpi")
+      partition
+      evppi
+      likelihood
+      cost
+      valueWithInformation
+      evsi
+      enbs
+      jointLikelihood1
+      jointLikelihood2
+      jointEvsi1 := ← optRat "joint_evsi_1"
+      jointEvsi2 := ← optRat "joint_evsi_2"
+      jointEvsi := ← optRat "joint_evsi"
+      jointSynergy := ← optRat "joint_synergy"
+      superadditive := ← optBool "superadditive" }
+
+def decodeRobustVOI (j : Json) : Except String RawRobustVOI := do
+  let nA ← labelCount j "actions"
+  let nS ← labelCount j "states"
+  if nA = 0 ∨ nS = 0 then throw "needs at least one action and one state"
+  let payoff ← ratMatrix (← field j "payoff")
+  requireRect "payoff" payoff nA nS
+  let priors ← ratMatrix (← field j "priors")
+  if priors.length = 0 then throw "priors cannot be empty"
+  requireRect "priors" priors priors.length nS
+  let members ← ratList (← field j "members")
+  let lowerGenerator ← (← field j "lower_generator").getNat?
+  let upperWeights ← ratList (← field j "upper_weights")
+  let upperPrior ← ratList (← field j "upper_prior")
+  if upperPrior.length ≠ nS then
+    throw s!"upper_prior has {upperPrior.length} entries for {nS} states"
+  let dualActionWeights ← ratList (← field j "dual_action_weights")
+  pure
+    { payoff
+      priors
+      members
+      lower := ← ratOfJson (← field j "lower")
+      lowerGenerator
+      upper := ← ratOfJson (← field j "upper")
+      upperWeights
+      upperPrior
+      dualActionWeights }
+
 /-- The conjuncts of `CoreMatches` and `InfoMatches`, decided one by one (printing only). -/
 def components (I : Instance) (r : Raw) : List (String × Bool) :=
   let c := r.claims
@@ -426,6 +523,34 @@ def runGuardrail (j : Json) : IO UInt32 := do
     else
       return 1
 
+def runVOI (j : Json) : IO UInt32 := do
+  match decodeVOI j with
+  | .error e => IO.eprintln s!"malformed VOI certificate: {e}"; return 2
+  | .ok r =>
+    IO.println s!"schema: voi-certificate/1"
+    IO.println s!"actions: {r.payoff.length}, states: {r.prior.length}, evpi: {r.evpi}"
+    let ok := checkVOI r
+    IO.println s!"accepted: {if ok then "yes" else "no"}"
+    if ok then
+      IO.println "theorem Certificate.RawVOI.accepts_sound: applies"
+      return 0
+    else
+      return 1
+
+def runRobustVOI (j : Json) : IO UInt32 := do
+  match decodeRobustVOI j with
+  | .error e => IO.eprintln s!"malformed robust VOI certificate: {e}"; return 2
+  | .ok r =>
+    IO.println s!"schema: robust-voi-certificate/1"
+    IO.println s!"actions: {r.payoff.length}, states: {r.upperPrior.length}, generators: {r.priors.length}, envelope: [{r.lower}, {r.upper}]"
+    let ok := checkRobustVOI r
+    IO.println s!"accepted: {if ok then "yes" else "no"}"
+    if ok then
+      IO.println "theorem Certificate.RawRobustVOI.accepts_sound: applies"
+      return 0
+    else
+      return 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | [path] =>
@@ -445,6 +570,8 @@ def main (args : List String) : IO UInt32 := do
         | .ok "stochastic-dominance-certificate/1" => runStochasticDominance j
         | .ok "info-gap-certificate/1" => runInfoGap j
         | .ok "guardrail-certificate/1" => runGuardrail j
+        | .ok "voi-certificate/1" => runVOI j
+        | .ok "robust-voi-certificate/1" => runRobustVOI j
         | .ok s => IO.eprintln s!"unknown schema {s.quote}"; return 2
         | .error e => IO.eprintln s!"malformed document: {e}"; return 2
   | _ =>

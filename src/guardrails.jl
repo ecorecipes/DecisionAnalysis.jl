@@ -565,3 +565,350 @@ function proxy_monitor_bound(
         value_gap_bound = bound,
     )
 end
+
+# Guardrailed value of information
+# --------------------------------
+
+function _guardrailed_value_for_prior(
+        problem::DecisionProblem,
+        guardrails::AbstractVector{<:ChanceGuardrail},
+        p::AbstractVector{<:Real};
+        mixed::Bool,
+        optimizer,
+        rounding_tol,
+        atol::Union{Nothing, Real},
+        context::AbstractString
+    )
+    Q = _feasible_Q(problem)
+    na = size(Q, 1)
+    eu_raw = Q * p
+    T_val = eltype(eu_raw)
+    for g in guardrails
+        T_val = promote_type(T_val, eltype(g.payoff.Q), eltype(p), typeof(g.threshold))
+        if g.min_expected !== nothing
+            T_val = promote_type(T_val, typeof(g.min_expected))
+        end
+    end
+    eu = T_val.(eu_raw)
+    P_val = promote_type(
+        eltype(p), mapreduce(g -> typeof(g.min_prob), promote_type, guardrails)
+    )
+
+    if !mixed
+        tol_p = atol === nothing ? (_is_exact(P_val) ? zero(P_val) : P_val(1.0e-9)) :
+            P_val(atol)
+        tol_e = atol === nothing ? (_is_exact(T_val) ? zero(T_val) : T_val(1.0e-9)) :
+            T_val(atol)
+        pure_ok = trues(na)
+        for g in guardrails
+            M = _feasible_rows(problem, g.payoff.Q)
+            eg = g.min_expected === nothing ? nothing : T_val.(M * p)
+            for a in 1:na
+                pure_ok[a] || continue
+                acc = zero(P_val)
+                for j in axes(M, 2)
+                    if M[a, j] >= g.threshold
+                        acc += p[j]
+                    end
+                end
+                if acc + tol_p < g.min_prob
+                    pure_ok[a] = false
+                elseif eg !== nothing && eg[a] + tol_e < g.min_expected
+                    pure_ok[a] = false
+                end
+            end
+        end
+        best_idx = 0
+        for a in 1:na
+            if pure_ok[a] && (best_idx == 0 || eu[a] > eu[best_idx])
+                best_idx = a
+            end
+        end
+        best_idx == 0 &&
+            throw(NoFeasibleActionError("no pure action satisfies all guardrails $context"))
+        return eu[best_idx]
+    end
+
+    chance_tuples = Tuple{PayoffTable, Real, Real}[
+        (g.payoff, g.threshold, g.min_prob) for g in guardrails
+    ]
+    exp_tuples = Tuple{PayoffTable, Symbol, Real}[
+        (g.payoff, :>=, g.min_expected) for g in guardrails if g.min_expected !== nothing
+    ]
+    sub = DecisionProblem(
+        problem.payoff, FiniteBelief(problem.payoff.states, p),
+        problem.feasible, problem.baseline
+    )
+    prog = constrained_policy_model(sub; constraints = exp_tuples, chance = chance_tuples)
+    sol = solve_program(prog; optimizer, rounding_tol)
+    sol.status === :infeasible &&
+        throw(NoFeasibleActionError("no mixed policy satisfies all guardrails $context"))
+    sol.status === :optimal || throw(LinearProgramError(:guardrailed_value, sol.status))
+    exact_input = _is_exact(promote_type(T_val, P_val))
+    exact_input && !sol.exact &&
+        throw(
+        ExactVerificationError(
+            :guardrailed_value,
+            "the rounded solution of the floating-point optimiser is not " *
+                "certified optimal"
+        )
+    )
+    D_val = _program_type(promote_type(T_val, P_val))
+    μ = sol.values.μ
+    mv = zero(D_val)
+    for a in 1:na
+        mv += D_val(μ[a]) * D_val(eu[a])
+    end
+    return mv
+end
+
+function _is_sure_guardrails(guardrails::AbstractVector{<:ChanceGuardrail})
+    return all(g -> isone(g.min_prob) && g.min_expected === nothing, guardrails)
+end
+
+"""
+    guardrailed_value(problem::DecisionProblem,
+                      guardrails::AbstractVector{<:ChanceGuardrail};
+                      mixed=true, optimizer=nothing,
+                      rounding_tol=(1e-8, 1e-10, 1e-12), atol=nothing)
+
+The optimal expected observable utility of `problem` subject to every
+[`ChanceGuardrail`](@ref) in `guardrails` under the problem's single prior.
+
+- `mixed = true` (default): optimises over randomised (mixed) policies `μ ∈ Δ(A)` via
+  [`constrained_policy_model`](@ref), preserving exact `Rational{BigInt}` arithmetic when
+  inputs are rational and `optimizer === nothing`.
+- `mixed = false`: optimises over pure compliant feasible actions only.
+
+Throws [`NoFeasibleActionError`](@ref) if no compliant policy (or pure action) exists.
+"""
+function guardrailed_value(
+        problem::DecisionProblem,
+        guardrails::AbstractVector{<:ChanceGuardrail};
+        mixed::Bool = true,
+        optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS,
+        atol::Union{Nothing, Real} = nothing
+    )
+    p = _validate_guardrails(problem, guardrails, :guardrailed_value)
+    return _guardrailed_value_for_prior(
+        problem, guardrails, p;
+        mixed, optimizer, rounding_tol, atol,
+        context = "under the belief"
+    )
+end
+
+"""
+    guardrailed_evpi(problem::DecisionProblem,
+                     guardrails::AbstractVector{<:ChanceGuardrail};
+                     mixed=true, optimizer=nothing,
+                     rounding_tol=(1e-8, 1e-10, 1e-12), atol=nothing)
+
+The expected value of perfect information under posterior-chance-constrained
+[`ChanceGuardrail`](@ref)s:
+
+    guardrailed_evpi = Σ_{θ : p(θ) > 0} p(θ) · V_guard(δ_θ) − V_guard(p),
+
+where `V_guard(δ_θ)` is [`guardrailed_value`](@ref) under the point posterior `δ_θ` at
+state `θ`.
+
+Throws [`NoFeasibleActionError`](@ref) if the prior problem or any state `θ` with
+`p(θ) > 0` admits no compliant policy. When every guardrail is a sure constraint
+(`min_prob == 1` and `min_expected === nothing`) on a state-wise feasible problem,
+`guardrailed_evpi ≥ 0` (Lean `guardrailed_evpi_nonneg`). For interior chance levels
+`0 < min_prob < 1`, posterior-wise enforcement can be strictly stricter than ex-ante
+pooling and the difference is returned as computed, never clamped (Lean
+`expost_guardrailed_evpi_neg_witness`). Preserves exact rationals when inputs are exact
+and `optimizer === nothing`.
+"""
+function guardrailed_evpi(
+        problem::DecisionProblem,
+        guardrails::AbstractVector{<:ChanceGuardrail};
+        mixed::Bool = true,
+        optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS,
+        atol::Union{Nothing, Real} = nothing
+    )
+    p = _validate_guardrails(problem, guardrails, :guardrailed_evpi)
+    v0 = _guardrailed_value_for_prior(
+        problem, guardrails, p;
+        mixed, optimizer, rounding_tol, atol,
+        context = "under the prior"
+    )
+    states = problem.payoff.states
+    nθ = length(states)
+    informed = zero(promote_type(typeof(v0), eltype(p)))
+    for j in 1:nθ
+        iszero(p[j]) && continue
+        δ = Int[k == j ? 1 : 0 for k in 1:nθ]
+        vj = _guardrailed_value_for_prior(
+            problem, guardrails, δ;
+            mixed, optimizer, rounding_tol, atol,
+            context = "in state :$(states[j])"
+        )
+        informed += p[j] * vj
+    end
+    val = informed - v0
+    if !_is_exact(typeof(val)) && _is_sure_guardrails(guardrails)
+        scale = max(abs(informed), abs(v0), maximum(abs, _feasible_Q(problem)))
+        return _clamp_nonneg_float(val, scale)
+    end
+    return val
+end
+
+function _conditional_cell_prior(
+        p::AbstractVector{T}, cols::Vector{Int}, mass::T, nθ::Int
+    ) where {T <: Real}
+    P_cond = T <: Integer ? Rational{promote_type(Int, T)} : T
+    p_cell = fill(zero(P_cond), nθ)
+    for j in cols
+        p_cell[j] = _div(p[j], mass)
+    end
+    return p_cell
+end
+
+"""
+    guardrailed_evppi(problem::DecisionProblem, partition::AbstractVector,
+                      guardrails::AbstractVector{<:ChanceGuardrail};
+                      mixed=true, optimizer=nothing,
+                      rounding_tol=(1e-8, 1e-10, 1e-12), atol=nothing)
+
+The expected value of partial perfect information about `partition` under
+posterior-chance-constrained [`ChanceGuardrail`](@ref)s:
+
+    guardrailed_evppi = Σ_{C : P(C) > 0} P(C) · V_guard(p(· | C)) − V_guard(p),
+
+where `p(· | C)` is the exact Bayes-conditioned belief on cell `C` of `partition`.
+Throws [`NoFeasibleActionError`](@ref) if the prior or any positive-probability cell is
+infeasible. Preserves exact rationals when inputs are exact and `optimizer === nothing`.
+"""
+function guardrailed_evppi(
+        problem::DecisionProblem,
+        partition::AbstractVector,
+        guardrails::AbstractVector{<:ChanceGuardrail};
+        mixed::Bool = true,
+        optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS,
+        atol::Union{Nothing, Real} = nothing
+    )
+    p = _validate_guardrails(problem, guardrails, :guardrailed_evppi)
+    nθ = length(problem.payoff.states)
+    length(partition) == nθ ||
+        throw(
+        ArgumentError(
+            "the partition has $(length(partition)) entries for the " *
+                "$nθ states of the payoff table"
+        )
+    )
+    v0 = _guardrailed_value_for_prior(
+        problem, guardrails, p;
+        mixed, optimizer, rounding_tol, atol,
+        context = "under the prior"
+    )
+    cells = _cell_columns(partition)
+    P_cond = eltype(p) <: Integer ? Rational{promote_type(Int, eltype(p))} : eltype(p)
+    informed = zero(promote_type(typeof(v0), P_cond))
+    for (ci, cols) in enumerate(cells)
+        mass = sum(p[j] for j in cols; init = zero(eltype(p)))
+        iszero(mass) && continue
+        p_cell = _conditional_cell_prior(p, cols, mass, nθ)
+        vc = _guardrailed_value_for_prior(
+            problem, guardrails, p_cell;
+            mixed, optimizer, rounding_tol, atol,
+            context = "in partition cell $ci ($(partition[first(cols)]))"
+        )
+        informed += mass * vc
+    end
+    val = informed - v0
+    if !_is_exact(typeof(val)) && _is_sure_guardrails(guardrails)
+        scale = max(abs(informed), abs(v0), maximum(abs, _feasible_Q(problem)))
+        return _clamp_nonneg_float(val, scale)
+    end
+    return val
+end
+
+"""
+    guardrailed_evsi(problem::DecisionProblem, experiment::Experiment,
+                     guardrails::AbstractVector{<:ChanceGuardrail};
+                     mixed=true, optimizer=nothing,
+                     rounding_tol=(1e-8, 1e-10, 1e-12), atol=nothing)
+
+The expected value of sample information of `experiment` under
+posterior-chance-constrained [`ChanceGuardrail`](@ref)s:
+
+    guardrailed_evsi = Σ_{z : P(z) > 0} P(z) · V_guard(p(· | z)) − V_guard(p),
+
+where `p(· | z)` is the exact Bayesian posterior from [`bayes_invert`](@ref). Signals of
+probability zero contribute zero; throws [`NoFeasibleActionError`](@ref) if the prior or
+any positive-probability signal posterior is infeasible.
+
+For sure guardrails (`min_prob == 1`, `min_expected === nothing`) on a state-wise feasible
+problem, `0 ≤ guardrailed_evsi ≤ guardrailed_evpi` (Lean `guardrailed_evsi_nonneg`,
+`guardrailed_evsi_le_evpi`). Preserves exact rationals when inputs are exact and
+`optimizer === nothing`.
+"""
+function guardrailed_evsi(
+        problem::DecisionProblem,
+        experiment::Experiment,
+        guardrails::AbstractVector{<:ChanceGuardrail};
+        mixed::Bool = true,
+        optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS,
+        atol::Union{Nothing, Real} = nothing
+    )
+    p = _validate_guardrails(problem, guardrails, :guardrailed_evsi)
+    _check_states(experiment, problem.payoff.states, "payoff table")
+    v0 = _guardrailed_value_for_prior(
+        problem, guardrails, p;
+        mixed, optimizer, rounding_tol, atol,
+        context = "under the prior"
+    )
+    inv = bayes_invert(FiniteBelief(problem.payoff.states, p), experiment)
+    informed = zero(promote_type(typeof(v0), eltype(inv.marginal)))
+    for z in eachindex(inv.marginal)
+        pz = inv.marginal[z]
+        iszero(pz) && continue
+        post = inv.posteriors[z]
+        post === nothing && continue
+        vz = _guardrailed_value_for_prior(
+            problem, guardrails, post.probabilities;
+            mixed, optimizer, rounding_tol, atol,
+            context = "after signal :$(experiment.signals[z])"
+        )
+        informed += pz * vz
+    end
+    val = informed - v0
+    if !_is_exact(typeof(val)) && _is_sure_guardrails(guardrails)
+        scale = max(abs(informed), abs(v0), maximum(abs, _feasible_Q(problem)))
+        return _clamp_nonneg_float(val, scale; extra_tol = 1.0e-7)
+    end
+    return val
+end
+
+"""
+    guardrailed_enbs(problem::DecisionProblem, experiment::Experiment,
+                     guardrails::AbstractVector{<:ChanceGuardrail};
+                     population=1, mixed=true, optimizer=nothing,
+                     rounding_tol=(1e-8, 1e-10, 1e-12), atol=nothing)
+
+The guardrailed expected net benefit of sampling:
+`population · guardrailed_evsi(problem, experiment, guardrails; ...) − experiment.cost`.
+Preserves exact rational arithmetic when inputs are exact and `optimizer === nothing`.
+"""
+function guardrailed_enbs(
+        problem::DecisionProblem,
+        experiment::Experiment,
+        guardrails::AbstractVector{<:ChanceGuardrail};
+        population::Real = 1,
+        mixed::Bool = true,
+        optimizer = nothing,
+        rounding_tol = _ROUNDING_TOLS,
+        atol::Union{Nothing, Real} = nothing
+    )
+    (isfinite(population) && population >= 0) ||
+        throw(ArgumentError("the population must be nonnegative and finite, got $population"))
+    return population * guardrailed_evsi(
+        problem, experiment, guardrails;
+        mixed, optimizer, rounding_tol, atol
+    ) - experiment.cost
+end

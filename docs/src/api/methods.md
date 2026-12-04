@@ -53,6 +53,7 @@ CountStudy
 OccupancyStudy
 CaptureRecaptureStudy
 MvNormalStudy
+JointStudyDesign
 simulate_study
 study_loglikelihood
 study_posterior

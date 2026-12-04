@@ -80,6 +80,12 @@
       "module": "GuardrailsAndShadowCost",
       "shadows": 4,
       "informal_claim": "Chance-constrained Safe Minimum Standard guardrails have bounded, threshold-antitone satisfaction probabilities and confidence-antitone feasible sets; shadow cost is nonnegative, zero when a Bayes action is compliant, and strictly positive under coerced resilience; LP strong duality certifies global optimality, monotonicity of shadow cost in confidence, pure-vs-mixed dominance, and marginal dual shadow-price sensitivity; Blackwell proxy garbling/deficiency bounds EVSI loss on latent metrics and guardrail-certificate/1 is sound."
+    },
+    {
+      "id": "da.conjunctive-guardrailed-voi",
+      "module": "ConjunctiveAndGuardrailedVOI",
+      "shadows": 4,
+      "informal_claim": "Column-wise Kronecker joint experiments preserve column-stochasticity, dominate both marginals in EVSI, are bounded above by EVPI, and admit a constructive 4-state XOR superadditivity witness where single EVSIs vanish while joint EVSI is 1/2; guardrailed VOI satisfies 0 <= guardrailed_evsi <= guardrailed_evpi on state-wise feasible sure-guardrail problems and under ex-ante chance constraints for arbitrary confidence c, while interior c = 1/2 posterior-wise guardrailed EVPI can be negative (-5/2); voi-certificate/1 and robust-voi-certificate/1 are sound against exact rational library definitions and credal convex-hull LP duality."
     }
   ]
 }

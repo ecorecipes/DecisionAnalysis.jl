@@ -3,6 +3,8 @@ import DecisionAnalysisProofs.Finite.StochasticDominance
 import DecisionAnalysisProofs.Finite.InfoGap
 import DecisionAnalysisProofs.Finite.ImplementationAndModel
 import DecisionAnalysisProofs.Finite.Guardrails
+import DecisionAnalysisProofs.Finite.ConjunctiveVOI
+import DecisionAnalysisProofs.Finite.Envelope
 
 /-!
 # DecisionAnalysisProofs.Certificate.Track3
@@ -412,5 +414,341 @@ theorem RawGuardrail.accepts_sound {r : RawGuardrail} (h : checkGuardrail r = tr
   · intro c' ν hν
     rw [hsc_eq]
     exact dual_sensitivity_lower_bound r.u r.p hdual hgap' hν
+
+/-! ### `"voi-certificate/1"` -/
+
+/-- Turn a zero-based partition list `part` into a finite-codomain cell map `Fin nS → Fin B`. -/
+def partFun (part : List ℕ) (nS : ℕ) : Fin nS → Fin (part.foldl max 0 + 1) :=
+  fun θ =>
+    let v := part.getD θ.1 0
+    if h : v < part.foldl max 0 + 1 then ⟨v, h⟩ else ⟨0, Nat.zero_lt_succ _⟩
+
+/-- A decoded `"voi-certificate/1"` document. -/
+structure RawVOI where
+  /-- Payoff table: rows are actions, columns are states. -/
+  payoff : List (List ℚ)
+  /-- Single prior over states. -/
+  prior : List ℚ
+  /-- Claimed `act_now_value`. -/
+  actNowValue : ℚ
+  /-- Claimed `evpi`. -/
+  evpi : ℚ
+  /-- Optional zero-based state partition indices for `evppi`. -/
+  partition : Option (List ℕ)
+  /-- Optional claimed `evppi`. -/
+  evppi : Option ℚ
+  /-- Optional single-experiment likelihood matrix (rows = signals, columns = states). -/
+  likelihood : Option (List (List ℚ))
+  /-- Optional experiment cost. -/
+  cost : Option ℚ
+  /-- Optional claimed `value_with_information`. -/
+  valueWithInformation : Option ℚ
+  /-- Optional claimed `evsi`. -/
+  evsi : Option ℚ
+  /-- Optional claimed `enbs = evsi - cost`. -/
+  enbs : Option ℚ
+  /-- Optional first joint-experiment likelihood matrix. -/
+  jointLikelihood1 : Option (List (List ℚ))
+  /-- Optional second joint-experiment likelihood matrix. -/
+  jointLikelihood2 : Option (List (List ℚ))
+  /-- Optional claimed EVSI of the first joint experiment. -/
+  jointEvsi1 : Option ℚ
+  /-- Optional claimed EVSI of the second joint experiment. -/
+  jointEvsi2 : Option ℚ
+  /-- Optional claimed joint EVSI `evsi(e₁ ⊗ e₂)`. -/
+  jointEvsi : Option ℚ
+  /-- Optional claimed exact synergy `jointEvsi - jointEvsi1 - jointEvsi2`. -/
+  jointSynergy : Option ℚ
+  /-- Optional superadditivity flag (`true` iff `0 < jointSynergy`). -/
+  superadditive : Option Bool
+
+/-- Primary payoff table on nonempty finite types. -/
+def RawVOI.u (r : RawVOI) :
+    Fin (r.payoff.tail.length + 1) → Fin (r.prior.tail.length + 1) → ℚ :=
+  table r.payoff (r.payoff.tail.length + 1) (r.prior.tail.length + 1)
+
+/-- Prior over states. -/
+def RawVOI.p (r : RawVOI) : Fin (r.prior.tail.length + 1) → ℚ :=
+  vec r.prior (r.prior.tail.length + 1)
+
+/-- Optional EVPPI claim predicate. -/
+def RawVOI.PartitionMatches (r : RawVOI) : Prop :=
+  match r.partition, r.evppi with
+  | none, none => True
+  | some part, some ev =>
+    part.length = r.prior.length ∧
+    ev = DecisionAnalysisProofs.evppi r.u r.p (partFun part (r.prior.tail.length + 1))
+  | _, _ => False
+
+instance (r : RawVOI) : Decidable r.PartitionMatches := by
+  unfold RawVOI.PartitionMatches
+  cases r.partition <;> cases r.evppi <;> infer_instance
+
+/-- Optional single-experiment EVSI/ENBS claim predicate. -/
+def RawVOI.ExperimentMatches (r : RawVOI) : Prop :=
+  match r.likelihood, r.cost, r.valueWithInformation, r.evsi, r.enbs with
+  | none, none, none, none, none => True
+  | some L, some c, some vwi, some es, some en =>
+    0 < L.length ∧
+    rect L L.length (r.prior.tail.length + 1) = true ∧
+    let e := kernelOf L (r.prior.tail.length + 1) L.length
+    StochasticKernel e ∧
+    vwi = DecisionAnalysisProofs.valueWithInformation r.u r.p e ∧
+    es = DecisionAnalysisProofs.evsi r.u r.p e ∧
+    en = es - c
+  | _, _, _, _, _ => False
+
+instance (r : RawVOI) : Decidable r.ExperimentMatches := by
+  unfold RawVOI.ExperimentMatches
+  cases r.likelihood <;> cases r.cost <;> cases r.valueWithInformation <;>
+    cases r.evsi <;> cases r.enbs <;> infer_instance
+
+/-- Optional conjunctive joint-experiment superadditivity witness predicate. -/
+def RawVOI.JointMatches (r : RawVOI) : Prop :=
+  match r.jointLikelihood1, r.jointLikelihood2, r.jointEvsi1, r.jointEvsi2,
+      r.jointEvsi, r.jointSynergy, r.superadditive with
+  | none, none, none, none, none, none, none => True
+  | some L1, some L2, some e1v, some e2v, some ejv, some syn, some sup =>
+    0 < L1.length ∧
+    0 < L2.length ∧
+    rect L1 L1.length (r.prior.tail.length + 1) = true ∧
+    rect L2 L2.length (r.prior.tail.length + 1) = true ∧
+    let e1 := kernelOf L1 (r.prior.tail.length + 1) L1.length
+    let e2 := kernelOf L2 (r.prior.tail.length + 1) L2.length
+    StochasticKernel e1 ∧
+    StochasticKernel e2 ∧
+    e1v = DecisionAnalysisProofs.evsi r.u r.p e1 ∧
+    e2v = DecisionAnalysisProofs.evsi r.u r.p e2 ∧
+    ejv = DecisionAnalysisProofs.evsi r.u r.p (jointExperiment e1 e2) ∧
+    syn = ejv - e1v - e2v ∧
+    sup = decide (0 < syn)
+  | _, _, _, _, _, _, _ => False
+
+instance (r : RawVOI) : Decidable r.JointMatches := by
+  unfold RawVOI.JointMatches
+  cases r.jointLikelihood1 <;> cases r.jointLikelihood2 <;> cases r.jointEvsi1 <;>
+    cases r.jointEvsi2 <;> cases r.jointEvsi <;> cases r.jointSynergy <;>
+    cases r.superadditive <;> infer_instance
+
+/-- What the `"voi-certificate/1"` checker decides. -/
+def RawVOI.Accepts (r : RawVOI) : Prop :=
+  0 < r.payoff.length ∧
+  0 < r.prior.length ∧
+  rect r.payoff (r.payoff.tail.length + 1) (r.prior.tail.length + 1) = true ∧
+  NonnegPrior r.p ∧ NormalisedPrior r.p ∧
+  r.actNowValue = DecisionAnalysisProofs.actNowValue r.u r.p ∧
+  r.evpi = DecisionAnalysisProofs.evpi r.u r.p ∧
+  r.PartitionMatches ∧
+  r.ExperimentMatches ∧
+  r.JointMatches
+
+instance (r : RawVOI) : Decidable r.Accepts := by
+  unfold RawVOI.Accepts; infer_instance
+
+/-- The `"voi-certificate/1"` checker run by `lake exe check_certificate`. -/
+def checkVOI (r : RawVOI) : Bool := decide r.Accepts
+
+/-- **Soundness of `"voi-certificate/1"`.** If accepted, `actNowValue` and `evpi` equal the
+verified definitions with `0 ≤ evpi`, any optional `evppi` satisfies `0 ≤ evppi ≤ evpi`,
+any optional `evsi` satisfies `0 ≤ evsi ≤ evpi` with `enbs = evsi - cost`, and any optional
+joint-experiment pair satisfies `evsi₁, evsi₂ ≤ joint_evsi ≤ evpi` with verified
+superadditivity whenever `superadditive = some true`. -/
+theorem RawVOI.accepts_sound {r : RawVOI} (h : checkVOI r = true) :
+    NonnegPrior r.p ∧ NormalisedPrior r.p ∧
+      r.actNowValue = DecisionAnalysisProofs.actNowValue r.u r.p ∧
+      r.evpi = DecisionAnalysisProofs.evpi r.u r.p ∧
+      0 ≤ r.evpi ∧
+      (∀ part ev, r.partition = some part → r.evppi = some ev →
+        ev = DecisionAnalysisProofs.evppi r.u r.p (partFun part (r.prior.tail.length + 1)) ∧
+        0 ≤ ev ∧ ev ≤ r.evpi) ∧
+      (∀ L c vwi es en,
+        r.likelihood = some L → r.cost = some c →
+        r.valueWithInformation = some vwi → r.evsi = some es → r.enbs = some en →
+        let e := kernelOf L (r.prior.tail.length + 1) L.length
+        StochasticKernel e ∧
+        vwi = DecisionAnalysisProofs.valueWithInformation r.u r.p e ∧
+        es = DecisionAnalysisProofs.evsi r.u r.p e ∧
+        en = es - c ∧ 0 ≤ es ∧ es ≤ r.evpi) ∧
+      (∀ L1 L2 e1v e2v ejv syn sup,
+        r.jointLikelihood1 = some L1 → r.jointLikelihood2 = some L2 →
+        r.jointEvsi1 = some e1v → r.jointEvsi2 = some e2v →
+        r.jointEvsi = some ejv → r.jointSynergy = some syn → r.superadditive = some sup →
+        let e1 := kernelOf L1 (r.prior.tail.length + 1) L1.length
+        let e2 := kernelOf L2 (r.prior.tail.length + 1) L2.length
+        StochasticKernel e1 ∧ StochasticKernel e2 ∧
+        e1v = DecisionAnalysisProofs.evsi r.u r.p e1 ∧
+        e2v = DecisionAnalysisProofs.evsi r.u r.p e2 ∧
+        ejv = DecisionAnalysisProofs.evsi r.u r.p (jointExperiment e1 e2) ∧
+        e1v ≤ ejv ∧ e2v ≤ ejv ∧ ejv ≤ r.evpi ∧
+        syn = ejv - e1v - e2v ∧ (sup = true → 0 < syn)) := by
+  have h' : r.Accepts := of_decide_eq_true h
+  obtain ⟨-, -, -, hp0, hp1, hv0, hevpi, hpart, hexp, hjoint⟩ := h'
+  refine ⟨hp0, hp1, hv0, hevpi, hevpi ▸ evpi_nonneg r.u hp0, ?_, ?_, ?_⟩
+  · intro part ev hp he
+    rw [RawVOI.PartitionMatches, hp, he] at hpart
+    obtain ⟨-, heq⟩ := hpart
+    refine ⟨heq, heq ▸ evppi_nonneg r.u r.p _, ?_⟩
+    rw [heq, hevpi]
+    exact evppi_le_evpi r.u hp0 _
+  · intro L c vwi es en hL hc hvwi hes hen
+    rw [RawVOI.ExperimentMatches, hL, hc, hvwi, hes, hen] at hexp
+    obtain ⟨-, -, hst, hvwi_eq, hes_eq, hen_eq⟩ := hexp
+    refine ⟨hst, hvwi_eq, hes_eq, hen_eq, hes_eq ▸ evsi_nonneg r.u r.p hst.2, ?_⟩
+    rw [hes_eq, hevpi]
+    exact evsi_le_evpi r.u hp0 hst
+  · intro L1 L2 e1v e2v ejv syn sup hL1 hL2 he1 he2 hej hsyn hsup
+    rw [RawVOI.JointMatches, hL1, hL2, he1, he2, hej, hsyn, hsup] at hjoint
+    obtain ⟨-, -, -, -, hst1, hst2, he1_eq, he2_eq, hej_eq, hsyn_eq, hsup_eq⟩ := hjoint
+    refine ⟨hst1, hst2, he1_eq, he2_eq, hej_eq, ?_, ?_, ?_, hsyn_eq, ?_⟩
+    · rw [he1_eq, hej_eq]
+      exact jointExperiment_evsi_ge_left r.u r.p hst2.2
+    · rw [he2_eq, hej_eq]
+      exact jointExperiment_evsi_ge_right r.u r.p hst1.2
+    · rw [hej_eq, hevpi]
+      exact jointExperiment_evsi_le_evpi r.u hp0 hst1 hst2
+    · intro htrue
+      have hdec : decide (0 < syn) = true := hsup_eq.symm.trans htrue
+      exact of_decide_eq_true hdec
+
+/-! ### `"robust-voi-certificate/1"` -/
+
+/-- A decoded `"robust-voi-certificate/1"` document. -/
+structure RawRobustVOI where
+  /-- Payoff table: rows are actions, columns are states. -/
+  payoff : List (List ℚ)
+  /-- Generating priors of the credal set: one prior per row. -/
+  priors : List (List ℚ)
+  /-- Single-prior EVPI at each generating prior. -/
+  members : List ℚ
+  /-- Claimed lower EVPI envelope over the credal hull. -/
+  lower : ℚ
+  /-- Zero-based generator index attaining `lower`. -/
+  lowerGenerator : ℕ
+  /-- Claimed upper EVPI envelope over the credal hull. -/
+  upper : ℚ
+  /-- Primal convex weights `λ*` over generators attaining `upper`. -/
+  upperWeights : List ℚ
+  /-- Mixture prior `∑ k, λ* k * P k` attaining `upper`. -/
+  upperPrior : List ℚ
+  /-- Dual minimax-expected-regret mixed action `μ* ∈ Δ(A)` certifying `upper`. -/
+  dualActionWeights : List ℚ
+
+/-- Payoff table on nonempty action/state types. -/
+def RawRobustVOI.u (r : RawRobustVOI) :
+    Fin (r.payoff.tail.length + 1) → Fin (r.upperPrior.tail.length + 1) → ℚ :=
+  table r.payoff (r.payoff.tail.length + 1) (r.upperPrior.tail.length + 1)
+
+/-- Generating priors of the credal set. -/
+def RawRobustVOI.P (r : RawRobustVOI) :
+    Fin (r.priors.tail.length + 1) → Fin (r.upperPrior.tail.length + 1) → ℚ :=
+  table r.priors (r.priors.tail.length + 1) (r.upperPrior.tail.length + 1)
+
+/-- Primal mixture weights over generators. -/
+def RawRobustVOI.lam (r : RawRobustVOI) : Fin (r.priors.tail.length + 1) → ℚ :=
+  vec r.upperWeights (r.priors.tail.length + 1)
+
+/-- Claimed upper-attaining mixture prior. -/
+def RawRobustVOI.upperP (r : RawRobustVOI) : Fin (r.upperPrior.tail.length + 1) → ℚ :=
+  vec r.upperPrior (r.upperPrior.tail.length + 1)
+
+/-- Dual minimax-expected-regret mixed action over actions. -/
+def RawRobustVOI.μ (r : RawRobustVOI) : Fin (r.payoff.tail.length + 1) → ℚ :=
+  vec r.dualActionWeights (r.payoff.tail.length + 1)
+
+/-- What the `"robust-voi-certificate/1"` checker decides. -/
+def RawRobustVOI.Accepts (r : RawRobustVOI) : Prop :=
+  0 < r.payoff.length ∧
+  0 < r.priors.length ∧
+  0 < r.upperPrior.length ∧
+  rect r.payoff (r.payoff.tail.length + 1) (r.upperPrior.tail.length + 1) = true ∧
+  rect r.priors (r.priors.tail.length + 1) (r.upperPrior.tail.length + 1) = true ∧
+  r.members.length = r.priors.length ∧
+  r.upperWeights.length = r.priors.length ∧
+  r.dualActionWeights.length = r.payoff.length ∧
+  (∀ k, NonnegPrior (r.P k) ∧ NormalisedPrior (r.P k)) ∧
+  r.members = List.ofFn (fun k => DecisionAnalysisProofs.evpi r.u (r.P k)) ∧
+  (∃ hk : r.lowerGenerator < r.priors.tail.length + 1,
+    r.lower = DecisionAnalysisProofs.evpi r.u (r.P ⟨r.lowerGenerator, hk⟩) ∧
+    ∀ k, r.lower ≤ DecisionAnalysisProofs.evpi r.u (r.P k)) ∧
+  (∀ k, 0 ≤ r.lam k) ∧ ∑ k, r.lam k = 1 ∧
+  (∀ θ, r.upperP θ = mixture r.lam r.P θ) ∧
+  r.upper = DecisionAnalysisProofs.evpi r.u (mixture r.lam r.P) ∧
+  (∀ a, 0 ≤ r.μ a) ∧ ∑ a, r.μ a = 1 ∧
+  (∀ k, perfectValue r.u (r.P k) - ∑ a, r.μ a * expectedUtility r.u (r.P k) a ≤ r.upper)
+
+instance (r : RawRobustVOI) : Decidable r.Accepts := by
+  unfold RawRobustVOI.Accepts; infer_instance
+
+/-- The `"robust-voi-certificate/1"` checker run by `lake exe check_certificate`. -/
+def checkRobustVOI (r : RawRobustVOI) : Bool := decide r.Accepts
+
+/-- **Soundness of `"robust-voi-certificate/1"`.** If accepted, every generating prior is a
+valid probability vector, `lower` is attained at `lowerGenerator`, `upper` is attained at
+`mixture lam P = upperP`, and **every** prior `mixture w P` in the convex hull of the credal
+set satisfies `0 ≤ lower ≤ evpi u (mixture w P) ≤ upper`. -/
+theorem RawRobustVOI.accepts_sound {r : RawRobustVOI} (h : checkRobustVOI r = true) :
+    (∀ k, NonnegPrior (r.P k) ∧ NormalisedPrior (r.P k)) ∧
+      0 ≤ r.lower ∧ r.lower ≤ r.upper ∧
+      (∃ hk : r.lowerGenerator < r.priors.tail.length + 1,
+        DecisionAnalysisProofs.evpi r.u (r.P ⟨r.lowerGenerator, hk⟩) = r.lower) ∧
+      (∀ θ, r.upperP θ = mixture r.lam r.P θ) ∧
+      DecisionAnalysisProofs.evpi r.u (mixture r.lam r.P) = r.upper ∧
+      (∀ w : Fin (r.priors.tail.length + 1) → ℚ,
+        (∀ k, 0 ≤ w k) → ∑ k, w k = 1 →
+        r.lower ≤ DecisionAnalysisProofs.evpi r.u (mixture w r.P) ∧
+        DecisionAnalysisProofs.evpi r.u (mixture w r.P) ≤ r.upper) := by
+  have h' : r.Accepts := of_decide_eq_true h
+  obtain ⟨-, -, -, -, -, -, -, -, hP, -, ⟨hk, hlow_eq, hlow_le⟩,
+    hlam0, hlam1, hup_eq, hup_evpi, hμ0, hμ1, hdual⟩ := h'
+  have hbound : ∀ w : Fin (r.priors.tail.length + 1) → ℚ,
+      (∀ k, 0 ≤ w k) → ∑ k, w k = 1 →
+      r.lower ≤ DecisionAnalysisProofs.evpi r.u (mixture w r.P) ∧
+      DecisionAnalysisProofs.evpi r.u (mixture w r.P) ≤ r.upper := by
+    intro w hw0 hw1
+    constructor
+    · have hmin : r.lower ≤ minOver (fun k => DecisionAnalysisProofs.evpi r.u (r.P k)) :=
+        le_minOver hlow_le
+      exact hmin.trans (minOver_evpi_le_evpi_mixture r.u hw0 hw1 r.P)
+    · have hmix_le : mixedExpectedUtility r.u (mixture w r.P) r.μ ≤
+          actNowValue r.u (mixture w r.P) :=
+        mixedExpectedUtility_le_actNowValue r.u (mixture w r.P) hμ0 hμ1
+      have hmix_eq : mixedExpectedUtility r.u (mixture w r.P) r.μ =
+          ∑ k, w k * ∑ a, r.μ a * expectedUtility r.u (r.P k) a := by
+        unfold mixedExpectedUtility
+        calc ∑ a, r.μ a * expectedUtility r.u (mixture w r.P) a
+            = ∑ a, r.μ a * ∑ k, w k * expectedUtility r.u (r.P k) a :=
+              Finset.sum_congr rfl fun a _ => by rw [expectedUtility_mixture]
+          _ = ∑ a, ∑ k, r.μ a * (w k * expectedUtility r.u (r.P k) a) :=
+              Finset.sum_congr rfl fun a _ => Finset.mul_sum _ _ _
+          _ = ∑ k, ∑ a, r.μ a * (w k * expectedUtility r.u (r.P k) a) := Finset.sum_comm
+          _ = ∑ k, w k * ∑ a, r.μ a * expectedUtility r.u (r.P k) a :=
+              Finset.sum_congr rfl fun k _ => by
+                rw [Finset.mul_sum]
+                exact Finset.sum_congr rfl fun a _ => by ring
+      have hperf : perfectValue r.u (mixture w r.P) = ∑ k, w k * perfectValue r.u (r.P k) :=
+        perfectValue_mixture r.u w r.P
+      have hupper_sum :
+          ∑ k, w k * (perfectValue r.u (r.P k) - ∑ a, r.μ a * expectedUtility r.u (r.P k) a) ≤
+            r.upper := by
+        calc ∑ k, w k * (perfectValue r.u (r.P k) - ∑ a, r.μ a * expectedUtility r.u (r.P k) a)
+            ≤ ∑ k, w k * r.upper :=
+              Finset.sum_le_sum fun k _ => mul_le_mul_of_nonneg_left (hdual k) (hw0 k)
+          _ = (∑ k, w k) * r.upper := (Finset.sum_mul _ _ _).symm
+          _ = r.upper := by rw [hw1, one_mul]
+      have hsplit :
+          ∑ k, w k * (perfectValue r.u (r.P k) - ∑ a, r.μ a * expectedUtility r.u (r.P k) a) =
+            ∑ k, w k * perfectValue r.u (r.P k) -
+              ∑ k, w k * ∑ a, r.μ a * expectedUtility r.u (r.P k) a := by
+        rw [← Finset.sum_sub_distrib]
+        exact Finset.sum_congr rfl fun k _ => by ring
+      unfold DecisionAnalysisProofs.evpi
+      linarith
+  have hlow_nn : 0 ≤ r.lower := by
+    rw [hlow_eq]
+    exact evpi_nonneg r.u (hP ⟨r.lowerGenerator, hk⟩).1
+  have hlow_le_up : r.lower ≤ r.upper := by
+    have hlam := hbound r.lam hlam0 hlam1
+    linarith [hup_evpi]
+  exact ⟨hP, hlow_nn, hlow_le_up, ⟨hk, hlow_eq.symm⟩, hup_eq, hup_evpi.symm, hbound⟩
 
 end DecisionAnalysisProofs.Certificate
