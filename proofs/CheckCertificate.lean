@@ -344,6 +344,50 @@ def decodeRobustVOI (j : Json) : Except String RawRobustVOI := do
       upperPrior
       dualActionWeights }
 
+def decodeContestedWitness (j : Json) : Except String RawContestedWitness := do
+  pure
+    { state := ← (← field j "state").getNat?
+      c1 := ← (← field j "c1").getNat?
+      c2 := ← (← field j "c2").getNat?
+      a1 := ← (← field j "a1").getNat?
+      a2 := ← (← field j "a2").getNat? }
+
+def decodeConceptionRobustness (j : Json) : Except String RawConceptionRobustness := do
+  let mode ← (← field j "mode").getStr?
+  let nC ← labelCount j "conceptions"
+  let nA ← labelCount j "actions"
+  let nS ← labelCount j "states"
+  if nC = 0 ∨ nA = 0 ∨ nS = 0 then
+    throw "needs at least one conception, action, and state"
+  let prior ← ratList (← field j "prior")
+  if prior.length ≠ nS then throw s!"prior has {prior.length} entries for {nS} states"
+  let pArr ← (← field j "payoffs").getArr?
+  let payoffs ← pArr.toList.mapM ratMatrix
+  if payoffs.length ≠ nC then
+    throw s!"payoffs has {payoffs.length} matrices for {nC} conceptions"
+  for pm in payoffs do
+    requireRect "payoff" pm nA nS
+  let unanimousAction ← match optField j "unanimous_action" with
+    | none => pure none
+    | some v => do pure (some (← v.getNat?))
+  let contestedWitnesses ← match optField j "contested_witnesses" with
+    | none => pure none
+    | some v => do
+      let arr ← v.getArr?
+      pure (some (← arr.toList.mapM decodeContestedWitness))
+  let optRat (k : String) : Except String (Option ℚ) :=
+    match optField j k with
+    | none => pure none
+    | some v => do pure (some (← ratOfJson v))
+  pure
+    { mode
+      prior
+      payoffs
+      unanimousAction
+      contestedWitnesses
+      consensusUpperBound := ← optRat "consensus_upper_bound"
+      residualConflictLowerBound := ← optRat "residual_conflict_lower_bound" }
+
 /-- The conjuncts of `CoreMatches` and `InfoMatches`, decided one by one (printing only). -/
 def components (I : Instance) (r : Raw) : List (String × Bool) :=
   let c := r.claims
@@ -551,6 +595,20 @@ def runRobustVOI (j : Json) : IO UInt32 := do
     else
       return 1
 
+def runConceptionRobustness (j : Json) : IO UInt32 := do
+  match decodeConceptionRobustness j with
+  | .error e => IO.eprintln s!"malformed conception-robustness certificate: {e}"; return 2
+  | .ok r =>
+    IO.println s!"schema: conception-robustness/1"
+    IO.println s!"mode: {r.mode}, conceptions: {r.payoffs.length}, actions: {(r.payoffs.headD []).length}, states: {r.prior.length}"
+    let ok := checkConceptionRobustness r
+    IO.println s!"accepted: {if ok then "yes" else "no"}"
+    if ok then
+      IO.println "theorem Certificate.RawConceptionRobustness.accepts_sound: applies"
+      return 0
+    else
+      return 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | [path] =>
@@ -572,6 +630,7 @@ def main (args : List String) : IO UInt32 := do
         | .ok "guardrail-certificate/1" => runGuardrail j
         | .ok "voi-certificate/1" => runVOI j
         | .ok "robust-voi-certificate/1" => runRobustVOI j
+        | .ok "conception-robustness/1" => runConceptionRobustness j
         | .ok s => IO.eprintln s!"unknown schema {s.quote}"; return 2
         | .error e => IO.eprintln s!"malformed document: {e}"; return 2
   | _ =>

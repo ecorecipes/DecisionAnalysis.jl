@@ -19,6 +19,7 @@ separating_payoff_model
 budget_selection_model
 constrained_policy_model
 guardrail_dual_model
+conception_admissibility_model
 generator_redundancy_model
 prune_generators
 DecisionProgram
@@ -67,6 +68,8 @@ VOI_CERTIFICATE_SCHEMA
 export_voi_certificate
 ROBUST_VOI_CERTIFICATE_SCHEMA
 export_robust_voi_certificate
+CONCEPTION_ROBUSTNESS_SCHEMA
+export_conception_robustness_certificate
 ```
 
 ## Exceptions

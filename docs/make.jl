@@ -35,6 +35,7 @@ reference = Any[
         "Beliefs, payoff tables and problems" => "api/problems.md",
         "Aggregators, regret and rules" => "api/rules.md",
         "Experiments and exact value of information" => "api/information.md",
+        "Conception sets and dual analysis" => "api/conceptions.md",
         "Designs, waiting and sequential decisions" => "api/sequential.md",
         "Sample-based analysis" => "api/samples.md",
         "Model-based methods, study designs and estimation" => "api/methods.md",

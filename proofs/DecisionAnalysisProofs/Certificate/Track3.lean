@@ -5,6 +5,7 @@ import DecisionAnalysisProofs.Finite.ImplementationAndModel
 import DecisionAnalysisProofs.Finite.Guardrails
 import DecisionAnalysisProofs.Finite.ConjunctiveVOI
 import DecisionAnalysisProofs.Finite.Envelope
+import DecisionAnalysisProofs.Finite.ConceptionRobustness
 
 /-!
 # DecisionAnalysisProofs.Certificate.Track3
@@ -750,5 +751,215 @@ theorem RawRobustVOI.accepts_sound {r : RawRobustVOI} (h : checkRobustVOI r = tr
     have hlam := hbound r.lam hlam0 hlam1
     linarith [hup_evpi]
   exact ⟨hP, hlow_nn, hlow_le_up, ⟨hk, hlow_eq.symm⟩, hup_eq, hup_evpi.symm, hbound⟩
+
+/-! ### `"conception-robustness/1"` -/
+
+/-- One contested-state separating witness in `"conception-robustness/1"`
+(`contested_post_info` mode). -/
+structure RawContestedWitness where
+  /-- Zero-based state index. -/
+  state : ℕ
+  /-- Zero-based first conception index. -/
+  c1 : ℕ
+  /-- Zero-based second conception index. -/
+  c2 : ℕ
+  /-- Zero-based action index maximal in `c1` on `state`. -/
+  a1 : ℕ
+  /-- Zero-based action index maximal in `c2` on `state`. -/
+  a2 : ℕ
+
+/-- A decoded `"conception-robustness/1"` document. -/
+structure RawConceptionRobustness where
+  /-- Mode string: `"unanimous"` or `"contested_post_info"`. -/
+  mode : String
+  /-- Single prior over states. -/
+  prior : List ℚ
+  /-- Payoff tables per conception: `K` matrices of shape `nActions × nStates`. -/
+  payoffs : List (List (List ℚ))
+  /-- Zero-based unanimous action index (`mode = "unanimous"`). -/
+  unanimousAction : Option ℕ
+  /-- Separating witnesses for contested states (`mode = "contested_post_info"`). -/
+  contestedWitnesses : Option (List RawContestedWitness)
+  /-- Claimed upper bound on `postInfoConsensusProb` (`mode = "contested_post_info"`). -/
+  consensusUpperBound : Option ℚ
+  /-- Claimed lower bound on `residualNormativeConflict` (`mode = "contested_post_info"`). -/
+  residualConflictLowerBound : Option ℚ
+
+/-- Number of actions on nonempty conception tables. -/
+def RawConceptionRobustness.nA (r : RawConceptionRobustness) : ℕ :=
+  (r.payoffs.headD []).tail.length + 1
+
+/-- Number of states on nonempty priors. -/
+def RawConceptionRobustness.nS (r : RawConceptionRobustness) : ℕ :=
+  r.prior.tail.length + 1
+
+/-- Number of conceptions on nonempty conception families. -/
+def RawConceptionRobustness.nC (r : RawConceptionRobustness) : ℕ :=
+  r.payoffs.tail.length + 1
+
+/-- Family of payoff tables indexed over nonempty `Fin nC`, `Fin nA`, `Fin nS`. -/
+def RawConceptionRobustness.U (r : RawConceptionRobustness)
+    (c : Fin r.nC) : Fin r.nA → Fin r.nS → ℚ :=
+  table (r.payoffs.getD c.1 []) r.nA r.nS
+
+/-- Prior over states. -/
+def RawConceptionRobustness.p (r : RawConceptionRobustness) : Fin r.nS → ℚ :=
+  vec r.prior r.nS
+
+/-- Exact check for one pairwise-contested state witness. -/
+def RawConceptionRobustness.witnessOk (r : RawConceptionRobustness)
+    (w : RawContestedWitness) : Prop :=
+  ∃ (hs : w.state < r.nS) (hc1 : w.c1 < r.nC) (hc2 : w.c2 < r.nC)
+    (ha1 : w.a1 < r.nA) (ha2 : w.a2 < r.nA),
+    let s : Fin r.nS := ⟨w.state, hs⟩
+    let c1 : Fin r.nC := ⟨w.c1, hc1⟩
+    let c2 : Fin r.nC := ⟨w.c2, hc2⟩
+    let a1 : Fin r.nA := ⟨w.a1, ha1⟩
+    let a2 : Fin r.nA := ⟨w.a2, ha2⟩
+    IsStateOptimal (r.U c1) s a1 ∧
+    IsStateOptimal (r.U c2) s a2 ∧
+    r.U c1 a2 s < r.U c1 a1 s ∧
+    r.U c2 a1 s < r.U c2 a2 s ∧
+    ∀ a : Fin r.nA, r.U c1 a s < r.U c1 a1 s ∨ r.U c2 a s < r.U c2 a2 s
+
+instance (r : RawConceptionRobustness) (w : RawContestedWitness) :
+    Decidable (r.witnessOk w) := by
+  unfold RawConceptionRobustness.witnessOk; infer_instance
+
+/-- Sum of prior probabilities on the witness states. -/
+def RawConceptionRobustness.witnessMass (r : RawConceptionRobustness)
+    (ws : List RawContestedWitness) : ℚ :=
+  (ws.map fun w => r.prior.getD w.state 0).sum
+
+/-- Mode-specific acceptance predicate for `"conception-robustness/1"`. -/
+def RawConceptionRobustness.ModeMatches (r : RawConceptionRobustness) : Prop :=
+  if r.mode = "unanimous" then
+    match r.unanimousAction, r.contestedWitnesses, r.consensusUpperBound,
+        r.residualConflictLowerBound with
+    | some a, none, none, none =>
+      ∃ ha : a < r.nA, IsUnanimousOptimal r.U r.p ⟨a, ha⟩
+    | _, _, _, _ => False
+  else if r.mode = "contested_post_info" then
+    match r.unanimousAction, r.contestedWitnesses, r.consensusUpperBound,
+        r.residualConflictLowerBound with
+    | none, some ws, some ub, some lb =>
+      0 < ws.length ∧
+      (ws.map (·.state)).Nodup ∧
+      (∀ w ∈ ws, r.witnessOk w) ∧
+      lb = r.witnessMass ws ∧
+      ub = 1 - lb ∧
+      0 < lb
+    | _, _, _, _ => False
+  else False
+
+instance (r : RawConceptionRobustness) : Decidable r.ModeMatches := by
+  unfold RawConceptionRobustness.ModeMatches IsUnanimousOptimal
+  by_cases h1 : r.mode = "unanimous"
+  · simp only [h1, ↓reduceIte]
+    cases r.unanimousAction <;> cases r.contestedWitnesses <;>
+      cases r.consensusUpperBound <;> cases r.residualConflictLowerBound <;>
+      infer_instance
+  · by_cases h2 : r.mode = "contested_post_info"
+    · simp only [h2, ↓reduceIte]
+      cases r.unanimousAction <;> cases r.contestedWitnesses <;>
+        cases r.consensusUpperBound <;> cases r.residualConflictLowerBound <;>
+        infer_instance
+    · simp only [h1, h2, ↓reduceIte]; infer_instance
+
+/-- What the `"conception-robustness/1"` checker decides. -/
+def RawConceptionRobustness.Accepts (r : RawConceptionRobustness) : Prop :=
+  0 < r.payoffs.length ∧
+  0 < (r.payoffs.headD []).length ∧
+  0 < r.prior.length ∧
+  (∀ c : Fin r.payoffs.length, rect (r.payoffs.get c) r.nA r.nS = true) ∧
+  NonnegPrior r.p ∧ NormalisedPrior r.p ∧
+  r.ModeMatches
+
+instance (r : RawConceptionRobustness) : Decidable r.Accepts := by
+  unfold RawConceptionRobustness.Accepts; infer_instance
+
+/-- The `"conception-robustness/1"` checker run by `lake exe check_certificate`. -/
+def checkConceptionRobustness (r : RawConceptionRobustness) : Bool := decide r.Accepts
+
+/-- **Soundness of `"conception-robustness/1"`.** If accepted:
+* the prior is a valid probability vector;
+* in `"unanimous"` mode, `unanimousAction` is Bayes-optimal under every generator conception
+  and under every nonnegative convex combination in `conv(C)` (`unanimous_optimal_convex_hull`);
+* in `"contested_post_info"` mode, `postInfoConsensusProb r.U r.p ≤ ub < 1` and
+  `0 < lb ≤ residualNormativeConflict r.U r.p` (`separating_pair_bounds_consensus`). -/
+theorem RawConceptionRobustness.accepts_sound {r : RawConceptionRobustness}
+    (h : checkConceptionRobustness r = true) :
+    NonnegPrior r.p ∧ NormalisedPrior r.p ∧
+      (r.mode = "unanimous" ∨ r.mode = "contested_post_info") ∧
+      (r.mode = "unanimous" →
+        ∃ (a : ℕ) (ha : a < r.nA),
+          r.unanimousAction = some a ∧
+          IsUnanimousOptimal r.U r.p ⟨a, ha⟩ ∧
+          ∀ w : Fin r.nC → ℚ, (∀ c, 0 ≤ w c) →
+            IsBayes (weightedPayoff w r.U) r.p ⟨a, ha⟩) ∧
+      (r.mode = "contested_post_info" →
+        ∃ (ub lb : ℚ),
+          r.consensusUpperBound = some ub ∧
+          r.residualConflictLowerBound = some lb ∧
+          0 < lb ∧
+          ub = 1 - lb ∧
+          postInfoConsensusProb r.U r.p ≤ ub ∧
+          lb ≤ residualNormativeConflict r.U r.p ∧
+          postInfoConsensusProb r.U r.p < 1) := by
+  have h' : r.Accepts := of_decide_eq_true h
+  obtain ⟨-, -, -, -, hp0, hp1, hmode⟩ := h'
+  have hdisj : r.mode = "unanimous" ∨ r.mode = "contested_post_info" := by
+    unfold RawConceptionRobustness.ModeMatches at hmode
+    by_cases h1 : r.mode = "unanimous"
+    · exact Or.inl h1
+    · by_cases h2 : r.mode = "contested_post_info"
+      · exact Or.inr h2
+      · simp [h1, h2] at hmode
+  refine ⟨hp0, hp1, hdisj, ?_, ?_⟩
+  · intro hm1
+    unfold RawConceptionRobustness.ModeMatches at hmode
+    simp only [hm1, ↓reduceIte] at hmode
+    cases hua : r.unanimousAction <;> cases hcw : r.contestedWitnesses <;>
+      cases hub : r.consensusUpperBound <;> cases hlb : r.residualConflictLowerBound
+    all_goals simp [hua, hcw, hub, hlb] at hmode
+    obtain ⟨ha, hunan⟩ := hmode
+    exact ⟨_, ha, rfl, hunan, fun w hw => unanimous_optimal_convex_hull r.U r.p hunan hw⟩
+  · intro hm2
+    unfold RawConceptionRobustness.ModeMatches at hmode
+    simp only [hm2, ↓reduceIte] at hmode
+    cases hua : r.unanimousAction <;> cases hcw : r.contestedWitnesses <;>
+      cases hub : r.consensusUpperBound <;> cases hlb : r.residualConflictLowerBound
+    all_goals simp [hua, hcw, hub, hlb] at hmode
+    rename_i ws ub lb
+    obtain ⟨-, hnodup, hwok, hlb_eq, hub_eq, hlb_pos⟩ := hmode
+    have hlt : ∀ w ∈ ws, w.state < r.nS := fun w hw => (hwok w hw).1
+    let L : List (Fin r.nS) :=
+      ws.attach.map fun x => ⟨x.1.state, hlt x.1 x.2⟩
+    have hL_val : L.map Fin.val = ws.map (·.state) := by
+      simp [L, List.map_map, Function.comp_def]
+    have hL_nodup : L.Nodup := by
+      have hnd : (L.map Fin.val).Nodup := hL_val ▸ hnodup
+      exact hnd.of_map Fin.val
+    have hS_sep : ∀ s ∈ L.toFinset, HasSeparatingPair r.U s := by
+      intro s hs
+      rw [List.mem_toFinset] at hs
+      simp only [L, List.mem_map, List.mem_attach, true_and, Subtype.exists] at hs
+      obtain ⟨w, hw, rfl⟩ := hs
+      obtain ⟨hs', hc1, hc2, ha1, ha2, -, -, -, -, hdisj_a⟩ := hwok w hw
+      exact hasSeparatingPair_of_witness (c₁ := ⟨w.c1, hc1⟩) (c₂ := ⟨w.c2, hc2⟩)
+        (a₁ := ⟨w.a1, ha1⟩) (a₂ := ⟨w.a2, ha2⟩) hdisj_a
+    have hsum_eq : ∑ s ∈ L.toFinset, r.p s = r.witnessMass ws := by
+      rw [List.sum_toFinset _ hL_nodup]
+      unfold RawConceptionRobustness.witnessMass RawConceptionRobustness.p vec
+      have hmap : L.map (fun s : Fin r.nS => r.prior.getD s.1 0) =
+          ws.map (fun w => r.prior.getD w.state 0) := by
+        simp [L, List.map_map, Function.comp_def]
+      rw [hmap]
+    obtain ⟨hcons_le, hres_ge⟩ :=
+      separating_pair_bounds_consensus r.U hp0 hp1 L.toFinset hS_sep
+    rw [hsum_eq, ← hlb_eq] at hcons_le hres_ge
+    refine ⟨ub, lb, rfl, rfl, hlb_pos, hub_eq, ?_, hres_ge, ?_⟩
+    · rw [hub_eq]; exact hcons_le
+    · linarith
 
 end DecisionAnalysisProofs.Certificate

@@ -1,7 +1,7 @@
 # Certificates
 
 A certificate is a JSON document in exact rational arithmetic that an independent
-checker can confirm without trusting this package. There are eight kinds, each with
+checker can confirm without trusting this package. There are twelve kinds, each with
 its own schema string:
 
 | schema | written by | what it establishes |
@@ -14,6 +14,10 @@ its own schema string:
 | `redundant-generator-witness/1` | [`export_redundant_generator_witness`](@ref) | one generating point of a credal set lies in the hull of the others |
 | `stochastic-dominance-certificate/1` | [`export_stochastic_dominance_certificate`](@ref) | the exact FSD (`order = 1`) or SSD (`order = 2`) undominated action set |
 | `info-gap-certificate/1` | [`export_info_gap_certificate`](@ref) | an action guarantees `requirement` across the total-variation ball of radius `horizon` |
+| `guardrail-certificate/1` | [`export_guardrail_certificate`](@ref) | primal–dual optimality and shadow cost of Safe Minimum Standard chance guardrails |
+| `voi-certificate/1` | [`export_voi_certificate`](@ref) | exact EVPI, optional EVPPI, EVSI/ENBS, and conjunctive joint-experiment synergy |
+| `robust-voi-certificate/1` | [`export_robust_voi_certificate`](@ref) | exact two-sided credal EVPI envelope `[lower, upper]` via primal–dual LP witnesses |
+| `conception-robustness/1` | [`export_conception_robustness_certificate`](@ref) | unanimous convex-hull optimality or post-information consensus upper bound across a [`ConceptionSet`](@ref) |
 
 The checker is the Lean executable in `proofs/`
 (`cd proofs && lake exe check_certificate FILE.json`), which dispatches on `schema`
@@ -419,6 +423,25 @@ a primal attaining convex mixture `λ*` and a minimax-expected-regret dual mixed
 | `upper` | number | exact global maximum `max_{p ∈ conv(P)} EVPI(p)` |
 | `upper_weights`, `upper_prior` | arrays of `K` and `n` numbers | simplex weights `λ*` and mixture prior `Σ_k λ*_k p_k` attaining `upper` |
 | `dual_action_weights` | array of `m` numbers | minimax-regret mixed action `μ* ∈ Δ(A)` proving `perfect(p_k) − Σ_a μ*_a E[a, k] ≤ upper` for all `k` |
+
+## Schema `conception-robustness/1`
+
+Certifies exact dual epistemic–normative robustness or irreducible contestation across a
+[`ConceptionSet`](@ref) under a single prior (Lean
+`Certificate.RawConceptionRobustness.accepts_sound`, `unanimous_optimal_convex_hull`,
+`separating_pair_bounds_consensus`), written by
+[`export_conception_robustness_certificate`](@ref).
+
+| member | type | meaning |
+|---|---|---|
+| `schema` | string | always `"conception-robustness/1"` |
+| `mode` | string | `"unanimous"` or `"contested_post_info"` |
+| `conceptions`, `actions`, `states` | arrays of strings | conception, action, and state labels |
+| `prior` | array of `n` numbers | probability vector `p[θ]` |
+| `payoffs` | `K` matrices (`m × n`) | payoff table `Q[c][a][θ]` per conception |
+| `unanimous_action` | integer (only in `"unanimous"` mode) | zero-based action index Bayes-optimal under every conception (hence across `conv(C)`) |
+| `contested_witnesses` | array of `{state, c1, c2, a1, a2}` objects (only in `"contested_post_info"` mode) | distinct contested states with separating conception pair `(c1, c2)` and state-optimal actions `(a1, a2)` whose optimal sets are disjoint |
+| `consensus_upper_bound`, `residual_conflict_lower_bound` | numbers (only in `"contested_post_info"` mode) | exact bounds `post_info_consensus_prob ≤ 1 − Σ_{s ∈ witnesses} p(s) < 1` and `residual_normative_conflict ≥ Σ_{s ∈ witnesses} p(s) > 0` |
 
 ## The fixture file
 

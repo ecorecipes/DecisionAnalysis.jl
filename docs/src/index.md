@@ -23,6 +23,8 @@ menu, followed by the certificates and the API reference.
 | [`evpi`](@ref), [`evppi`](@ref), [`evsi`](@ref), [`enbs`](@ref) | the value of information |
 | [`information_can_change_decision`](@ref) | whether an experiment can change what is done (exactly when its EVSI is positive) |
 | [`DecisionReport`](@ref) | every applicable rule side by side |
+| [`ConceptionSet`](@ref), [`conception_audit`](@ref) | rival conceptualisations, dual epistemic–normative regimes, and post-information consensus |
+| [`representational_curvature_audit`](@ref), [`conception_guardrail_audit`](@ref) | monotone representational curvature reversals and inter-conception Safe Minimum Standard guardrails |
 | [`SampleBelief`](@ref), [`OutcomeTable`](@ref) | draws of named parameters with weights; model output by draw × action × replicate |
 | [`payoff_table`](@ref) | outcomes and a utility counted in individuals, to a payoff table with standard errors |
 | [`VOIEstimate`](@ref) | a sample-based value of information with its standard error and selection biases |

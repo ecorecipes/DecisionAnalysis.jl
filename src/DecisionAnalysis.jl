@@ -150,11 +150,17 @@ export DecisionProgram, ProgramSolution, solve_program, eadmissibility_model,
     garbling_model, deficiency_model, evpi_envelope_model, evpi_envelope_dual_model,
     mixed_dominance_model,
     separating_payoff_model, budget_selection_model, constrained_policy_model,
-    generator_redundancy_model, prune_generators, guardrail_dual_model
+    generator_redundancy_model, prune_generators, guardrail_dual_model,
+    conception_admissibility_model
 # Guardrails, shadow costs and fidelity
 export ChanceGuardrail, GuardrailAudit, guardrail_satisfaction, guardrail_audit,
     shadow_cost_curve, proxy_monitor_bound, guardrailed_value, guardrailed_evpi,
     guardrailed_evppi, guardrailed_evsi, guardrailed_enbs
+# Conception sets and dual epistemic–normative decision analysis
+export ConceptionSet, ConceptionAdmissible, ConceptionMinimaxRegret,
+    ConceptionAudit, conception_audit, RepresentationalCurvatureReport,
+    representational_curvature_audit, ConceptionGuardrailAudit,
+    conception_guardrail_audit
 export total_variation, decision_loss_bound, payoff_range, largest_action_range,
     largest_regret, deficiency_value_bound
 # Reports and certificates
@@ -167,7 +173,8 @@ export DecisionReport, CERTIFICATE_SCHEMA, export_decision_certificate,
     export_stochastic_dominance_certificate, INFO_GAP_CERTIFICATE_SCHEMA,
     export_info_gap_certificate, GUARDRAIL_CERTIFICATE_SCHEMA,
     export_guardrail_certificate, VOI_CERTIFICATE_SCHEMA, export_voi_certificate,
-    ROBUST_VOI_CERTIFICATE_SCHEMA, export_robust_voi_certificate
+    ROBUST_VOI_CERTIFICATE_SCHEMA, export_robust_voi_certificate,
+    CONCEPTION_ROBUSTNESS_SCHEMA, export_conception_robustness_certificate
 
 include("errors.jl")
 include("lp.jl")
@@ -194,6 +201,7 @@ include("programs.jl")
 include("solve.jl")
 include("fidelity.jl")
 include("guardrails.jl")
+include("conceptions.jl")
 include("design.jl")
 include("survey.jl")
 include("adaptive.jl")

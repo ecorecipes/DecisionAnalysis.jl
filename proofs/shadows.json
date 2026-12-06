@@ -86,6 +86,12 @@
       "module": "ConjunctiveAndGuardrailedVOI",
       "shadows": 4,
       "informal_claim": "Column-wise Kronecker joint experiments preserve column-stochasticity, dominate both marginals in EVSI, are bounded above by EVPI, and admit a constructive 4-state XOR superadditivity witness where single EVSIs vanish while joint EVSI is 1/2; guardrailed VOI satisfies 0 <= guardrailed_evsi <= guardrailed_evpi on state-wise feasible sure-guardrail problems and under ex-ante chance constraints for arbitrary confidence c, while interior c = 1/2 posterior-wise guardrailed EVPI can be negative (-5/2); voi-certificate/1 and robust-voi-certificate/1 are sound against exact rational library definitions and credal convex-hull LP duality."
+    },
+    {
+      "id": "da.conception-robustness",
+      "module": "ConceptionRobustness",
+      "shadows": 4,
+      "informal_claim": "Monotone re-expressions preserve deterministic statewise optimality and strictly monotone maps preserve exact statewise argmax and state consensus, while the strictly increasing convex map x -> x^2 on Q>=0 strictly reverses the expected-utility winner and strictly changes EVPI (1/2 vs 2) on a nonnegative 2x2 rational problem; unanimous optimality across generator conceptions extends to the entire convex hull of conceptions; statewise dominance across all conceptions yields postInfoConsensusProb = 1 and residualNormativeConflict = 0; separating conception pairs on a state subset S bound postInfoConsensusProb <= 1 - sum_{s in S} p(s); and conception-robustness/1 is sound in both unanimous and contested_post_info modes."
     }
   ]
 }

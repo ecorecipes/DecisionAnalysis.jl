@@ -47,6 +47,8 @@ Maximal
 IntervalDominance
 ParetoFront
 StochasticDominance
+ConceptionAdmissible
+ConceptionMinimaxRegret
 ```
 
 ## Stochastic dominance, info-gap and scenario discovery

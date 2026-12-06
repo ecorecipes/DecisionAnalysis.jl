@@ -478,3 +478,21 @@ import DecisionAnalysisProofs
 #print axioms DecisionAnalysisProofs.expost_guardrailed_evpi_neg_witness
 #print axioms DecisionAnalysisProofs.Certificate.RawVOI.accepts_sound
 #print axioms DecisionAnalysisProofs.Certificate.RawRobustVOI.accepts_sound
+
+-- Conception sets & dual epistemic-normative decision analysis (`src/conceptions.jl`, `conception-robustness/1`).
+#print axioms DecisionAnalysisProofs.monotone_preserves_deterministic_order
+#print axioms DecisionAnalysisProofs.strictMono_preserves_argMax
+#print axioms DecisionAnalysisProofs.strictMono_preserves_stateConsensus
+#print axioms DecisionAnalysisProofs.strictly_convex_reverses_eu_and_evpi
+#print axioms DecisionAnalysisProofs.expectedUtility_weightedPayoff
+#print axioms DecisionAnalysisProofs.unanimous_optimal_convex_hull
+#print axioms DecisionAnalysisProofs.IsBayes.isConceptionAdmissible
+#print axioms DecisionAnalysisProofs.postInfoConsensusProb_nonneg
+#print axioms DecisionAnalysisProofs.postInfoConsensusProb_le_one
+#print axioms DecisionAnalysisProofs.residualNormativeConflict_nonneg
+#print axioms DecisionAnalysisProofs.residualNormativeConflict_le_one
+#print axioms DecisionAnalysisProofs.statewise_dominance_full_consensus
+#print axioms DecisionAnalysisProofs.not_hasStateConsensus_of_separatingPair
+#print axioms DecisionAnalysisProofs.hasSeparatingPair_of_witness
+#print axioms DecisionAnalysisProofs.separating_pair_bounds_consensus
+#print axioms DecisionAnalysisProofs.Certificate.RawConceptionRobustness.accepts_sound

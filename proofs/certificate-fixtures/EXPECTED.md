@@ -82,3 +82,7 @@ No Julia exporter writes these yet.
 | `robust_voi_interior.json` | 2-state credal EVPI envelope (`robust-voi-certificate/1`) with `lower = 0`, interior `upper = 1/2`, and minimax-regret dual `[1/2, 1/2]` | accepted (exit 0) |
 | `reject_robust_voi_bad_dual.json` | same credal envelope with invalid dual mixed action `[1, 0]` | rejected (exit 1) |
 | `reject_robust_voi_wrong_upper.json` | same credal envelope with understated `upper = 2/5` | rejected (exit 1) |
+| `conception_unanimous.json` | 3-action, 2-conception (`conception-robustness/1`, `mode = "unanimous"`): action `0` (`protect`) optimal under every conception | accepted (exit 0) |
+| `conception_contested_post_info.json` | 3-action, 2-conception (`conception-robustness/1`, `mode = "contested_post_info"`): state `1` (`wet`) separated by `(0, 1)` with actions `(0, 2)`, bounding `post_info_consensus_prob <= 3/5` | accepted (exit 0) |
+| `reject_conception_bad_unanimous.json` | same unanimous fixture claiming suboptimal action `1` is unanimous | rejected (exit 1) |
+| `reject_conception_bad_separating.json` | same contested fixture claiming state `0` (where both conceptions agree on action `0`) is separated | rejected (exit 1) |

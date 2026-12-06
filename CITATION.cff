@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use DecisionAnalysis.jl, please cite it using the metadata below."
+type: software
+title: "DecisionAnalysis.jl"
+version: "0.1.6"
+authors:
+  - family-names: "Frost"
+    given-names: "Simon"
+repository-code: "https://github.com/ecorecipes/DecisionAnalysis.jl"
+license: "MIT"
+abstract: >-
+  Exact finite and sample-based decision analysis in Julia with Lean 4 formal
+  proofs, exact rational certificates, chance-constrained Safe Minimum Standard
+  guardrails, conjunctive and guardrailed value of information, and conception
+  sets for dual epistemic–normative decision analysis.

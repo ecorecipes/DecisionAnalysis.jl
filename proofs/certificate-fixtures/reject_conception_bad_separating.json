@@ -1,0 +1,12 @@
+{
+  "schema": "conception-robustness/1",
+  "mode": "contested_post_info",
+  "conceptions": ["richness", "yield"],
+  "actions": ["protect", "restore", "intensify"],
+  "states": ["dry", "wet"],
+  "prior": ["3/5", "2/5"],
+  "payoffs": [[["10", "10"], ["5", "7"], ["2", "3"]], [["10", "2"], ["5", "6"], ["4", "12"]]],
+  "contested_witnesses": [{"state": 0, "c1": 0, "c2": 1, "a1": 0, "a2": 2}],
+  "consensus_upper_bound": "3/5",
+  "residual_conflict_lower_bound": "2/5"
+}

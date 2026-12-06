@@ -643,6 +643,14 @@ The schema identifier, `"robust-voi-certificate/1"`, written by
 const ROBUST_VOI_CERTIFICATE_SCHEMA = "robust-voi-certificate/1"
 
 """
+    CONCEPTION_ROBUSTNESS_SCHEMA
+
+The schema identifier, `"conception-robustness/1"`, written by
+[`export_conception_robustness_certificate`](@ref).
+"""
+const CONCEPTION_ROBUSTNESS_SCHEMA = "conception-robustness/1"
+
+"""
     export_redundant_generator_witness(io::IO, credal::CredalSet, index::Integer;
                                        optimizer=nothing,
                                        rounding_tol=(1e-8, 1e-10, 1e-12))
@@ -1376,4 +1384,253 @@ function export_robust_voi_certificate(
         kw...
     )
     return _to_path(io -> export_robust_voi_certificate(io, problem; kw...), path)
+end
+
+struct _ContestedWitness
+    state::Int
+    c1::Int
+    c2::Int
+    a1::Int
+    a2::Int
+end
+
+function _find_contested_witnesses(
+        Q_rats::Vector{Matrix{_BigRat}}, p_rat::Vector{_BigRat}
+    )
+    K = length(Q_rats)
+    na, ns = size(Q_rats[1])
+    witnesses = _ContestedWitness[]
+    for s in 1:ns
+        p_rat[s] > zero(_BigRat) || continue
+        opt_sets = Vector{Vector{Int}}(undef, K)
+        for k in 1:K
+            Q = Q_rats[k]
+            m = maximum(view(Q, :, s))
+            opt_sets[k] = Int[a for a in 1:na if Q[a, s] == m]
+        end
+        found = nothing
+        for c1 in 1:(K - 1)
+            for c2 in (c1 + 1):K
+                disjoint = true
+                for a in opt_sets[c1]
+                    if a in opt_sets[c2]
+                        disjoint = false
+                        break
+                    end
+                end
+                if disjoint
+                    found = _ContestedWitness(
+                        s, c1, c2, first(opt_sets[c1]), first(opt_sets[c2])
+                    )
+                    break
+                end
+            end
+            found !== nothing && break
+        end
+        found !== nothing && push!(witnesses, found)
+    end
+    return witnesses
+end
+
+function _verify_contested_witness(
+        Q_rats::Vector{Matrix{_BigRat}}, w::_ContestedWitness, na::Int
+    )
+    Q1 = Q_rats[w.c1]
+    Q2 = Q_rats[w.c2]
+    s = w.state
+    Q1[w.a2, s] < Q1[w.a1, s] || return false
+    Q2[w.a1, s] < Q2[w.a2, s] || return false
+    for a in 1:na
+        Q1[a, s] <= Q1[w.a1, s] || return false
+        Q2[a, s] <= Q2[w.a2, s] || return false
+        (Q1[a, s] < Q1[w.a1, s] || Q2[a, s] < Q2[w.a2, s]) || return false
+    end
+    return true
+end
+
+function _witness_json(w::_ContestedWitness)
+    return "{\"state\": $(w.state - 1), \"c1\": $(w.c1 - 1), \"c2\": $(w.c2 - 1), " *
+        "\"a1\": $(w.a1 - 1), \"a2\": $(w.a2 - 1)}"
+end
+
+"""
+    export_conception_robustness_certificate(io::IO, cs::ConceptionSet, belief;
+                                             mode=:auto, atol=nothing)
+    export_conception_robustness_certificate(path::AbstractString, cs::ConceptionSet,
+                                             belief; mode=:auto, atol=nothing)
+
+Write an exact rational conception-robustness certificate for `cs` under single-prior
+`belief` as JSON with schema `"conception-robustness/1"`
+([`CONCEPTION_ROBUSTNESS_SCHEMA`](@ref)), backed by Lean's
+`Certificate.RawConceptionRobustness.accepts_sound`, `unanimous_optimal_convex_hull`, and
+`separating_pair_bounds_consensus`.
+
+Supports two verified witness modes selected by `mode ∈ (:auto, :unanimous, :contested_post_info)`:
+
+- `:unanimous`: witnesses a zero-based `unanimous_action` index whose expected utility
+  beats or ties every rival action under every conception in `cs`, thereby proving
+  optimality across the entire convex hull `conv(C)`.
+- `:contested_post_info`: witnesses a list of distinct positive-probability states, each
+  carrying a separating conception pair `(c1, c2)` and state-optimal actions `(a1, a2)`
+  with disjoint optimal action sets (`Q[c1, a1, s] > Q[c1, a2, s]`,
+  `Q[c2, a2, s] > Q[c2, a1, s]`, and no action simultaneously maximal in both `c1` and
+  `c2`), thereby proving the exact upper bound
+  `post_info_consensus_prob ≤ 1 − Σ_{s ∈ witnesses} p(s)` and strictly positive
+  `residual_normative_conflict ≥ Σ_{s ∈ witnesses} p(s) > 0`.
+- `:auto` (default): exports `:unanimous` when a unanimous prior-optimal action exists,
+  otherwise `:contested_post_info` when a positive-probability pairwise-contested state
+  exists.
+
+Requires exact (`Rational` or integer) payoffs and prior ([`InexactCertificateError`](@ref)
+otherwise) and exact zero tolerance (`atol = nothing` or `0`). Throws
+[`WitnessError`](@ref) when no valid witness exists for the requested mode.
+"""
+function export_conception_robustness_certificate(
+        io::IO,
+        cs::ConceptionSet,
+        belief::Union{AbstractBelief, AbstractVector{<:Real}};
+        mode::Symbol = :auto,
+        atol::Union{Nothing, Real} = nothing
+    )
+    mode in (:auto, :unanimous, :contested_post_info) ||
+        throw(
+        ArgumentError(
+            "mode must be :auto, :unanimous, or :contested_post_info, got :$mode"
+        )
+    )
+    if atol !== nothing && !(isfinite(atol) && iszero(atol))
+        throw(
+            ArgumentError(
+                "export_conception_robustness_certificate certifies exact rational " *
+                    "statements and requires atol = nothing or 0, got $atol"
+            )
+        )
+    end
+    bel = _conception_belief(cs, belief)
+    if bel isa SampleBelief
+        throw(
+            BeliefFormError(
+                :export_conception_robustness_certificate, :SampleBelief,
+                "a certificate states exact numbers for a finite problem and a sample " *
+                    "gives estimates; build the belief with FiniteBelief(sample)"
+            )
+        )
+    end
+    prior, _ = _conception_prior(cs, bel, :export_conception_robustness_certificate)
+    _require_exact("prior", prior)
+    K = length(cs)
+    for k in 1:K
+        _require_exact("payoff for conception :$(cs.names[k])", cs.payoffs[k].Q)
+    end
+
+    p_rat = _BigRat[_BigRat(x) for x in prior]
+    Q_rats = Matrix{_BigRat}[Matrix{_BigRat}(_BigRat.(pt.Q)) for pt in cs.payoffs]
+    na = length(cs.actions)
+    (all(>=(zero(_BigRat)), p_rat) && isone(sum(p_rat))) ||
+        throw(WitnessError("the prior did not pass exact simplex verification"))
+
+    unanimous_idx = Int[]
+    for a in 1:na
+        is_opt_all = true
+        for k in 1:K
+            eu_k = Q_rats[k] * p_rat
+            if eu_k[a] != maximum(eu_k)
+                is_opt_all = false
+                break
+            end
+        end
+        is_opt_all && push!(unanimous_idx, a)
+    end
+    witnesses = _find_contested_witnesses(Q_rats, p_rat)
+
+    chosen_mode = if mode === :auto
+        if !isempty(unanimous_idx)
+            :unanimous
+        elseif !isempty(witnesses)
+            :contested_post_info
+        else
+            throw(
+                WitnessError(
+                    "neither a unanimous prior-optimal action nor a positive-probability " *
+                        "pairwise-contested state exists for this conception set"
+                )
+            )
+        end
+    else
+        mode
+    end
+
+    payoffs_json = "[" * join((_json(Q) for Q in Q_rats), ", ") * "]"
+    fields = Pair{String, String}[
+        "schema" => _json_string(CONCEPTION_ROBUSTNESS_SCHEMA),
+        "mode" => _json_string(String(chosen_mode)),
+        "conceptions" => _json(cs.names),
+        "actions" => _json(cs.actions),
+        "states" => _json(cs.states),
+        "prior" => _json(p_rat),
+        "payoffs" => payoffs_json,
+    ]
+
+    if chosen_mode === :unanimous
+        isempty(unanimous_idx) &&
+            throw(
+            WitnessError(
+                "no action is simultaneously Bayes-optimal under every conception"
+            )
+        )
+        a_star = first(unanimous_idx)
+        verified = true
+        for k in 1:K
+            eu_k = Q_rats[k] * p_rat
+            if eu_k[a_star] != maximum(eu_k)
+                verified = false
+                break
+            end
+        end
+        verified ||
+            throw(WitnessError("unanimous action witness failed exact verification"))
+        push!(fields, "unanimous_action" => string(a_star - 1))
+    else
+        isempty(witnesses) &&
+            throw(
+            WitnessError(
+                "no positive-probability state has a pairwise separating conception witness"
+            )
+        )
+        res_lb = zero(_BigRat)
+        seen_states = Set{Int}()
+        for w in witnesses
+            w.state in seen_states &&
+                throw(WitnessError("duplicate state in contested witnesses"))
+            push!(seen_states, w.state)
+            _verify_contested_witness(Q_rats, w, na) ||
+                throw(WitnessError("contested state witness failed exact verification"))
+            res_lb += p_rat[w.state]
+        end
+        res_lb > zero(_BigRat) ||
+            throw(WitnessError("contested witnesses carry zero prior probability mass"))
+        cons_ub = one(_BigRat) - res_lb
+        push!(
+            fields,
+            "contested_witnesses" => "[" * join((_witness_json(w) for w in witnesses), ", ") * "]",
+            "consensus_upper_bound" => _json(cons_ub),
+            "residual_conflict_lower_bound" => _json(res_lb)
+        )
+    end
+
+    _write_object(io, fields, 0)
+    println(io)
+    return nothing
+end
+
+function export_conception_robustness_certificate(
+        path::AbstractString,
+        cs::ConceptionSet,
+        belief::Union{AbstractBelief, AbstractVector{<:Real}};
+        kw...
+    )
+    return _to_path(
+        io -> export_conception_robustness_certificate(io, cs, belief; kw...),
+        path
+    )
 end

@@ -1,0 +1,10 @@
+{
+  "schema": "conception-robustness/1",
+  "mode": "unanimous",
+  "conceptions": ["richness", "faith_pd"],
+  "actions": ["protect", "restore", "intensify"],
+  "states": ["dry", "wet"],
+  "prior": ["3/5", "2/5"],
+  "payoffs": [[["10", "8"], ["6", "7"], ["4", "5"]], [["100", "90"], ["80", "85"], ["50", "60"]]],
+  "unanimous_action": 0
+}
