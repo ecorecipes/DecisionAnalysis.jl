@@ -7,13 +7,16 @@
     AbstractStudyDesign
 
 Supertype of the built-in study designs: [`BinomialStudy`](@ref),
-[`TwoArmBinomialStudy`](@ref) and [`NormalStudy`](@ref). A design names the parameters
-of the draws that it observes and has methods of [`simulate_study`](@ref),
-[`study_loglikelihood`](@ref) and [`study_posterior`](@ref). It is turned into a study
-for [`evsi`](@ref) by `SummaryStatistics(belief, design; seed)`,
-`ImportanceSampling(belief, design; seed)` or `MomentMatching(design; payoffs, prior)`.
-A design of one's own subtypes it and gives the three functions methods, or is passed
-to those studies as plain functions.
+[`TwoArmBinomialStudy`](@ref), [`NormalStudy`](@ref), [`CountStudy`](@ref),
+[`OccupancyStudy`](@ref), [`CaptureRecaptureStudy`](@ref), [`MvNormalStudy`](@ref) and
+[`JointStudyDesign`](@ref). A design names the parameters of the draws that it observes
+and has methods of [`simulate_study`](@ref), [`study_loglikelihood`](@ref) and
+[`study_posterior`](@ref). It can be passed directly to [`evsi`](@ref) (which uses exact
+preposterior marginalisation over the draws when feasible and otherwise falls back to
+[`ImportanceSampling`](@ref)), or turned into a study by
+`SummaryStatistics(belief, design; seed)`, `ImportanceSampling(belief, design; seed)` or
+`MomentMatching(design; payoffs, prior)`. A design of one's own subtypes it and gives the
+three functions methods, or is passed to those studies as plain functions.
 """
 abstract type AbstractStudyDesign end
 

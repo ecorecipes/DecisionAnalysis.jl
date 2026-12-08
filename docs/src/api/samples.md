@@ -71,6 +71,9 @@ fitted_conditional_means
 
 ## Studies for EVSI
 
+Built-in [`AbstractStudyDesign`](@ref) types can also be passed directly to [`evsi`](@ref)
+for exact preposterior marginalisation (see [Model-based methods, study designs and estimation](methods.md)).
+
 ```@docs
 SummaryStatistics
 ImportanceSampling

@@ -243,6 +243,11 @@ have the same distribution in every network; the bridge checks it and never assu
   `simulate_study`, `study_loglikelihood`, `study_posterior` (conjugate), and the constructors of
   `SummaryStatistics` and `ImportanceSampling` from a design. Small internal samplers (binomial, gamma,
   beta, Poisson), so that no distributions package is needed.
+- `src/preposterior.jl`: exact preposterior marginalisation (`evsi(::DecisionProblem, ::AbstractStudyDesign;
+  method=:auto, max_outcomes=4096, tail_tol=1e-14)`) with log-sum-exp discrete enumeration
+  (`BinomialStudy`, `TwoArmBinomialStudy`, `OccupancyStudy`, `CaptureRecaptureStudy`), certified
+  tail-truncated `CountStudy`, adaptive 15-point Gauss–Kronrod quadrature for 1D `NormalStudy`,
+  exact draw-level delta-method standard errors, and fallback to `ImportanceSampling`.
 - `src/voi_model.jl`: the estimators that run the model: `evppi_nested` (two-level Monte Carlo),
   `MultilevelMC` (antithetic multilevel Monte Carlo), and `MomentMatching` with its `evsi` method.
 - `src/design.jl`: `voi_profile`, `expected_variance_reduction`, `optimal_design`, and `value_of_waiting`

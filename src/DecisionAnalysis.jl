@@ -69,7 +69,7 @@ using JuMP: JuMP
 using LinearAlgebra: ColumnNorm, Diagonal, I, LAPACK, Symmetric, cholesky, cholesky!, dot,
     eigen, issuccess, logdet, mul!, qr, tr
 using Random: AbstractRNG, Xoshiro, randn!
-using SpecialFunctions: erfc, loggamma
+using SpecialFunctions: beta_inc, erfc, gamma_inc, loggamma
 using Statistics: mean
 using Logging: NullLogger, with_logger
 using Tables: Tables
@@ -195,6 +195,7 @@ include("voi_sample.jl")
 include("gaussian_process.jl")
 include("mars.jl")
 include("studies.jl")
+include("preposterior.jl")
 include("voi_model.jl")
 include("sensitivity.jl")
 include("programs.jl")

@@ -221,7 +221,10 @@ end
 # Candidate studies
 # -----------------
 
-const _Study = Union{Experiment, SummaryStatistics, ImportanceSampling, GaussianApproximation}
+const _Study = Union{
+    Experiment, SummaryStatistics, ImportanceSampling, GaussianApproximation,
+    AbstractStudyDesign,
+}
 
 function _design_list(designs)
     if designs isa GaussianApproximation && !(designs.n isa Real)
@@ -251,7 +254,10 @@ end
 
 function _design_costs(costs, named)
     costs === nothing &&
-        return [d isa Experiment ? d.cost : 0 for (_, d) in named]
+        return [
+        d isa Experiment ? d.cost : d isa AbstractStudyDesign ? _study_cost(d) : 0
+            for (_, d) in named
+    ]
     if costs isa Function
         return [costs(d isa GaussianApproximation ? d.n : name) for (name, d) in named]
     end
@@ -491,7 +497,7 @@ function value_of_waiting(
         problem::DecisionProblem, delayed::PayoffTable,
         study::Union{
             SummaryStatistics, ImportanceSampling,
-            GaussianApproximation, MomentMatching,
+            GaussianApproximation, MomentMatching, AbstractStudyDesign,
         };
         seed::Integer = 1
     )

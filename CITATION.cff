@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use DecisionAnalysis.jl, please cite it using the metadata below."
 type: software
 title: "DecisionAnalysis.jl"
-version: "0.1.6"
+version: "0.1.7"
 authors:
   - family-names: "Frost"
     given-names: "Simon"

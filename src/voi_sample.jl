@@ -1576,6 +1576,10 @@ estimate of the EVSI defined for [`evsi`](@ref)`(problem, experiment)`, with its
 standard error and biases kept apart ([`VOIEstimate`](@ref)). `study` says what would
 be observed and fixes the method:
 
+- An [`AbstractStudyDesign`](@ref) directly: exact preposterior marginalisation over the
+  draws (`method = :auto`, the default) for discrete sufficient-statistic designs and
+  1D [`NormalStudy`](@ref), with transparent fallback to [`ImportanceSampling`](@ref) for
+  unsupported or high-cardinality designs.
 - [`SummaryStatistics`](@ref): regression of the payoffs on summary statistics of
   one simulated data set per draw (Strong et al. 2015). Use it when the data reduce
   to a few numbers.

@@ -44,6 +44,14 @@ MomentMatching
 
 ## Study designs
 
+Built-in study designs can be passed directly to [`evsi`](@ref)`(problem, design; method=:auto)`
+for exact preposterior marginalisation over the draws of a [`SampleBelief`](@ref) (exact
+discrete enumeration for [`BinomialStudy`](@ref), [`TwoArmBinomialStudy`](@ref),
+[`OccupancyStudy`](@ref), [`CaptureRecaptureStudy`](@ref), and tail-certified
+[`CountStudy`](@ref); adaptive Gauss–Kronrod quadrature for 1D [`NormalStudy`](@ref)),
+with transparent fallback to [`ImportanceSampling`](@ref) for higher-dimensional or
+high-cardinality designs.
+
 ```@docs
 AbstractStudyDesign
 BinomialStudy
