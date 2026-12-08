@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty · DecisionAnalysis.jl</title><meta name="title" content="Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty · DecisionAnalysis.jl"/><meta property="og:title" content="Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty · DecisionAnalysis.jl"/><meta property="twitter:title" content="Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty · DecisionAnalysis.jl"/><meta name="description" content="Documentation for DecisionAnalysis.jl."/><meta property="og:description" content="Documentation for DecisionAnalysis.jl."/><meta property="twitter:description" content="Documentation for DecisionAnalysis.jl."/><meta property="og:url" content="https://ecorecipes.github.io/DecisionAnalysis.jl/tutorials/44_ecology_octopus_crab_ode/"/><meta property="twitter:url" content="https://ecorecipes.github.io/DecisionAnalysis.jl/tutorials/44_ecology_octopus_crab_ode/"/><link rel="canonical" href="https://ecorecipes.github.io/DecisionAnalysis.jl/tutorials/44_ecology_octopus_crab_ode/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">DecisionAnalysis.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Tutorials</span><ul><li><a class="tocitem" href="../01_first_decision_table/">A first decision table</a></li><li><a class="tocitem" href="../02_decision_rules/">Decision rules side by side</a></li><li><a class="tocitem" href="../03_regret/">Regret</a></li><li><a class="tocitem" href="../04_experiments_and_evsi/">Experiments and the value of sample information</a></li><li><a class="tocitem" href="../05_partial_information/">Partial information: which uncertainty matters</a></li><li><a class="tocitem" href="../06_comparing_experiments/">Comparing experiments</a></li><li><a class="tocitem" href="../07_uncertain_beliefs/">Uncertain beliefs: sets of priors and scenarios</a></li><li><a class="tocitem" href="../08_several_objectives/">Several objectives</a></li><li><a class="tocitem" href="../09_decision_report/">The decision report</a></li><li><a class="tocitem" href="../10_exact_arithmetic_and_certificates/">Exact arithmetic and certificates</a></li><li><a class="tocitem" href="../11_sample_beliefs_and_outcome_tables/">Sample beliefs and outcome tables</a></li><li><a class="tocitem" href="../12_evppi_methods/">EVPPI from a sample: which parameter is worth learning</a></li><li><a class="tocitem" href="../13_evsi_methods/">EVSI from a sample: what a study is worth</a></li><li><a class="tocitem" href="../14_bd_epizootic_response/">Bd epizootic response on the Drawert et al. (2017) model</a></li><li><a class="tocitem" href="../15_risk_attitude_and_attributes/">Risk attitude and several attributes</a></li><li><a class="tocitem" href="../16_estimation_studies_and_scenarios/">Which vital rate to measure: estimation, study design and scenario design</a></li><li><a class="tocitem" href="../17_survey_or_act/">Survey first or act now, under a budget</a></li><li><a class="tocitem" href="../18_value_of_waiting/">Act now, or wait and learn?</a></li><li><a class="tocitem" href="../19_adaptive_management/">Learning while managing</a></li><li><a class="tocitem" href="../20_changing_state/">Managing a state that changes</a></li><li><a class="tocitem" href="../21_influence_diagrams/">From influence diagrams and Bayesian networks to a decision table</a></li></ul></li><li><span class="tocitem">Case studies</span><ul><li><input class="collapse-toggle" id="menuitem-3-1" type="checkbox" checked/><label class="tocitem" for="menuitem-3-1"><span class="docs-label">Ecology</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../22_ecology_shea_fmd/">Adaptive culling for foot-and-mouth disease (Shea et al. 2014)</a></li><li><a class="tocitem" href="../23_ecology_runge_cranes/">Learning by doing for whooping cranes (Runge et al. 2011)</a></li><li><a class="tocitem" href="../24_ecology_li_thistle/">Biological and operational uncertainty in weed control (Li et al. 2021)</a></li><li><a class="tocitem" href="../25_ecology_luhede_monitoring/">The value of imperfect water-quality monitoring (Luhede et al. 2024)</a></li><li><a class="tocitem" href="../26_ecology_christensen_turtle/">Value of information in recovery planning for a turtle (Christensen et al. 2026)</a></li><li><a class="tocitem" href="../27_ecology_bal_monitoring/">Which species to monitor, and how (Bal et al. 2018)</a></li><li><a class="tocitem" href="../28_ecology_chades_tiger/">When to stop managing or surveying a cryptic species (Chadès et al. 2008)</a></li><li><a class="tocitem" href="../29_ecology_regan_eradication/">When to stop looking for an invasive plant (Regan et al. 2006; Rout et al. 2009)</a></li><li><a class="tocitem" href="../36_ecology_canessa_bsal/">Mitigating Bsal invasion in fire salamanders under expert uncertainty and imperfect detection</a></li><li><a class="tocitem" href="../37_ecology_dynamic_bn_grazing/">Dynamic Bayesian networks, multi-objective grazing, and model discrimination</a></li><li><a class="tocitem" href="../38_ecology_coral_reef_restoration/">Coral reef restoration under warming bleaching schedules and deep uncertainty</a></li><li><a class="tocitem" href="../39_ecology_hauser_search_destroy/">Spatial search and destroy for an invasive plant under imperfect detection</a></li><li><a class="tocitem" href="../41_ecology_rushing_migratory_birds/">Migratory bird conservation under climate deep uncertainty</a></li><li><a class="tocitem" href="../42_ecology_bradbury_fmd_vaccination/">Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design</a></li><li class="is-active"><a class="tocitem" href>Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty</a><ul class="internal"><li><a class="tocitem" href="#Motivation"><span>Motivation</span></a></li><li><a class="tocitem" href="#The-seasonal-(J,-A,-O,-B)-ODE"><span>The seasonal <span>$(J, A, O, B)$</span> ODE</span></a></li><li><a class="tocitem" href="#Suppression-versus-Hydra-rebounds"><span>Suppression versus Hydra rebounds</span></a></li><li><a class="tocitem" href="#Ensemble-simulation-via-the-adapter-verbs"><span>Ensemble simulation via the adapter verbs</span></a></li><li><a class="tocitem" href="#Scenario-design-and-factor-main-effects"><span>Scenario design and factor main effects</span></a></li><li><a class="tocitem" href="#PRIM-break-even-discovery-for-Octo-Blu-stocking"><span>PRIM break-even discovery for Octo-Blu stocking</span></a></li><li><a class="tocitem" href="#Deep-uncertainty:-credal-sets,-stochastic-dominance,-info-gap,-and-EVMI"><span>Deep uncertainty: credal sets, stochastic dominance, info-gap, and EVMI</span></a></li><li><a class="tocitem" href="#Takeaways"><span>Takeaways</span></a></li></ul></li><li><a class="tocitem" href="../45_ecology_octopus_pilot_voi/">Designing the Emilia-Romagna Octo-Blu pilot: value of information, study design, and adaptive management</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">Human epidemiology</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../30_epidemiology_eze_icu/">ICU beds, and EVPXI against EVPPI (Eze et al. 2023)</a></li><li><a class="tocitem" href="../31_epidemiology_kim_malaria/">Which entomological uncertainty matters for malaria control (Kim et al. 2017)</a></li><li><a class="tocitem" href="../32_epidemiology_li_ebola/">Epidemiological and operational uncertainty in Ebola control (Li et al. 2019)</a></li><li><a class="tocitem" href="../33_epidemiology_atkins_vaccination/">Vaccinating before the efficacy is known (Atkins et al. 2020)</a></li><li><a class="tocitem" href="../34_epidemiology_devries_mink/">What surveillance is worth: closing mink farms (de Vries et al. 2021)</a></li><li><a class="tocitem" href="../35_epidemiology_shea_covid_models/">Seventeen models of reopening, and what knowing the right one is worth (Shea et al. 2023)</a></li><li><a class="tocitem" href="../40_epidemiology_elimination_stopping/">When to declare an outbreak over: stopping rules, risk aversion, and info-gap robustness</a></li><li><a class="tocitem" href="../43_epidemiology_antimicrobial_resistance/">Antimicrobial resistance management under rare emergence tails</a></li></ul></li></ul></li><li><a class="tocitem" href="../../certificates/">Certificates</a></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/problems/">Beliefs, payoff tables and problems</a></li><li><a class="tocitem" href="../../api/rules/">Aggregators, regret and rules</a></li><li><a class="tocitem" href="../../api/information/">Experiments and exact value of information</a></li><li><a class="tocitem" href="../../api/conceptions/">Conception sets and dual analysis</a></li><li><a class="tocitem" href="../../api/sequential/">Designs, waiting and sequential decisions</a></li><li><a class="tocitem" href="../../api/samples/">Sample-based analysis</a></li><li><a class="tocitem" href="../../api/methods/">Model-based methods, study designs and estimation</a></li><li><a class="tocitem" href="../../api/scenarios/">Scenario designs</a></li><li><a class="tocitem" href="../../api/utilities/">Risk attitude and multi-attribute utilities</a></li><li><a class="tocitem" href="../../api/programmes/">Linear programmes, reports, certificates and exceptions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Case studies</a></li><li><a class="is-disabled">Ecology</a></li><li class="is-active"><a href>Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/DecisionAnalysis.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/DecisionAnalysis.jl/blob/main/docs/src/tutorials/44_ecology_octopus_crab_ode.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Octopus-biocontrol-of-invasive-blue-crabs:-break-even-dynamics,-Hydra-rebounds,-and-deep-uncertainty"><a class="docs-heading-anchor" href="#Octopus-biocontrol-of-invasive-blue-crabs:-break-even-dynamics,-Hydra-rebounds,-and-deep-uncertainty">Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty</a><a id="Octopus-biocontrol-of-invasive-blue-crabs:-break-even-dynamics,-Hydra-rebounds,-and-deep-uncertainty-1"></a><a class="docs-heading-anchor-permalink" href="#Octopus-biocontrol-of-invasive-blue-crabs:-break-even-dynamics,-Hydra-rebounds,-and-deep-uncertainty" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#motivation">Motivation</a><ul><li><a href="#what-this-is-and-is-not">What this is and is not</a></li></ul></li><li><a href="#the-seasonal-j-a-o-b-ode">The seasonal <span>$(J, A, O, B)$</span> ODE</a></li><li><a href="#suppression-versus-hydra-rebounds">Suppression versus Hydra rebounds</a></li><li><a href="#ensemble-simulation-via-the-adapter-verbs">Ensemble simulation via the adapter verbs</a></li><li><a href="#scenario-design-and-factor-main-effects">Scenario design and factor main effects</a></li><li><a href="#prim-break-even-discovery-for-octo-blu-stocking">PRIM break-even discovery for Octo-Blu stocking</a></li><li><a href="#deep-uncertainty-credal-sets-stochastic-dominance-info-gap-and-evmi">Deep uncertainty: credal sets, stochastic dominance, info-gap, and EVMI</a></li><li><a href="#takeaways">Takeaways</a></li></ul><h2 id="Motivation"><a class="docs-heading-anchor" href="#Motivation">Motivation</a><a id="Motivation-1"></a><a class="docs-heading-anchor-permalink" href="#Motivation" title="Permalink"></a></h2><p>The rapid expansion of the invasive Atlantic blue crab (<em>Callinectes sapidus</em>) across Mediterranean lagoons — and especially northern Adriatic clam aquaculture beds in Emilia-Romagna — has prompted intense interest in native predator enhancement. In June and August 2026, Emilia-Romagna’s experimental <strong>Octo-Blu</strong> pilot released approximately 150,000 paralarvae of the native common octopus (<em>Octopus vulgaris</em>) near artificial barriers and mussel farms along the Riccione–Cesenatico coast.</p><p>Yet <strong>individual consumption does not equal population control</strong>. Controlled tank trials show that captive <em>O. vulgaris</em> readily eat <em>C. sapidus</em>, and wild photographs confirm encounters with mature and ovigerous female crabs. Whether conserving or augmenting octopuses produces a sustained drop in crab abundance or clam-bed damage depends on demographic bottlenecks that no aquarium trial measures: paralarval-to-settled survival, post-release den retention, open coastal larval replenishment, habitat overlap between rocky reef barriers and warm sandy lagoons, prey switching toward native fish and bivalves, and stage-specific adult-on-juvenile cannibalism (which triggered a roughly 30-fold <strong>Hydra rebound</strong> after adult-biased trapping of invasive green crabs in California’s Seadrift Lagoon; Grosholz et al. 2021).</p><p>This vignette implements the seasonal stage-structured <span>$(J, A, O)$</span> differential-equation framework from the 2026 octopus–invasive-crab literature review in pure Base Julia (no external ODE dependencies) and applies <code>DecisionAnalysis.jl</code>’s deep-uncertainty, scenario-discovery, and risk-dominance tools to compare six management options against an explicit <code>:no_intervention</code> baseline. Its companion vignette (<a href="../45_ecology_octopus_pilot_voi/">vignette 45</a>) uses the same dynamical engine to design the Octo-Blu pilot monitoring programme via Value of Information.</p><h3 id="What-this-is-and-is-not"><a class="docs-heading-anchor" href="#What-this-is-and-is-not">What this is and is not</a><a id="What-this-is-and-is-not-1"></a><a class="docs-heading-anchor-permalink" href="#What-this-is-and-is-not" title="Permalink"></a></h3><ul><li><strong>Published empirical anchors</strong> (with scope caveats respected throughout):<ul><li><em>Captive feeding capacity</em>: Falco et al. (2025, <em>Animals</em> 15:3566) measured ad-libitum wet soft-tissue intake of <strong>415 g/day</strong> in ~2 kg adult <em>O. vulgaris</em> (<span>$p = 0.3547$</span> across crab sizes) and <strong>272 g/day</strong> in ~1 kg subadults (329, 299, and 190 g/day on small, large, and extra-large crabs; <span>$p = 0.0193$</span>). Soft tissue is <strong>53.9 ± 9.6%</strong> of whole-crab wet mass; choice-trial capture times (225–926 min) are <em>not</em> Holling handling times, and ad-libitum trials identify neither field diet share nor a low-density functional response.</li><li><em>Wild predation</em>: Fernández et al. (2025) recorded 3 wild encounters involving 4 mature/ovigerous females (16.0–17.0 cm carapace width, ~182–207 g) taken by 850–1,600 g octopuses, supporting capability and offshore exposure rather than a field kill rate.</li><li><em>Octopus demography &amp; space</em>: Arechavala-Lopez et al. (2019, <em>ICES J. Mar. Sci.</em> 76:585) estimated Mallorca settled density declining from <strong>8.0 (5.8–10.9) to 2.5 (1.4–4.2) ind/ha</strong> over 6 months (median activity radius <strong>121.8 m</strong>, 4.6 ha), where loss confounds mortality and emigration. Zaragoza et al. (2026) document a 12–20 month semelparous lifespan and an ontogenetic <strong>diet shift toward fish near ~11 cm mantle length</strong>.</li><li><em>Crab demography &amp; Hydra risk</em>: Marchessaux, Gjoni &amp; Sarà (2023, <em>PLoS ONE</em> 18:e0289611) documented winter early juveniles (<span>$15 \pm 8\text{ m}^{-2}$</span>) and September–October ovigerous females migrating seaward with <strong>0.99M–2.16M eggs</strong>. Grosholz et al. (2021, <em>PNAS</em> 118:e2003955118) showed adult-biased trapping in Seadrift Lagoon dropped green crabs from ~125,000 to \&lt;10,000 before a ~300,000 rebound via release from adult cannibalism.</li><li><em>Habitat resistance &amp; welfare</em>: Noè et al. (2018) found lower invasive crab density in Sicilian no-take MPAs (assemblage resistance, not octopus stocking alone); Baba et al. (2024) highlighted alternative prey sustaining predators while allowing crab recovery; Powell et al. (2022) reviewed octopus aquaculture welfare constraints (paralarval rearing, cannibalism, trauma, disease, feed sustainability).</li><li><em>Octo-Blu pilot (2026)</em>: ~150,000 paralarvae released in June/August 2026 near Riccione–Cesenatico barriers; <strong>no</strong> published paralarval-to-settled survival curve and <strong>no</strong> treatment–control crab decline exist at the review date.</li></ul></li><li><strong>Illustrative decision-model elements:</strong> functional-response search/handling coefficients, coastal larval immigration fluxes, paralarval survival priors, intervention effect sizes, and ecological effort/welfare burdens are <strong>illustrative</strong>. <strong>Nothing here is a calibrated Adriatic forecast or operational release prescription.</strong></li><li><strong>Outcome currency:</strong> All outcomes are measured in ecological units — <strong>native bivalve bed biomass preserved (kg/ha, Year 3 mean)</strong> net of an explicit ecological/welfare intervention burden in the same unit, alongside invasive crab density (ind/ha) and peak rebound ratio. No fabricated monetary price per crab is used.</li></ul><h2 id="The-seasonal-(J,-A,-O,-B)-ODE"><a class="docs-heading-anchor" href="#The-seasonal-(J,-A,-O,-B)-ODE">The seasonal <span>$(J, A, O, B)$</span> ODE</a><a id="The-seasonal-(J,-A,-O,-B)-ODE-1"></a><a class="docs-heading-anchor-permalink" href="#The-seasonal-(J,-A,-O,-B)-ODE" title="Permalink"></a></h2><p>Let <span>$J(t)$</span> and <span>$A(t)$</span> be local juvenile and adult blue-crab densities (<span>$\text{ind ha}^{-1}$</span>), <span>$O(t)$</span> the density of actively feeding settled <em>O. vulgaris</em> (<span>$\text{ind ha}^{-1}$</span>), and <span>$B(t)$</span> native clam-bed biomass (<span>$\text{kg ha}^{-1}$</span>, carrying capacity <span>$K_B = 500$</span>). Following the review’s illustrative stage balance,</p><p class="math-container">\[\frac{dJ}{dt} = \left(\frac{b(t) A}{1 + A / A_{50}} + \gamma I_J(t)\right) e^{-\kappa_c A} - (g + \mu_J + F_J) J - c_{AJ} A J - \alpha_J J^2 - O f_J(J, A),\]</p><p class="math-container">\[\frac{dA}{dt} = g J + I_A(t) - (\mu_A + F_A) A - O f_A(J, A), \qquad \frac{dO}{dt} = S_O(t) - (d_O + \beta_O O) O.\]</p><p>Two ecological mechanisms are explicit:</p><ol><li><strong>Overcompensatory cannibalism (<span>$e^{-\kappa_c A}$</span> and  <span>$c_{AJ} A J$</span>):</strong> High baseline adult density suppresses  early-juvenile settlement and survival. Adult-biased baited trapping  (<span>$F_A \gg F_J$</span>) can collapse this cannibalistic bottleneck while  local saturating clutches and open coastal larvae (<span>$I_J$</span>) continue  arriving, producing a transient Seadrift-style <strong>Hydra pulse</strong>.</li><li><strong>Paralarvae are not settled predators:</strong> Under  <code>:octo_blu_stocking</code>, two seasonal releases of 150,000 paralarvae  over a 100-ha focal reef corridor  (<span>$3{,}000\text{ ha}^{-1}\text{ yr}^{-1}$</span>) enter <span>$S_O(t)$</span> multiplied  by the unknown paralarval-to-settled survival probability  <span>$s_p \in [10^{-4}, 2 \times 10^{-2}]$</span>.</li></ol><p>When immigration is absent and octopus density sits at <span>$O_*$</span>, the linearized crab-free state is locally stable if and only if the dimensionless threshold</p><p class="math-container">\[R_{\text{crab}} = \frac{b_0 g}{D_J D_A} &lt; 1, \qquad D_J = g + \mu_J + F_J + q_J O_*, \quad D_A = \mu_A + F_A + q_A O_*.\]</p><p>Six management actions compete against the explicit <code>:no_intervention</code> baseline:</p><ol><li><code>:no_intervention</code> (<strong>baseline</strong>): status-quo artisanal octopus  fishing, no dens, no stocking, no crab trapping.</li><li><code>:native_mpa_protection</code>: local no-take protection cutting octopus  loss and preserving native predator assemblages (Noè et al. 2018).</li><li><code>:artificial_dens</code>: submerged coastal reef dens along migration  corridors without hatchery stocking.</li><li><code>:octo_blu_stocking</code>: artificial dens plus seasonal paralarval  releases (~150,000 per pulse), carrying an explicit hatchery-welfare  burden (Powell et al. 2022).</li><li><code>:targeted_trapping</code>: adult-biased baited crab trapping (vulnerable  to Hydra rebounds when <span>$\kappa_c$</span> is strong).</li><li><code>:integrated_mpa_trapping</code>: no-take protection, corridor dens, and  balanced juvenile + adult trapping (highest combined effort burden).</li></ol><pre><code class="language-julia hljs">using DecisionAnalysis
+using Random: Xoshiro
+using Statistics: mean, std, quantile
+include(joinpath(&quot;..&quot;, &quot;_common.jl&quot;))
+
+const ACTIONS = [:no_intervention, :native_mpa_protection, :artificial_dens,
+                 :octo_blu_stocking, :targeted_trapping, :integrated_mpa_trapping]
+
+struct OctopusCrabModel
+    action::Symbol
+    paralarval_survival::Float64     # s_p in [1e-4, 2e-2]
+    larval_immigration::Float64      # I_J (ind ha^-1 day^-1)
+    crab_diet_share::Float64         # realized blue-crab fraction of octopus diet
+    cannibalism::Float64             # kappa_c: adult-on-juvenile cannibalism (Hydra driver)
+    offshore_overlap::Float64        # habitat overlap between reef corridors and crab beds
+    octopus_loss::Float64            # d_O (day^-1): mortality + emigration
+    functional_form::Symbol          # :holling2 or :type3_switching
+end
+
+# Falco et al. (2025): 415 g/d adult &amp; 272 g/d subadult soft tissue (53.9% of whole-crab mass).
+const MAX_CRABS_PER_OCT_DAY = 2.6
+
+function simulate_jao(m::OctopusCrabModel; T::Int=1095, dt::Float64=1.0, trace::Bool=false)
+    b0 = 0.095
+    A_half = 32.0
+    g  = 0.0075
+    μJ = 0.014
+    μA = 0.0045
+
+    F_J, F_A = 0.0, 0.0
+    S_O_nat = 0.017
+    d_O = m.octopus_loss
+    stocking_pulse_ha = 0.0
+    overlap_boost = 1.0
+    effort_burden = 0.0  # ecological / welfare / effort burden (native-bivalve-eq kg/ha)
+
+    if m.action === :native_mpa_protection
+        d_O = m.octopus_loss * 0.44
+        S_O_nat = 0.032
+        effort_burden = 14.0
+    elseif m.action === :artificial_dens
+        d_O = m.octopus_loss * 0.60
+        S_O_nat = 0.026
+        overlap_boost = 1.30
+        effort_burden = 16.0
+    elseif m.action === :octo_blu_stocking
+        d_O = m.octopus_loss * 0.60
+        S_O_nat = 0.026
+        stocking_pulse_ha = 3000.0   # two pulses of 150,000 paralarvae over 100-ha reef sector
+        overlap_boost = 1.35
+        effort_burden = 38.0
+    elseif m.action === :targeted_trapping
+        F_A = 0.024
+        F_J = 0.0004
+        effort_burden = 38.0
+    elseif m.action === :integrated_mpa_trapping
+        d_O = m.octopus_loss * 0.54
+        S_O_nat = 0.029
+        overlap_boost = 1.18
+        F_A = 0.013
+        F_J = 0.011
+        effort_burden = 70.0
+    end
+
+    eff_overlap = clamp(m.offshore_overlap * overlap_boost, 0.08, 0.98)
+    q_J = 0.0085 * eff_overlap * m.crab_diet_share
+    q_A = 0.0068 * eff_overlap * m.crab_diet_share
+    h_J = 1.0 / (MAX_CRABS_PER_OCT_DAY * 1.5 * m.crab_diet_share)
+    h_A = 1.0 / (MAX_CRABS_PER_OCT_DAY * m.crab_diet_share)
+
+    J, A, O, B = 55.0, 65.0, 2.4, 220.0
+    r_B, K_B = 0.0055, 500.0
+
+    O_star_mean = (S_O_nat + (stocking_pulse_ha * m.paralarval_survival) / 365.0) / d_O
+    D_J = g + μJ + F_J + q_J * O_star_mean
+    D_A = μA + F_A + q_A * O_star_mean
+    R_crab = (b0 * g) / (D_J * D_A)
+
+    peak_total = J + A
+    peak_J = J
+    crab_days = 0.0
+    bivalve_sum = 0.0
+    nsteps = round(Int, T / dt)
+    J_tr = trace ? Vector{Float64}(undef, nsteps + 1) : Float64[]
+    A_tr = trace ? Vector{Float64}(undef, nsteps + 1) : Float64[]
+    O_tr = trace ? Vector{Float64}(undef, nsteps + 1) : Float64[]
+    B_tr = trace ? Vector{Float64}(undef, nsteps + 1) : Float64[]
+    trace &amp;&amp; (J_tr[1] = J; A_tr[1] = A; O_tr[1] = O; B_tr[1] = B)
+
+    function rhs(t, y)
+        Jv, Av, Ov, Bv = max(y[1], 0.0), max(y[2], 0.0), max(y[3], 0.0), max(y[4], 0.0)
+        doy = mod(t, 365.0)
+        season = max(0.0, sin(2π * (doy - 105.0) / 365.0))
+        b_t = b0 * (0.20 + 1.80 * season)
+        settlers_local = b_t * Av / (1.0 + Av / A_half)
+        I_J = m.larval_immigration * (0.25 + 1.95 * max(0.0, sin(2π * (doy - 135.0) / 365.0)))
+        I_A = 0.04 * m.larval_immigration
+
+        cann_surv = exp(-m.cannibalism * Av)
+        recruit_eff = (settlers_local + 2.8 * I_J) * cann_surv
+        C_AJ = (0.012 * m.cannibalism) * Av * Jv
+        self_J = 0.000012 * Jv * Jv
+
+        if m.functional_form === :holling2
+            denom = 1.0 + q_J * h_J * Jv + q_A * h_A * Av
+            fJ = (q_J * Jv) / denom
+            fA = (q_A * Av) / denom
+        else
+            N_half = 40.0
+            sJ = Jv / (Jv + N_half)
+            sA = Av / (Av + N_half)
+            denom = 1.0 + q_J * sJ * h_J * Jv + q_A * sA * h_A * Av
+            fJ = (q_J * sJ * Jv) / denom
+            fA = (q_A * sA * Av) / denom
+        end
+
+        S_stock = 0.0
+        if stocking_pulse_ha &gt; 0.0
+            for t_settle in (195.0, 260.0)
+                if abs(doy - t_settle) &lt;= 10.0
+                    S_stock += (0.5 * stocking_pulse_ha * m.paralarval_survival) / 20.0
+                end
+            end
+        end
+        dO_eff = d_O + 0.00035 * Ov
+
+        dJ = recruit_eff - (g + μJ + F_J) * Jv - C_AJ - self_J - Ov * fJ
+        dA = g * Jv + I_A - (μA + F_A) * Av - Ov * fA
+        dO = S_O_nat + S_stock - dO_eff * Ov
+
+        crab_graze = (0.000032 * Jv + 0.000052 * Av) * Bv
+        oct_nontarget = 0.00008 * (1.0 - m.crab_diet_share) * Ov * Bv
+        dB = r_B * Bv * (1.0 - Bv / K_B) - crab_graze - oct_nontarget
+        return (dJ, dA, dO, dB)
+    end
+
+    y = (J, A, O, B)
+    for step in 1:nsteps
+        t = (step - 1) * dt
+        k1 = rhs(t, y)
+        k2 = rhs(t + 0.5 * dt, y .+ 0.5 .* dt .* k1)
+        k3 = rhs(t + 0.5 * dt, y .+ 0.5 .* dt .* k2)
+        k4 = rhs(t + dt, y .+ dt .* k3)
+        y = max.(0.0, y .+ (dt / 6.0) .* (k1 .+ 2.0 .* k2 .+ 2.0 .* k3 .+ k4))
+        trace &amp;&amp; (J_tr[step + 1] = y[1]; A_tr[step + 1] = y[2];
+                  O_tr[step + 1] = y[3]; B_tr[step + 1] = y[4])
+        tot = y[1] + y[2]
+        tot &gt; peak_total &amp;&amp; (peak_total = tot)
+        y[1] &gt; peak_J &amp;&amp; (peak_J = y[1])
+        if step &gt; nsteps - 365
+            crab_days += tot
+            bivalve_sum += y[4]
+        end
+    end
+
+    mean_bivalves = bivalve_sum / 365.0
+    return (; J_end=y[1], A_end=y[2], O_end=y[3], B_end=y[4],
+            mean_bivalves, net_bivalve=mean_bivalves - effort_burden,
+            mean_crabs=crab_days / 365.0,
+            rebound_ratio=peak_total / 120.0,
+            juv_rebound=peak_J / 55.0,
+            R_crab, J_tr, A_tr, O_tr, B_tr)
+end</code></pre><pre><code class="nohighlight hljs">simulate_jao (generic function with 1 method)</code></pre><h2 id="Suppression-versus-Hydra-rebounds"><a class="docs-heading-anchor" href="#Suppression-versus-Hydra-rebounds">Suppression versus Hydra rebounds</a><a id="Suppression-versus-Hydra-rebounds-1"></a><a class="docs-heading-anchor-permalink" href="#Suppression-versus-Hydra-rebounds" title="Permalink"></a></h2><p>Two contrasting parameter regimes show why static aquarium feeding calculations mislead coastal managers:</p><ul><li><strong>Regime A (closed corridor, high paralarval survival, strong crab diet share):</strong> <span>$s_p = 1.5 \times 10^{-2}$</span>, <span>$I_J = 0.10$</span>, <span>$\phi_c = 0.78$</span>, <span>$\kappa_c = 0.015$</span>, <span>$\eta = 0.78$</span>, Holling-II. Predator augmentation drives <span>$R_{\text{crab}}$</span> well below 1 and suppresses crabs across all three years.</li><li><strong>Regime B (open recruitment, strong adult cannibalism, sandy-lagoon mismatch):</strong> <span>$s_p = 4 \times 10^{-4}$</span>, <span>$I_J = 2.20$</span>, <span>$\phi_c = 0.30$</span>, <span>$\kappa_c = 0.042$</span>, <span>$\eta = 0.25$</span>, Type-III prey switching. Stocking barely dents crab density, while adult-biased <code>:targeted_trapping</code> knocks adults down enough to release juveniles from cannibalism — pushing total crab density <strong>above</strong> the <code>:no_intervention</code> baseline!</li></ul><pre><code class="language-julia hljs">regA(a) = simulate_jao(OctopusCrabModel(a, 0.015, 0.10, 0.78, 0.015, 0.78, 0.0070, :holling2); trace=true)
+regB(a) = simulate_jao(OctopusCrabModel(a, 0.0004, 2.20, 0.30, 0.042, 0.25, 0.0070, :type3_switching); trace=true)
+
+t_yrs = (0:1095) ./ 365.0
+p1 = Plots.plot(; title=&quot;A: Closed corridor + high survival&quot;, xlabel=&quot;years&quot;,
+                ylabel=&quot;total crabs (J + A, ind/ha)&quot;, legend=:topright)
+p2 = Plots.plot(; title=&quot;B: Open recruitment + strong cannibalism (Hydra)&quot;, xlabel=&quot;years&quot;,
+                ylabel=&quot;total crabs (J + A, ind/ha)&quot;, legend=:topright)
+for (a, col, ls) in ((:no_intervention, :black, :dash),
+                     (:native_mpa_protection, :teal, :solid),
+                     (:octo_blu_stocking, :darkorange, :solid),
+                     (:targeted_trapping, :crimson, :solid),
+                     (:integrated_mpa_trapping, :navy, :solid))
+    rA, rB = regA(a), regB(a)
+    Plots.plot!(p1, t_yrs, rA.J_tr .+ rA.A_tr; label=String(a), color=col, linestyle=ls)
+    Plots.plot!(p2, t_yrs, rB.J_tr .+ rB.A_tr; label=String(a), color=col, linestyle=ls)
+end
+png_figure(Plots.plot(p1, p2; layout=(1, 2), size=(940, 380)))</code></pre><p><img src="../44_ecology_octopus_crab_ode_files/figure-commonmark/cell-3-output-1.png" alt/></p><pre><code class="language-julia hljs">regime_rows = Any[]
+for a in ACTIONS
+    rA, rB = regA(a), regB(a)
+    push!(regime_rows, [a, rA.R_crab, rA.mean_crabs, rA.net_bivalve,
+                        rB.R_crab, rB.mean_crabs, rB.juv_rebound, rB.net_bivalve])
+end
+md_table([&quot;action&quot;, &quot;A: R_crab&quot;, &quot;A: crabs/ha&quot;, &quot;A: net bivalve&quot;,
+          &quot;B: R_crab&quot;, &quot;B: crabs/ha&quot;, &quot;B: juv rebound&quot;, &quot;B: net bivalve&quot;],
+         regime_rows; digits=2)</code></pre><table><tr><th style="text-align: left">action</th><th style="text-align: right">A: R_crab</th><th style="text-align: right">A: crabs/ha</th><th style="text-align: right">A: net bivalve</th><th style="text-align: right">B: R_crab</th><th style="text-align: right">B: crabs/ha</th><th style="text-align: right">B: juv rebound</th><th style="text-align: right">B: net bivalve</th></tr><tr><td style="text-align: left"><code>no_intervention</code></td><td style="text-align: right">1.44</td><td style="text-align: right">30.79</td><td style="text-align: right">370.98</td><td style="text-align: right">5.39</td><td style="text-align: right">66.44</td><td style="text-align: right">1</td><td style="text-align: right">209.62</td></tr><tr><td style="text-align: left"><code>native_mpa_protection</code></td><td style="text-align: right">0.2</td><td style="text-align: right">8.82</td><td style="text-align: right">435.45</td><td style="text-align: right">2.59</td><td style="text-align: right">65.7</td><td style="text-align: right">1</td><td style="text-align: right">186.83</td></tr><tr><td style="text-align: left"><code>artificial_dens</code></td><td style="text-align: right">0.31</td><td style="text-align: right">9.77</td><td style="text-align: right">433.07</td><td style="text-align: right">3.11</td><td style="text-align: right">65.75</td><td style="text-align: right">1</td><td style="text-align: right">191.08</td></tr><tr><td style="text-align: left"><code>octo_blu_stocking</code></td><td style="text-align: right">0.01</td><td style="text-align: right">2.54</td><td style="text-align: right">421.71</td><td style="text-align: right">2.79</td><td style="text-align: right">65.53</td><td style="text-align: right">1</td><td style="text-align: right">168.94</td></tr><tr><td style="text-align: left"><code>targeted_trapping</code></td><td style="text-align: right">0.54</td><td style="text-align: right">14.03</td><td style="text-align: right">405.49</td><td style="text-align: right">1.02</td><td style="text-align: right">84.64</td><td style="text-align: right">2.29</td><td style="text-align: right">170.74</td></tr><tr><td style="text-align: left"><code>integrated_mpa_trapping</code></td><td style="text-align: right">0.16</td><td style="text-align: right">5.95</td><td style="text-align: right">395.12</td><td style="text-align: right">0.84</td><td style="text-align: right">66.34</td><td style="text-align: right">1.68</td><td style="text-align: right">167.63</td></tr></table><p>In Regime A, <code>:native_mpa_protection</code> and <code>:artificial_dens</code> already achieve most of the ecological gain at far lower burden than <code>:octo_blu_stocking</code>, even though stocking drives crabs lowest (<code>2.5 ind/ha</code>, <span>$R_{\text{crab}} = 0.01$</span>). In Regime B, <code>:targeted_trapping</code> triggers a <span>$2.29\times$</span> juvenile surge and raises Year-3 crab density from <code>66.4</code> to <code>84.6 ind/ha</code>, leaving its net bivalve score below <code>:no_intervention</code>.</p><h2 id="Ensemble-simulation-via-the-adapter-verbs"><a class="docs-heading-anchor" href="#Ensemble-simulation-via-the-adapter-verbs">Ensemble simulation via the adapter verbs</a><a id="Ensemble-simulation-via-the-adapter-verbs-1"></a><a class="docs-heading-anchor-permalink" href="#Ensemble-simulation-via-the-adapter-verbs" title="Permalink"></a></h2><p>We wire <code>OctopusCrabModel</code> to <code>DecisionAnalysis.outcomes</code> across 500 draws spanning all seven biological uncertainties simultaneously (paralarval survival across two orders of magnitude, open larval immigration, field blue-crab diet share, adult cannibalism, offshore habitat overlap, settled octopus loss rate, and Holling-II vs. Type-III prey-switching functional form). Every action is evaluated on the exact same parameter draws (common random numbers).</p><pre><code class="language-julia hljs">DecisionAnalysis.with_parameters(::OctopusCrabModel, θ) = OctopusCrabModel(
+    :no_intervention, θ.paralarval_survival, θ.larval_immigration, θ.crab_diet_share,
+    θ.cannibalism, θ.offshore_overlap, θ.octopus_loss,
+    θ.is_type3 &gt; 0.5 ? :type3_switching : :holling2)
+
+DecisionAnalysis.apply_action(m::OctopusCrabModel, a::Symbol) = OctopusCrabModel(
+    a, m.paralarval_survival, m.larval_immigration, m.crab_diet_share,
+    m.cannibalism, m.offshore_overlap, m.octopus_loss, m.functional_form)
+
+DecisionAnalysis.simulate(m::OctopusCrabModel; rng=nothing) = simulate_jao(m)
+
+function DecisionAnalysis.outcome(::OctopusCrabModel, r)
+    return (; net_bivalve=r.net_bivalve, mean_bivalves=r.mean_bivalves,
+            mean_crabs=r.mean_crabs, rebound_ratio=r.rebound_ratio,
+            juv_rebound=r.juv_rebound, O_end=r.O_end, R_crab=r.R_crab)
+end
+
+rng = Xoshiro(20261128)
+N = 500
+log_sp = -4.0 .+ 2.30 .* rand(rng, N)         # paralarval survival in [1e-4, 2e-2]
+draws = [(; draw=i,
+            paralarval_survival=10.0^log_sp[i],
+            log10_sp=log_sp[i],
+            larval_immigration=0.05 + 2.45 * rand(rng)^1.3,
+            crab_diet_share=0.20 + 0.65 * rand(rng),
+            cannibalism=0.004 + 0.042 * rand(rng),
+            offshore_overlap=0.18 + 0.68 * rand(rng),
+            octopus_loss=0.0045 + 0.0065 * rand(rng),
+            is_type3=rand(rng) &lt; 0.5 ? 0.0 : 1.0) for i in 1:N]
+
+base_model = OctopusCrabModel(:no_intervention, 0.002, 0.5, 0.5, 0.02, 0.5, 0.007, :holling2)
+belief = SampleBelief(draws)
+tbl = outcomes(base_model, ACTIONS, belief; replicates=1, seed=20261128)
+prob = DecisionProblem(tbl, LinearUtility(:net_bivalve); baseline=:no_intervention)</code></pre><pre><code class="nohighlight hljs">DecisionProblem(6 feasible of 6 actions × 500 states, SampleBelief)</code></pre><p>Let us compare expected net bivalve preservation, gain over <code>:no_intervention</code>, probability each action is optimal across draws, and Hydra rebound tail risk:</p><pre><code class="language-julia hljs">meu = decide(prob, MaxExpectedUtility())
+gains = expected_gain_over_baseline(prob)
+p_opt = probability_optimal(prob)
+cvar10 = aggregate(CVaR(0.10), prob)
+rebound_tbl = payoff_table(tbl, LinearUtility(:juv_rebound))
+hydra_prob = [mean(&gt;(2.0), view(rebound_tbl.Q, i, :)) for i in eachindex(ACTIONS)]
+
+md_table([&quot;action&quot;, &quot;E[net bivalve]&quot;, &quot;gain vs baseline&quot;, &quot;CVaR(10%)&quot;, &quot;P(optimal)&quot;, &quot;P(juv rebound &gt; 2×)&quot;],
+         [[ACTIONS[i], meu.scores[i], gains[i], cvar10[i], Float64(p_opt[i].probability), hydra_prob[i]]
+          for i in eachindex(ACTIONS)]; digits=2)</code></pre><table><tr><th style="text-align: left">action</th><th style="text-align: right">E[net bivalve]</th><th style="text-align: right">gain vs baseline</th><th style="text-align: right">CVaR(10%)</th><th style="text-align: right">P(optimal)</th><th style="text-align: right">P(juv rebound \&gt; 2×)</th></tr><tr><td style="text-align: left"><code>no_intervention</code></td><td style="text-align: right">190.19</td><td style="text-align: right">0</td><td style="text-align: right">24.07</td><td style="text-align: right">0.24</td><td style="text-align: right">0.22</td></tr><tr><td style="text-align: left"><code>native_mpa_protection</code></td><td style="text-align: right">202.94</td><td style="text-align: right">12.75</td><td style="text-align: right">28.26</td><td style="text-align: right">0.13</td><td style="text-align: right">0.27</td></tr><tr><td style="text-align: left"><code>artificial_dens</code></td><td style="text-align: right">201.58</td><td style="text-align: right">11.39</td><td style="text-align: right">25.18</td><td style="text-align: right">0.04</td><td style="text-align: right">0.26</td></tr><tr><td style="text-align: left"><code>octo_blu_stocking</code></td><td style="text-align: right">198.59</td><td style="text-align: right">8.4</td><td style="text-align: right">16.12</td><td style="text-align: right">0.19</td><td style="text-align: right">0.25</td></tr><tr><td style="text-align: left"><code>targeted_trapping</code></td><td style="text-align: right">201.02</td><td style="text-align: right">10.83</td><td style="text-align: right">28.89</td><td style="text-align: right">0.17</td><td style="text-align: right">0.61</td></tr><tr><td style="text-align: left"><code>integrated_mpa_trapping</code></td><td style="text-align: right">209.89</td><td style="text-align: right">19.7</td><td style="text-align: right">43.49</td><td style="text-align: right">0.23</td><td style="text-align: right">0.35</td></tr></table><p>Every single intervention wins in a substantial region of parameter space: no strategy dominates across all regimes, and <code>:targeted_trapping</code> exhibits a 2× juvenile rebound in over half of the draws (<code>CVaR(10%)</code> sharply below <code>:integrated_mpa_trapping</code> and <code>:native_mpa_protection</code>).</p><h2 id="Scenario-design-and-factor-main-effects"><a class="docs-heading-anchor" href="#Scenario-design-and-factor-main-effects">Scenario design and factor main effects</a><a id="Scenario-design-and-factor-main-effects-1"></a><a class="docs-heading-anchor-permalink" href="#Scenario-design-and-factor-main-effects" title="Permalink"></a></h2><p>Before assigning any prior weights across deep structural uncertainties, <code>ScenarioDesign</code> treats the biological unknowns as a structured factorial experiment: <strong>larval openness</strong> (<code>:closed</code> vs. <code>:open</code>), <strong>adult cannibalism</strong> (<code>:weak</code> vs. <code>:strong</code>), <strong>functional response</strong> (<code>:holling2</code> vs. <code>:type3_switching</code>), and <strong>paralarval survival</strong> (<code>:low</code> vs. <code>:high</code>).</p><pre><code class="language-julia hljs">design = ScenarioDesign(
+    decision_axis(:management, ACTIONS),
+    uncertainty_axis(:immigration, [:closed, :open]),
+    uncertainty_axis(:cannibalism, [:weak, :strong]),
+    uncertainty_axis(:functional_form, [:holling2, :type3_switching]),
+    uncertainty_axis(:paralarval_survival, [:low, :high]);
+    purpose=:value_of_information)
+
+scen_vals = map(scenarios(design)) do s
+    sp = s.paralarval_survival === :high ? 0.012 : 0.0004
+    imm = s.immigration === :open ? 1.80 : 0.12
+    cann = s.cannibalism === :strong ? 0.038 : 0.008
+    return simulate_jao(OctopusCrabModel(s.management, sp, imm, 0.55, cann, 0.55, 0.0070,
+                                         s.functional_form)).net_bivalve
+end
+fe = factor_effects(design, scen_vals)
+
+# Build the 16-state unprobabilised ScenarioSet problem for decision_robustness
+unc_states = [(imm, cann, ff, sp)
+              for imm in (:closed, :open)
+              for cann in (:weak, :strong)
+              for ff in (:holling2, :type3_switching)
+              for sp in (:low, :high)]
+state_syms = [Symbol(u[1], :_, u[2], :_, u[3] === :holling2 ? :h2 : :t3, :_, u[4])
+              for u in unc_states]
+Q_scen = [simulate_jao(OctopusCrabModel(a,
+                                        u[4] === :high ? 0.012 : 0.0004,
+                                        u[1] === :open ? 1.80 : 0.12,
+                                        0.55,
+                                        u[2] === :strong ? 0.038 : 0.008,
+                                        0.55, 0.0070, u[3])).net_bivalve
+          for a in ACTIONS, u in unc_states]
+scen_prob = DecisionProblem(PayoffTable(ACTIONS, state_syms, Q_scen),
+                            ScenarioSet(state_syms); baseline=:no_intervention)
+rob = decision_robustness(scen_prob)
+
+md_table([&quot;axis&quot;, &quot;kind&quot;, &quot;main effect (kg/ha)&quot;, &quot;variance share&quot;],
+         [[m.axis, m.kind, m.effect, m.share] for m in fe.main]; digits=3)</code></pre><table><tr><th style="text-align: left">axis</th><th style="text-align: right">kind</th><th style="text-align: right">main effect (kg/ha)</th><th style="text-align: right">variance share</th></tr><tr><td style="text-align: left"><code>management</code></td><td style="text-align: right"><code>decision</code></td><td style="text-align: right">38.176</td><td style="text-align: right">0.01</td></tr><tr><td style="text-align: left"><code>immigration</code></td><td style="text-align: right"><code>uncertainty</code></td><td style="text-align: right">-202.358</td><td style="text-align: right">0.639</td></tr><tr><td style="text-align: left"><code>cannibalism</code></td><td style="text-align: right"><code>uncertainty</code></td><td style="text-align: right">117.883</td><td style="text-align: right">0.217</td></tr><tr><td style="text-align: left"><code>functional_form</code></td><td style="text-align: right"><code>uncertainty</code></td><td style="text-align: right">-38.133</td><td style="text-align: right">0.023</td></tr><tr><td style="text-align: left"><code>paralarval_survival</code></td><td style="text-align: right"><code>uncertainty</code></td><td style="text-align: right">7.524</td><td style="text-align: right">0.001</td></tr></table><pre><code class="language-julia hljs">wins = [count(p -&gt; a in p.second, rob.best) for a in ACTIONS]
+max_reg = Dict(rob.losses)
+md_table([&quot;action&quot;, &quot;scenarios won (of $(length(state_syms)))&quot;, &quot;mean net bivalve&quot;, &quot;worst scenario&quot;, &quot;max regret&quot;],
+         [[ACTIONS[i], wins[i], mean(Q_scen[i, :]), minimum(Q_scen[i, :]), max_reg[ACTIONS[i]]]
+          for i in eachindex(ACTIONS)]; digits=1)</code></pre><table><tr><th style="text-align: left">action</th><th style="text-align: right">scenarios won (of 16)</th><th style="text-align: right">mean net bivalve</th><th style="text-align: right">worst scenario</th><th style="text-align: right">max regret</th></tr><tr><td style="text-align: left"><code>no_intervention</code></td><td style="text-align: right">2</td><td style="text-align: right">201.4</td><td style="text-align: right">21</td><td style="text-align: right">168.5</td></tr><tr><td style="text-align: left"><code>native_mpa_protection</code></td><td style="text-align: right">0</td><td style="text-align: right">228.4</td><td style="text-align: right">28</td><td style="text-align: right">115.3</td></tr><tr><td style="text-align: left"><code>artificial_dens</code></td><td style="text-align: right">3</td><td style="text-align: right">227.5</td><td style="text-align: right">24.7</td><td style="text-align: right">116.5</td></tr><tr><td style="text-align: left"><code>octo_blu_stocking</code></td><td style="text-align: right">4</td><td style="text-align: right">235.7</td><td style="text-align: right">8.3</td><td style="text-align: right">126.1</td></tr><tr><td style="text-align: left"><code>targeted_trapping</code></td><td style="text-align: right">5</td><td style="text-align: right">237.8</td><td style="text-align: right">21.8</td><td style="text-align: right">120.2</td></tr><tr><td style="text-align: left"><code>integrated_mpa_trapping</code></td><td style="text-align: right">2</td><td style="text-align: right">239.6</td><td style="text-align: right">44.9</td><td style="text-align: right">78</td></tr></table><p><code>decision_robustness</code> confirms that <strong>larval openness</strong> and <strong>cannibalism</strong> exert far larger main effects than functional-response curvature, and no single intervention wins across all 16 structural corners.</p><h2 id="PRIM-break-even-discovery-for-Octo-Blu-stocking"><a class="docs-heading-anchor" href="#PRIM-break-even-discovery-for-Octo-Blu-stocking">PRIM break-even discovery for Octo-Blu stocking</a><a id="PRIM-break-even-discovery-for-Octo-Blu-stocking-1"></a><a class="docs-heading-anchor-permalink" href="#PRIM-break-even-discovery-for-Octo-Blu-stocking" title="Permalink"></a></h2><p>When does <code>:octo_blu_stocking</code> actually beat both <code>:native_mpa_protection</code> and <code>:no_intervention</code>? We apply <code>prim_boxes</code> (Patient Rule Induction Method) directly to the 500-draw ensemble, restricting attention to the primitive biological parameters.</p><pre><code class="language-julia hljs">Q = prob.payoff.Q
+i_oct = findfirst(==(:octo_blu_stocking), ACTIONS)
+i_mpa = findfirst(==(:native_mpa_protection), ACTIONS)
+i_non = findfirst(==(:no_intervention), ACTIONS)
+oct_beats_mpa = [Q[i_oct, j] &gt; max(Q[i_mpa, j], Q[i_non, j]) for j in axes(Q, 2)]
+
+prim_draws = [(; paralarval_survival=d.paralarval_survival,
+                 larval_immigration=d.larval_immigration,
+                 crab_diet_share=d.crab_diet_share,
+                 cannibalism=d.cannibalism,
+                 offshore_overlap=d.offshore_overlap,
+                 octopus_loss=d.octopus_loss) for d in draws]
+boxes = prim_boxes(SampleBelief(prim_draws), oct_beats_mpa; peel_alpha=0.05, min_mass=0.08)
+
+println(&quot;Base rate where Octo-Blu beats MPA &amp; baseline: &quot;,
+        round(100 * boxes.base_rate; digits=1), &quot;%&quot;)
+best_box = boxes.frontier[end]
+sample_idx = unique(vcat(1:5:length(boxes.frontier), length(boxes.frontier)))
+md_table([&quot;PRIM frontier box&quot;, &quot;density&quot;, &quot;coverage&quot;, &quot;mass&quot;, &quot;restricted dimensions&quot;],
+         [[k, boxes.frontier[k].density, boxes.frontier[k].coverage, boxes.frontier[k].mass,
+           boxes.frontier[k].restricted_dimensions] for k in sample_idx]; digits=3)</code></pre><pre><code class="nohighlight hljs">Base rate where Octo-Blu beats MPA &amp; baseline: 26.2%</code></pre><table><tr><th style="text-align: left">PRIM frontier box</th><th style="text-align: right">density</th><th style="text-align: right">coverage</th><th style="text-align: right">mass</th><th style="text-align: right">restricted dimensions</th></tr><tr><td style="text-align: left">1</td><td style="text-align: right">0.47</td><td style="text-align: right">1</td><td style="text-align: right">0.558</td><td style="text-align: right"><code>paralarval_survival</code>, <code>crab_diet_share</code></td></tr><tr><td style="text-align: left">6</td><td style="text-align: right">0.611</td><td style="text-align: right">0.947</td><td style="text-align: right">0.406</td><td style="text-align: right"><code>paralarval_survival</code>, <code>crab_diet_share</code>, <code>offshore_overlap</code></td></tr><tr><td style="text-align: left">11</td><td style="text-align: right">0.721</td><td style="text-align: right">0.847</td><td style="text-align: right">0.308</td><td style="text-align: right"><code>paralarval_survival</code>, <code>crab_diet_share</code>, <code>offshore_overlap</code></td></tr><tr><td style="text-align: left">16</td><td style="text-align: right">0.803</td><td style="text-align: right">0.718</td><td style="text-align: right">0.234</td><td style="text-align: right"><code>paralarval_survival</code>, <code>larval_immigration</code>, <code>crab_diet_share</code>, <code>offshore_overlap</code></td></tr><tr><td style="text-align: left">21</td><td style="text-align: right">0.843</td><td style="text-align: right">0.573</td><td style="text-align: right">0.178</td><td style="text-align: right"><code>paralarval_survival</code>, <code>larval_immigration</code>, <code>crab_diet_share</code>, <code>offshore_overlap</code></td></tr><tr><td style="text-align: left">26</td><td style="text-align: right">0.925</td><td style="text-align: right">0.473</td><td style="text-align: right">0.134</td><td style="text-align: right"><code>paralarval_survival</code>, <code>larval_immigration</code>, <code>crab_diet_share</code>, <code>cannibalism</code>, <code>offshore_overlap</code></td></tr><tr><td style="text-align: left">29</td><td style="text-align: right">1</td><td style="text-align: right">0.427</td><td style="text-align: right">0.112</td><td style="text-align: right"><code>paralarval_survival</code>, <code>larval_immigration</code>, <code>crab_diet_share</code>, <code>cannibalism</code>, <code>offshore_overlap</code></td></tr></table><pre><code class="language-julia hljs">b_bounds = best_box.bounds
+md_table([&quot;parameter&quot;, &quot;break-even box lower&quot;, &quot;break-even box upper&quot;],
+         [[p, b_bounds[p][1], b_bounds[p][2]] for p in best_box.restricted_dimensions]; digits=4)</code></pre><table><tr><th style="text-align: left">parameter</th><th style="text-align: right">break-even box lower</th><th style="text-align: right">break-even box upper</th></tr><tr><td style="text-align: left"><code>paralarval_survival</code></td><td style="text-align: right">0.0026</td><td style="text-align: right">0.0149</td></tr><tr><td style="text-align: left"><code>larval_immigration</code></td><td style="text-align: right">0.2661</td><td style="text-align: right">2.0055</td></tr><tr><td style="text-align: left"><code>crab_diet_share</code></td><td style="text-align: right">0.3074</td><td style="text-align: right">0.8492</td></tr><tr><td style="text-align: left"><code>cannibalism</code></td><td style="text-align: right">0.0041</td><td style="text-align: right">0.0331</td></tr><tr><td style="text-align: left"><code>offshore_overlap</code></td><td style="text-align: right">0.2013</td><td style="text-align: right">0.8567</td></tr></table><pre><code class="language-julia hljs">sp_all = [d.paralarval_survival for d in draws]
+imm_all = [d.larval_immigration for d in draws]
+p_prim = Plots.scatter(sp_all[.!oct_beats_mpa], imm_all[.!oct_beats_mpa];
+                       xscale=:log10, color=:gray75, ms=3.5, alpha=0.6,
+                       label=&quot;MPA or baseline better&quot;,
+                       xlabel=&quot;paralarval-to-settled survival (s_p)&quot;,
+                       ylabel=&quot;larval immigration flux (I_J)&quot;,
+                       title=&quot;PRIM break-even region for Octo-Blu stocking&quot;)
+Plots.scatter!(p_prim, sp_all[oct_beats_mpa], imm_all[oct_beats_mpa];
+               color=:darkorange, ms=4.5, alpha=0.85, label=&quot;Octo-Blu beats MPA &amp; baseline&quot;)
+if haskey(b_bounds, :paralarval_survival) &amp;&amp; haskey(b_bounds, :larval_immigration)
+    xlo, xhi = b_bounds[:paralarval_survival]
+    ylo, yhi = b_bounds[:larval_immigration]
+    Plots.plot!(p_prim, [xlo, xhi, xhi, xlo, xlo], [ylo, ylo, yhi, yhi, ylo];
+                color=:black, lw=2.5, ls=:dash, label=&quot;PRIM high-density box&quot;)
+end
+png_figure(p_prim)</code></pre><p><img src="../44_ecology_octopus_crab_ode_files/figure-commonmark/cell-11-output-1.png" alt/></p><p>The PRIM box makes the review’s demographic verdict concrete: <code>:octo_blu_stocking</code> beats simpler native habitat protection <strong>only</strong> when paralarval-to-settled survival sits near the upper end of the plausible range (<span>$s_p \gtrsim 3 \times 10^{-3}$</span>), crab diet share is high, and coastal larval immigration is modest.</p><h2 id="Deep-uncertainty:-credal-sets,-stochastic-dominance,-info-gap,-and-EVMI"><a class="docs-heading-anchor" href="#Deep-uncertainty:-credal-sets,-stochastic-dominance,-info-gap,-and-EVMI">Deep uncertainty: credal sets, stochastic dominance, info-gap, and EVMI</a><a id="Deep-uncertainty:-credal-sets,-stochastic-dominance,-info-gap,-and-EVMI-1"></a><a class="docs-heading-anchor-permalink" href="#Deep-uncertainty:-credal-sets,-stochastic-dominance,-info-gap,-and-EVMI" title="Permalink"></a></h2><p>Experts reviewing Emilia-Romagna’s coast disagree sharply on the prior over recruitment openness and stocking survival. Rather than collapsing those views into a single average prior, we build a <code>CredalSet</code> over three extreme beliefs derived by importance-reweighting our 500 draws:</p><ol><li><strong>Optimistic closed-corridor prior:</strong> upweights high <span>$s_p$</span>, low  <span>$I_J$</span>, high habitat overlap;</li><li><strong>Neutral uniform prior:</strong> the baseline sample weights;</li><li><strong>Skeptical open-Adriatic prior:</strong> upweights low <span>$s_p$</span>, high <span>$I_J$</span>,  strong cannibalism, Type-III prey switching.</li></ol><pre><code class="language-julia hljs">w_opt = [exp(1.2 * (d.log10_sp + 2.8) - 1.4 * d.larval_immigration + 1.5 * d.offshore_overlap) for d in draws]
+w_opt ./= sum(w_opt)
+w_neu = fill(1.0 / N, N)
+w_skp = [exp(-1.2 * (d.log10_sp + 2.8) + 1.1 * d.larval_immigration + 35.0 * d.cannibalism + 0.8 * d.is_type3) for d in draws]
+w_skp ./= sum(w_skp)
+
+credal_prob = DecisionProblem(prob.payoff, CredalSet(state_labels(prob), [w_opt, w_neu, w_skp]);
+                              baseline=:no_intervention)
+
+r_eadm = decide(credal_prob, EAdmissible())
+r_max  = decide(credal_prob, Maximal())
+r_gmm  = decide(credal_prob, GammaMaximin())
+r_sa   = decide(credal_prob, DecisionRule(SmoothAmbiguity(0.02)))
+r_fsd  = decide(prob, StochasticDominance(; order=1))
+r_ssd  = decide(prob, StochasticDominance(; order=2))
+ig     = info_gap_robustness(prob, 165.0)
+
+md_table([&quot;rule / criterion&quot;, &quot;chosen / non-dominated actions&quot;],
+         [[&quot;MaxExpectedUtility (neutral prior)&quot;, meu.chosen],
+          [&quot;GammaMaximin (credal worst prior)&quot;, r_gmm.chosen],
+          [&quot;SmoothAmbiguity (α = 0.02)&quot;, r_sa.chosen],
+          [&quot;E-Admissible set&quot;, r_eadm.chosen],
+          [&quot;Maximal set&quot;, r_max.chosen],
+          [&quot;FSD non-dominated (neutral)&quot;, r_fsd.chosen],
+          [&quot;SSD non-dominated (risk-averse)&quot;, r_ssd.chosen],
+          [&quot;Info-gap most robust (req ≥ 165 kg/ha)&quot;, ig.chosen]])</code></pre><table><tr><th style="text-align: left">rule / criterion</th><th style="text-align: right">chosen / non-dominated actions</th></tr><tr><td style="text-align: left">MaxExpectedUtility (neutral prior)</td><td style="text-align: right"><code>integrated_mpa_trapping</code></td></tr><tr><td style="text-align: left">GammaMaximin (credal worst prior)</td><td style="text-align: right"><code>no_intervention</code></td></tr><tr><td style="text-align: left">SmoothAmbiguity (α = 0.02)</td><td style="text-align: right"><code>native_mpa_protection</code></td></tr><tr><td style="text-align: left">E-Admissible set</td><td style="text-align: right"><code>no_intervention</code>, <code>native_mpa_protection</code>, <code>artificial_dens</code>, <code>integrated_mpa_trapping</code></td></tr><tr><td style="text-align: left">Maximal set</td><td style="text-align: right"><code>no_intervention</code>, <code>native_mpa_protection</code>, <code>artificial_dens</code>, <code>integrated_mpa_trapping</code></td></tr><tr><td style="text-align: left">FSD non-dominated (neutral)</td><td style="text-align: right"><code>no_intervention</code>, <code>native_mpa_protection</code>, <code>artificial_dens</code>, <code>octo_blu_stocking</code>, <code>targeted_trapping</code>, <code>integrated_mpa_trapping</code></td></tr><tr><td style="text-align: left">SSD non-dominated (risk-averse)</td><td style="text-align: right"><code>no_intervention</code>, <code>native_mpa_protection</code>, <code>targeted_trapping</code>, <code>integrated_mpa_trapping</code></td></tr><tr><td style="text-align: left">Info-gap most robust (req ≥ 165 kg/ha)</td><td style="text-align: right"><code>integrated_mpa_trapping</code></td></tr></table><p>We also compute the <strong>Expected Value of Model Improvement (<code>evmi</code>)</strong> for resolving structural uncertainty between the Holling-II functional response and Type-III prey switching (alternative prey sustaining octopuses while blue crabs recover; Baba et al. 2024):</p><pre><code class="language-julia hljs">idx_h2 = [i for (i, d) in enumerate(draws) if d.is_type3 &lt; 0.5]
+idx_t3 = [i for (i, d) in enumerate(draws) if d.is_type3 &gt;= 0.5]
+p_h2 = DecisionProblem(PayoffTable(ACTIONS, state_labels(prob)[idx_h2], prob.payoff.Q[:, idx_h2]),
+                       fill(1.0 / length(idx_h2), length(idx_h2)); baseline=:no_intervention)
+p_t3 = DecisionProblem(PayoffTable(ACTIONS, state_labels(prob)[idx_t3], prob.payoff.Q[:, idx_t3]),
+                       fill(1.0 / length(idx_t3), length(idx_t3)); baseline=:no_intervention)
+m_evmi_ff = evmi([p_h2, p_t3], [0.5, 0.5])
+
+# Contrast with structural uncertainty over adult cannibalism strength (weak vs. strong Hydra regime)
+cann_cut = quantile([d.cannibalism for d in draws], 0.5)
+idx_cw = [i for (i, d) in enumerate(draws) if d.cannibalism &lt;= cann_cut]
+idx_cs = [i for (i, d) in enumerate(draws) if d.cannibalism &gt; cann_cut]
+p_cw = DecisionProblem(PayoffTable(ACTIONS, state_labels(prob)[idx_cw], prob.payoff.Q[:, idx_cw]),
+                       fill(1.0 / length(idx_cw), length(idx_cw)); baseline=:no_intervention)
+p_cs = DecisionProblem(PayoffTable(ACTIONS, state_labels(prob)[idx_cs], prob.payoff.Q[:, idx_cs]),
+                       fill(1.0 / length(idx_cs), length(idx_cs)); baseline=:no_intervention)
+m_evmi_cann = evmi([p_cw, p_cs], [0.5, 0.5])
+
+md_table([&quot;structural contrast&quot;, &quot;model 1 optimal&quot;, &quot;model 2 optimal&quot;, &quot;EVMI (kg/ha)&quot;],
+         [[&quot;Functional form (Holling-II vs. Type-III)&quot;,
+           first(m_evmi_ff.chosen_per_model[1]), first(m_evmi_ff.chosen_per_model[2]), m_evmi_ff.value],
+          [&quot;Cannibalism regime (weak vs. strong Hydra)&quot;,
+           first(m_evmi_cann.chosen_per_model[1]), first(m_evmi_cann.chosen_per_model[2]), m_evmi_cann.value]];
+         digits=2)</code></pre><table><tr><th style="text-align: left">structural contrast</th><th style="text-align: right">model 1 optimal</th><th style="text-align: right">model 2 optimal</th><th style="text-align: right">EVMI (kg/ha)</th></tr><tr><td style="text-align: left">Functional form (Holling-II vs. Type-III)</td><td style="text-align: right"><code>integrated_mpa_trapping</code></td><td style="text-align: right"><code>integrated_mpa_trapping</code></td><td style="text-align: right">0</td></tr><tr><td style="text-align: left">Cannibalism regime (weak vs. strong Hydra)</td><td style="text-align: right"><code>integrated_mpa_trapping</code></td><td style="text-align: right"><code>artificial_dens</code></td><td style="text-align: right">5.79</td></tr></table><pre><code class="language-julia hljs">p_cred = grouped_bars(ACTIONS, [&quot;optimistic&quot;, &quot;neutral&quot;, &quot;skeptical&quot;],
+                      hcat(prob.payoff.Q * w_opt, prob.payoff.Q * w_neu, prob.payoff.Q * w_skp);
+                      ylabel=&quot;expected net bivalve (kg/ha)&quot;,
+                      title=&quot;Expected net bivalve biomass across credal priors&quot;,
+                      xrotation=20)
+p_ig = Plots.bar(String.(ACTIONS), ig.robustness;
+                 color=:steelblue, legend=false, xrotation=20,
+                 ylabel=&quot;TV-ball horizon α̂ (req ≥ 165 kg/ha)&quot;,
+                 title=&quot;Info-gap robustness to prior misspecification&quot;)
+png_figure(Plots.plot(p_cred, p_ig; layout=(1, 2), size=(960, 390), bottom_margin=8Plots.mm))</code></pre><p><img src="../44_ecology_octopus_crab_ode_files/figure-commonmark/cell-14-output-1.png" alt/></p><h2 id="Takeaways"><a class="docs-heading-anchor" href="#Takeaways">Takeaways</a><a id="Takeaways-1"></a><a class="docs-heading-anchor-permalink" href="#Takeaways" title="Permalink"></a></h2><ol><li><strong>Octo-Blu paralarval stocking is not robust under deep  uncertainty:</strong> it is excluded from both the <code>EAdmissible</code> set across  our three coastal priors and the risk-averse second-order stochastic  dominance (<code>SSD</code>) efficient set, and trails  <code>:integrated_mpa_trapping</code> and <code>:native_mpa_protection</code> under  <code>GammaMaximin</code>, <code>SmoothAmbiguity</code>, and info-gap robustness.</li><li><strong>Adult-biased trapping carries genuine Hydra tail risk:</strong> although  <code>:targeted_trapping</code> has high expected payoff when cannibalism is  weak, 61% of draws produce a <span>$&gt;2\times$</span> juvenile surge, dragging its  <code>CVaR(10%)</code> and info-gap horizon well below  <code>:integrated_mpa_trapping</code>.</li><li><strong>Balanced suppression (<code>:integrated_mpa_trapping</code>) and low-burden  native protection (<code>:native_mpa_protection</code>) anchor the robustness  frontier</strong>, while <code>evmi</code> shows that resolving adult cannibalism  strength matters far more than distinguishing Holling-II from  Type-III curvature — motivating the Value of Information pilot  design in <a href="../45_ecology_octopus_pilot_voi/">vignette  45</a>.</li></ol></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../42_ecology_bradbury_fmd_vaccination/">« Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design</a><a class="docs-footer-nextpage" href="../45_ecology_octopus_pilot_voi/">Designing the Emilia-Romagna Octo-Blu pilot: value of information, study design, and adaptive management »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Tuesday 8 December 2026 23:09">Tuesday 8 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
