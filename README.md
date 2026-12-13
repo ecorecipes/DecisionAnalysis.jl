@@ -227,7 +227,7 @@ is also published in the documentation (Tutorials, and Case studies by field), c
 
 ### Case studies
 
-Each of the fourteen case studies replicates a published value-of-information analysis, in ecology (including
+Case studies 22–35 replicate published value-of-information analyses (with case 35 adding an illustrative VOI extension), while 36–45 are illustrative applied examples in ecology (including
 diseases of animals) or in human epidemiology,
 from the tables printed in the paper, shows each result beside the published one, and says where the two
 differ and why. The unit is the paper's own (a score, a count of beds, a growth rate, or the authors'

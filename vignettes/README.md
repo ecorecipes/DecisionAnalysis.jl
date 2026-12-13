@@ -33,7 +33,7 @@ Markdown (`NN_name.md` plus the figures in `NN_name_files/`), self-contained HTM
 
 ## Case studies
 
-Each case study replicates a published value-of-information analysis from the tables
+Case studies 22–35 replicate published value-of-information analyses from the tables (cases 36–45 are illustrative applied examples)
 printed in the paper and its supplement. They are grouped by field: ecology, which
 includes diseases of animals, and human epidemiology. A case study's directory is named
 `NN_ecology_*` or `NN_epidemiology_*`, and `docs/make.jl` files it by that name. Their numbers are the papers', not

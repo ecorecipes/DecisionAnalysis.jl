@@ -375,8 +375,9 @@ Djaafara, B. A. et al. (2021). A quantitative framework for defining the end of 
 infectious disease outbreak: application to Ebola virus disease. *American Journal of
 Epidemiology* 190, 642–651.
 
-Nishiura, H. et al. (2016). Theoretical perspectives on the infectiousness of Ebola virus
-disease. *Theoretical Biology and Medical Modelling* 13, 1.
+Nishiura, H., Miyamatsu, Y. & Mizumoto, K. (2016). Objective determination of end of
+MERS outbreak, South Korea, 2015. *Emerging Infectious Diseases* 22(1), 146–148.
+https://doi.org/10.3201/eid2201.151383
 
 Regan, T. J. et al. (2006). Optimal eradication: when to stop looking for an invasive
 plant. *Ecology Letters* 9, 759–766.

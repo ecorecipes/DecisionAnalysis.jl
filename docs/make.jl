@@ -46,19 +46,30 @@ reference = Any[
 ]
 pages = Any["Home" => "index.md"]
 tutorials = tutorial_pages()
-# The case studies replicate published analyses and get a heading of their own, so that
-# nobody takes their numbers for the illustrations of the tutorials. They are grouped by
-# field, which is the word after the number in the vignette's name: NN_ecology_*
-# (including diseases of animals) and NN_epidemiology_* (human).
+# Case studies 22–35 replicate published analyses; 36–45 are illustrative applied examples.
+# Separating replications from illustrative examples prevents readers from mistaking
+# synthetic illustration numbers for published replications.
 in_field(field) = page -> occursin(Regex("/\\d+_" * field * "_"), "/" * last(page))
-ecology = filter(in_field("ecology"), tutorials)
-epidemiology = filter(in_field("epidemiology"), tutorials)
-tutorials = filter(p -> !(p in ecology) && !(p in epidemiology), tutorials)
+is_illustrative_case = page -> begin
+    m = match(r"/(\d+)_(ecology|epidemiology)_", "/" * last(page))
+    m !== nothing && parse(Int, m.captures[1]) >= 36
+end
+ecology_all = filter(in_field("ecology"), tutorials)
+epidemiology_all = filter(in_field("epidemiology"), tutorials)
+tutorials = filter(p -> !(p in ecology_all) && !(p in epidemiology_all), tutorials)
+ecology_rep = filter(!is_illustrative_case, ecology_all)
+epidemiology_rep = filter(!is_illustrative_case, epidemiology_all)
+ecology_ill = filter(is_illustrative_case, ecology_all)
+epidemiology_ill = filter(is_illustrative_case, epidemiology_all)
 isempty(tutorials) || push!(pages, "Tutorials" => tutorials)
 case_studies = Any[]
-isempty(ecology) || push!(case_studies, "Ecology" => ecology)
-isempty(epidemiology) || push!(case_studies, "Human epidemiology" => epidemiology)
-isempty(case_studies) || push!(pages, "Case studies" => case_studies)
+isempty(ecology_rep) || push!(case_studies, "Ecology" => ecology_rep)
+isempty(epidemiology_rep) || push!(case_studies, "Human epidemiology" => epidemiology_rep)
+isempty(case_studies) || push!(pages, "Case studies (replications)" => case_studies)
+applied_examples = Any[]
+isempty(ecology_ill) || push!(applied_examples, "Ecology" => ecology_ill)
+isempty(epidemiology_ill) || push!(applied_examples, "Human epidemiology" => epidemiology_ill)
+isempty(applied_examples) || push!(pages, "Applied examples (illustrative)" => applied_examples)
 # Certificates and the API reference come last: the manual leads with the tutorials
 # and the case studies.
 append!(pages, reference)

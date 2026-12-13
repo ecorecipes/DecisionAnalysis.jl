@@ -10,7 +10,7 @@ error in a separate field.
 The **tutorials** build up from a first decision table to value of information from
 model runs, starting with
 [a first decision table](tutorials/01_first_decision_table.md). The **case studies**
-reproduce published analyses in ecology and in human epidemiology. Both are in the
+reproduce published analyses in ecology and in human epidemiology (cases 22–35; cases 36–45 are illustrative applied examples). Both are in the
 menu, followed by the certificates and the API reference.
 
 | object | meaning |

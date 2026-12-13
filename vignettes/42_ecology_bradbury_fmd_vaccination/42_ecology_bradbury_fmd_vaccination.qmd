@@ -31,10 +31,11 @@ decisions arise at two distinct stages:
 
 **Provenance:** Part 1 is an **illustrative** FMD ring-vaccination capacity model motivated
 by Bradbury et al. (2017), expressed in **uninfected farms per 1,000-farm livestock district**
-against an explicit `:cull_only` baseline (no monetary prices). Part 2 reproduces the
-published two-patch WES differential equation, cost weights, and parameter sets of Impalli
+against an explicit `:cull_only` baseline (no monetary prices). Part 2 reconstructs the
+two-patch WES differential equation, cost weights, and parameter sets of Impalli
 et al. (2025, Figs. 2, 4 & 5) inside `DecisionAnalysis.jl` against an explicit `:no_wes`
-baseline.
+baseline (qualitative comparison against figures only; no published numerical table is
+replicated — see `validation/README.md`).
 
 ## Part 1: Emergency FMD vaccination capacity (`CountStudy`, `MvNormalStudy`, and three EVSI methods)
 
@@ -429,8 +430,8 @@ md_table(["coupling η", "optimal protocol", "patches monitored",
          [[string(r.η), r.best, r.patches, r.min_cost, r.max_engs] for r in eta_rows]; digits = 1)
 ```
 
-Look closely at the two headline discoveries of Impalli et al. (2025) reproduced directly from
-their model equations:
+Look closely at the two qualitative discoveries of Impalli et al. (2025) reconstructed from
+their model equations (compared qualitatively against Figs. 2, 4, and 5; no published numbers are replicated — see `validation/README.md`):
 
 1. **Two-patch to one-patch switch:** at weak coupling ($\eta \le 0.001$), both patches must
    be monitored (`patches = 2`), because an outbreak originating in the slower patch 2 would
@@ -445,7 +446,7 @@ their model equations:
 
 ### 2. False positives and the interior optimal shutdown threshold
 
-Finally, we replicate Fig. 4 of Impalli et al. (2025) at $\eta = 0.01$ with false-positive
+Finally, we explore the qualitative pattern of Fig. 4 of Impalli et al. (2025) at $\eta = 0.01$ with false-positive
 risk $p_{\text{fp}} = 0.02$ per sample and premature shutdown cost $C_S = 5$ per capita
 ($50{,}000$ per false alarm across both patches), sweeping the shutdown trigger threshold
 $m \in \{1, 2, 3, 4\}$ positive samples out of 10:
