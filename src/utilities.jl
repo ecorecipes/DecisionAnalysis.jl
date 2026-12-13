@@ -944,7 +944,11 @@ end
 # Σ k_i < 1, by dividing out the trivial root K = 0.
 function _interaction_constant(weights)
     total = sum(weights)
-    isone(total) && return zero(total)
+    if total isa AbstractFloat
+        abs(total - one(total)) <= 4 * eps(total) && return zero(total)
+    else
+        isone(total) && return zero(total)
+    end
     k = Float64.(collect(weights))
     length(k) == 2 && return (1.0 - k[1] - k[2]) / (k[1] * k[2])
     e = _elementary_symmetric(k)
@@ -1064,5 +1068,11 @@ function (u::MultiplicativeUtility)(o::NamedTuple)
     end
     K = u.interaction
     iszero(K) && return sum(k * v for (k, v) in zip(u.weights, values))
-    return (prod(1 + K * k * v for (k, v) in zip(u.weights, values)) - 1) / K
+    if K isa Rational
+        return (prod(1 + K * k * v for (k, v) in zip(u.weights, values)) - 1) / K
+    end
+    # Numerically stable evaluation via expm1(∑ log1p(K k_i v_i)) / K, avoiding
+    # catastrophic cancellation when |K| is small (sum(k) ≈ 1).
+    log_prod = sum(log1p(K * k * v) for (k, v) in zip(u.weights, values))
+    return expm1(log_prod) / K
 end

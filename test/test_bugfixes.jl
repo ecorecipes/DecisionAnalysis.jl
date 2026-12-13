@@ -78,7 +78,19 @@ DecisionAnalysis.outcome(m::_CountModel, s::Float64) = (; y = s)
             e2 = ks[1] * ks[2] + ks[1] * ks[3] + ks[2] * ks[3]
             e3 = ks[1] * ks[2] * ks[3]
             @test abs((sum(ks) - 1) + e2 * K + e3 * K^2) < 1.0e-12
+            # DecisionAnalysis-001: evaluation stays accurate near sum(k) = 1
+            @test m((; a = 10, b = 10, c = 10)) ≈ 1.0 atol = 1.0e-10
+            @test m((; a = 10, b = 0, c = 0)) ≈ ks[1] atol = 1.0e-10
         end
+        # DecisionAnalysis-001: floating-point weights summing to 1 ± eps() (0.7,0.2,0.1 and 0.6,0.3,0.1)
+        m721 = MultiplicativeUtility(u1 => 0.7, u2 => 0.2, u3 => 0.1)
+        @test m721((; a = 10, b = 10, c = 10)) ≈ 1.0 atol = 1.0e-12
+        @test m721((; a = 10, b = 0, c = 0)) ≈ 0.7 atol = 1.0e-12
+        @test m721((; a = 5, b = 5, c = 5)) ≈ 0.5 atol = 1.0e-12
+        @test m721((; a = 3, b = 9, c = 1)) ≈ 0.4 atol = 1.0e-12
+        m631 = MultiplicativeUtility(u1 => 0.6, u2 => 0.3, u3 => 0.1)
+        @test m631((; a = 10, b = 10, c = 10)) ≈ 1.0 atol = 1.0e-12
+        @test m631((; a = 10, b = 0, c = 0)) ≈ 0.6 atol = 1.0e-12
     end
 
     @testset "B3: MomentMatching preserves multi-parameter prior correlation and Loewner cap" begin
