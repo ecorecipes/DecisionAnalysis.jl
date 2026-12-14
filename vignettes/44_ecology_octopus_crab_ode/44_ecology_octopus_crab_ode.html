@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Octopus biocontrol of invasive blue crabs: break-even dynamics, Hydra rebounds, and deep uncertainty</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -738,12 +741,17 @@ draws, and Hydra rebound tail risk:</p>
 </tr>
 </tbody>
 </table>
-<p>Every single intervention wins in a substantial region of parameter
-space: no strategy dominates across all regimes, and
-<code>:targeted_trapping</code> exhibits a 2× juvenile rebound in over
-half of the draws (<code>CVaR(10%)</code> sharply below
-<code>:integrated_mpa_trapping</code> and
-<code>:native_mpa_protection</code>).</p>
+<p>No single strategy dominates across all parameter regimes:
+<code>:no_intervention</code> (24%),
+<code>:integrated_mpa_trapping</code> (23%),
+<code>:octo_blu_stocking</code> (19%), <code>:targeted_trapping</code>
+(17%), and <code>:native_mpa_protection</code> (13%) each win across a
+meaningful slice of parameter space, whereas
+<code>:artificial_dens</code> is optimal in only 4% of draws. Meanwhile,
+<code>:targeted_trapping</code> triggers a 2× juvenile rebound in 61% of
+draws: its <code>CVaR(10%)</code> (28.89) sits sharply below
+<code>:integrated_mpa_trapping</code> (43.49), though slightly above
+<code>:native_mpa_protection</code> (28.26).</p>
 <h1 id="scenario-design-and-factor-main-effects">Scenario design and
 factor main effects</h1>
 <p>Before assigning any prior weights across deep structural

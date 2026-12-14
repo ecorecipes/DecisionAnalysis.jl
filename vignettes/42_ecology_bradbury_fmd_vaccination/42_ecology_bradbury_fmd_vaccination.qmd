@@ -199,10 +199,16 @@ md_table(["study & method", "EVSI (farms)", "SE", "extra diagnostic"],
            "var ratio=$(round(es_mvn_mm.details.variance_ratio; digits=2))"]]; digits = 2)
 ```
 
-All three EVSI estimators agree closely within Monte Carlo error on both the scalar
-`CountStudy` and the bivariate `MvNormalStudy`, and the Pareto-smoothed importance-sampling
-diagnostics (`median_pareto_k` well below 0.5 and high `median_ess`) confirm that importance
-weights are well behaved.
+On the scalar `CountStudy (n = 20)`, all three estimators sit close together
+(`SummaryStatistics` `{julia} round(es_cnt_ss.value; digits=2)`, `ImportanceSampling`
+`{julia} round(es_cnt_is.value; digits=2)`, and `MomentMatching`
+`{julia} round(es_cnt_mm.value; digits=2)` farms). On the bivariate `MvNormalStudy (n = 15)`,
+`SummaryStatistics` (`{julia} round(es_mvn_ss.value; digits=2)`) and `ImportanceSampling`
+(`{julia} round(es_mvn_is.value; digits=2)`) agree closely, whereas `MomentMatching` yields a
+lower and more uncertain point estimate (`{julia} round(es_mvn_mm.value; digits=2)`, SE
+`{julia} round(es_mvn_mm.standard_error; digits=2)`) with `nested = 40` outer evaluations.
+The Pareto-smoothed importance-sampling diagnostics (`median_pareto_k` well below `0.5` and
+high `median_ess`) confirm that importance weights are well behaved.
 
 ### Optimal surveillance sample size (`enbs_curve` & `optimal_sample_size(; smooth = true)`)
 
@@ -491,11 +497,14 @@ png_figure(Plots.plot(p_eta, p_fp; layout = (1, 2), size = (860, 360),
 ```
 
 At $m = 1$ positive sample, a 2% per-sample false-positive rate yields a ~18% false-alarm
-probability per testing day (`1 - 0.98^10`), driving huge premature-shutdown losses and
-pushing the optimal policy to sparse testing or no testing. Raising the trigger to $m = 2$
-slashes false alarms to ~1.6% per testing day and recovers almost the entire clean-test
-ENGS, while pushing further to $m = 3$ or $m = 4$ delays true-outbreak detection (de facto
-false negatives) so total cost climbs back up.
+probability per testing day (`1 - 0.98^10`), driving substantial premature-shutdown losses
+and pushing the optimal policy to sparse testing (`p1_3.0_p2_none`, ENGS
+`{julia} round(fp_rows[1].max_engs; digits=1)`). Raising the trigger to $m = 2$ cuts false
+alarms to ~1.6% per testing day and recovers `{julia} round(fp_rows[2].max_engs; digits=1)`
+of the `{julia} round(eta_rows[findfirst(==(0.01), etas)].max_engs; digits=1)` clean-test ENGS
+(about `{julia} round(100 * fp_rows[2].max_engs / eta_rows[findfirst(==(0.01), etas)].max_engs; digits=1)`%),
+while pushing further to $m = 3$ or $m = 4$ delays true-outbreak detection (de facto false
+negatives) so total cost climbs back up.
 
 ## What to take away
 

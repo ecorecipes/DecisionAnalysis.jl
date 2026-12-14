@@ -58,7 +58,9 @@ outbreak state is either `:circulating` (an undetected chain remains) or
   equivalently comparing the terminal stand-down payoff against
   continuing surveillance);
 - `:continue_surveillance`: maintain active case-finding and PCR testing
-  for one more fortnight (cost `-1` unit regardless of state). While
+  for one more fortnight (cost `-1` unit when `:eliminated`, and `-6`
+  units when `:circulating` — the `-1` surveillance fortnight plus `-5`
+  expected focal-response burden while a cryptic chain is active). While
   `:circulating`, the cryptic chain dies out stochastically by the next
   fortnight with probability `1 - p_persist = 0.25`
   (`p_persist = 0.75`), and enhanced surveillance detects at least one
@@ -233,11 +235,13 @@ sustains strict stopping assurance.
 
 ## 3. Risk aversion delays declaring elimination (`ce_evsi` under CARA)
 
-Consider an outbreak near the risk-neutral stopping boundary
-($p = 0.007$, just below the risk-neutral single-step indifference
-threshold $p^* = 0.009$, where a risk-neutral agency would declare the
-outbreak over immediately). A public-health agency with constant
-absolute risk aversion
+Consider a single-step stopping decision (`Q_step` below) near the
+risk-neutral myopic indifference boundary ($p = 0.007$, just below the
+single-step risk-neutral threshold
+$p_{\text{1-step}}^* = 1 / 115 \approx 0.009$, compared with the
+12-fortnight dynamic threshold $p^* =$ 0.015 in Section 1 where future
+fortnights of surveillance also incur ongoing costs). A public-health
+agency with constant absolute risk aversion
 (`ExponentialUtility(:burden; risk_aversion = r)`) weighs a `-120`-unit
 resurgence catastrophe far more heavily than its expectation. Using
 `ce_evpi` and `ce_evsi`, we measure how risk aversion shifts the
@@ -469,9 +473,10 @@ Djaafara, B. A. et al. (2021). A quantitative framework for defining the
 end of an infectious disease outbreak: application to Ebola virus
 disease. *American Journal of Epidemiology* 190, 642–651.
 
-Nishiura, H. et al. (2016). Theoretical perspectives on the
-infectiousness of Ebola virus disease. *Theoretical Biology and Medical
-Modelling* 13, 1.
+Nishiura, H., Miyamatsu, Y. & Mizumoto, K. (2016). Objective
+determination of end of MERS outbreak, South Korea, 2015. *Emerging
+Infectious Diseases* 22(1), 146–148.
+https://doi.org/10.3201/eid2201.151383
 
 Regan, T. J. et al. (2006). Optimal eradication: when to stop looking
 for an invasive plant. *Ecology Letters* 9, 759–766.

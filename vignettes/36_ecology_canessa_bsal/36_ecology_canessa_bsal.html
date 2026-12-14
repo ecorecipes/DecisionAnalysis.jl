@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Mitigating Bsal invasion in fire salamanders under expert uncertainty and imperfect detection</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -678,6 +681,12 @@ prune_generators</td>
 </tr>
 </tbody>
 </table>
+<p>Notice that <code>robust_evpi</code> is <code>(0.0, 0.0)</code>:
+because <code>:f</code> is uniquely optimal at every extreme point of
+the pruned credal set (<code>EAdmissible</code>,
+<code>GammaMaximin</code>, and <code>SmoothAmbiguity</code> all select
+<code>:f</code>), resolving state uncertainty within this credal set
+never changes the optimal action.</p>
 <h1 id="imperfect-detection-surveillance-sites-versus-repeat-visits-occupancystudy">Imperfect-detection
 surveillance: sites versus repeat visits
 (<code>OccupancyStudy</code>)</h1>
@@ -766,11 +775,14 @@ or <strong>fewer sites more times</strong>
 tail diagnostics stay well below the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.7</mn><annotation encoding="application/x-tex">0.7</annotation></semantics></math>
 reliability threshold, confirming stable importance weights across
-designs. Splitting 60 pond-visits across moderate repeat visits
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>15</mn><mo>×</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">15 \times 4</annotation></semantics></math>
-or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>20</mn><mo>×</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">20 \times 3</annotation></semantics></math>)
-resolves occupancy uncertainty without collapsing detection
-identifiability.</p>
+designs. On the point estimates, <code>20 × 3</code> (99.36 salamanders,
+SE 11.63) and <code>30 × 2</code> (93.73, SE 11.71) sit slightly above
+<code>15 × 4</code> (87.85, SE 11.23) and <code>10 × 6</code> (85.57, SE
+10.6). However, the Monte Carlo standard errors (about <code>11</code>
+salamanders at 180 simulated datasets) are larger than the gaps between
+designs, so these four 60-visit allocations cannot be separated reliably
+without more simulated datasets (the <code>SummaryStatistics</code>
+column shows a similar flat peak around <code>20 × 3</code> and
+<code>15 × 4</code>, with <code>10 × 6</code> lowest).</p>
 </body>
 </html>

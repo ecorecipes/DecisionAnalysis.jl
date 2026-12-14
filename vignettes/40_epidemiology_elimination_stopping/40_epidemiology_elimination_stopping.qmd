@@ -39,7 +39,9 @@ available:
   payoffs, or equivalently comparing the terminal stand-down payoff against continuing
   surveillance);
 - `:continue_surveillance`: maintain active case-finding and PCR testing for one more
-  fortnight (cost `-1` unit regardless of state). While `:circulating`, the cryptic chain
+  fortnight (cost `-1` unit when `:eliminated`, and `-6` units when `:circulating` — the
+  `-1` surveillance fortnight plus `-5` expected focal-response burden while a cryptic chain
+  is active). While `:circulating`, the cryptic chain
   dies out stochastically by the next fortnight with probability `1 - p_persist = 0.25`
   (`p_persist = 0.75`), and enhanced surveillance detects at least one case with
   sensitivity `q = 0.65` (with confirmed PCR specificity `1.0`). Once `:eliminated`, the
@@ -191,9 +193,11 @@ reduces expected outbreak burden and sustains strict stopping assurance.
 
 ## 3. Risk aversion delays declaring elimination (`ce_evsi` under CARA)
 
-Consider an outbreak near the risk-neutral stopping boundary ($p = 0.007$, just below the
-risk-neutral single-step indifference threshold $p^* = 0.009$, where a risk-neutral agency
-would declare the outbreak over immediately). A public-health agency with constant
+Consider a single-step stopping decision (`Q_step` below) near the risk-neutral myopic
+indifference boundary ($p = 0.007$, just below the single-step risk-neutral threshold
+$p_{\text{1-step}}^* = 1 / 115 \approx 0.009$, compared with the 12-fortnight dynamic
+threshold $p^* =$ `{julia} p_star_stat` in Section 1 where future fortnights of surveillance
+also incur ongoing costs). A public-health agency with constant
 absolute risk aversion (`ExponentialUtility(:burden; risk_aversion = r)`) weighs a
 `-120`-unit resurgence catastrophe far more heavily than its expectation. Using `ce_evpi`
 and `ce_evsi`, we measure how risk aversion shifts the single-step stopping belief

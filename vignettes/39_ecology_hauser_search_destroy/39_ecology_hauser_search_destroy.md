@@ -168,11 +168,11 @@ md_table(["allocation rule at B = 52 crew-days", "protected ha", "crew-days used
 | `budget_selection_model` (HiGHS MILP) | 50.68 | 50.83 | 5 |
 | `budget_selection_model` (LP relaxation) | 53.04 | 52 | \- |
 
-Sweeping the seasonal budget $B$ from 0 to 210 crew-days reproduces the
-classic budget-dependent value of spatial information (Moore and Runge
-2012): at very low budgets almost nothing can be treated, and at very
-high budgets every patch can be treated outright, so the advantage of
-surveying first over treating blindly peaks at intermediate budgets:
+Sweeping the seasonal budget $B$ from 0 to 210 crew-days shows the same
+qualitative budget-dependent value of spatial information as Moore and
+Runge (2012): at very low budgets almost nothing can be treated, and at
+very high budgets every patch can be treated outright, so the advantage
+of surveying first over treating blindly peaks at intermediate budgets:
 
 ``` julia
 budgets = collect(0.0:6.0:210.0)
@@ -341,18 +341,23 @@ md_table(["pilot design (40 site-visits)", "EVSI (ha)", "SE",
 | 8 sites × 5 visits | 0.794 | 0.07 | 577.967 | 0.424 | 0 |
 | 5 sites × 8 visits | 0.806 | 0.078 | 761.652 | 0.403 | 0 |
 
-Notice the classic occupancy-design trade-off (MacKenzie and Royle
-2005): surveying `40 × 1` learns only the confounded product
-$\psi p_{\det}$, whereas splitting the same 40 site-visits into `20 × 2`
-or `10 × 4` decouples occupancy from detectability — maximising EVSI
-while keeping `median ESS` healthy and PSIS $\hat{k}$ well controlled.
+Notice the occupancy-design trade-off (MacKenzie and Royle 2005) and the
+importance of monitoring PSIS diagnostics alongside EVSI: surveying
+`40 × 1` learns only the confounded product $\psi p_{\det}$ (EVSI 0.495
+ha), whereas reallocating the 40 site-visits into deeper repeat visits
+raises EVSI monotonically all the way to `5 × 8` (0.806 ha, with `8 × 5`
+close behind at 0.794 ha). Equally important, `40 × 1`, `20 × 2`, and
+`10 × 4` all show maximum PSIS $\hat{k}$ values above the `0.7`
+reliability threshold (1.959, 0.957, and 0.91), flagging occasional
+heavy-tailed importance weights, whereas `8 × 5` (`max k̂` = 0.424) and
+`5 × 8` (`max k̂` = 0.403) keep every dataset below `0.7`.
 
 Finally, when detection is calibrated from a separate marked-plant trial
 and managers run a conjugate presence–absence survey of `n = 25` bogs
 (`BinomialStudy(:psi; n=25)`), we compare `ImportanceSampling` against
 **antithetic multilevel Monte Carlo** (`MultilevelMC`, Giles and Goda
-2019), which eliminates nested-simulation bias adaptively without
-forming a likelihood matrix:
+2019), which controls nested-simulation bias adaptively without forming
+a likelihood matrix:
 
 ``` julia
 des_bin = BinomialStudy(:psi; n=25)

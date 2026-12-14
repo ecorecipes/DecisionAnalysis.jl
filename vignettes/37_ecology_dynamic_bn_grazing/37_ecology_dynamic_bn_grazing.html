@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Dynamic Bayesian networks, multi-objective grazing, and model discrimination</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -167,9 +170,8 @@ management</strong> (<code>normal_form(::DynamicBayesModel)</code> →
 <code>ResilienceCore.MarkovKernel</code> transitions.</li>
 </ol>
 <p>All numbers in the reference models are those shipped with
-<code>InfluenceDiagrams.jl</code> and <code>BayesianNetworks.jl</code>
-(SPEC §43, §45, §46); every decision analysis below is
-<strong>illustrative</strong>.</p>
+<code>InfluenceDiagrams.jl</code> and <code>BayesianNetworks.jl</code>;
+every decision analysis below is <strong>illustrative</strong>.</p>
 <h1 id="1-multi-objective-grazing-influence-diagram">1. Multi-objective
 grazing influence diagram</h1>
 <p><code>InfluenceDiagrams.reference_grazing_model()</code> models

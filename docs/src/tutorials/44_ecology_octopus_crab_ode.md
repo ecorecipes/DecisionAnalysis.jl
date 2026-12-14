@@ -463,11 +463,15 @@ md_table(["action", "E[net bivalve]", "gain vs baseline", "CVaR(10%)", "P(optima
 | `targeted_trapping` | 201.02 | 10.83 | 28.89 | 0.17 | 0.61 |
 | `integrated_mpa_trapping` | 209.89 | 19.7 | 43.49 | 0.23 | 0.35 |
 
-Every single intervention wins in a substantial region of parameter
-space: no strategy dominates across all regimes, and
-`:targeted_trapping` exhibits a 2× juvenile rebound in over half of the
-draws (`CVaR(10%)` sharply below `:integrated_mpa_trapping` and
-`:native_mpa_protection`).
+No single strategy dominates across all parameter regimes:
+`:no_intervention` (24%), `:integrated_mpa_trapping` (23%),
+`:octo_blu_stocking` (19%), `:targeted_trapping` (17%), and
+`:native_mpa_protection` (13%) each win across a meaningful slice of
+parameter space, whereas `:artificial_dens` is optimal in only 4% of
+draws. Meanwhile, `:targeted_trapping` triggers a 2× juvenile rebound in
+61% of draws: its `CVaR(10%)` (28.89) sits sharply below
+`:integrated_mpa_trapping` (43.49), though slightly above
+`:native_mpa_protection` (28.26).
 
 ## Scenario design and factor main effects
 

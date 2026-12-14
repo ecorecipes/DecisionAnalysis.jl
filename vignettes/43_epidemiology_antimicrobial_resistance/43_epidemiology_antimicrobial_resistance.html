@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Antimicrobial resistance management under rare emergence tails</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -307,7 +310,7 @@ express that penalty back in cured patients per 1,000 admissions.</p>
 <span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
 <span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="fu">md_table</span>([<span class="st">&quot;strategy&quot;</span>, <span class="st">&quot;mean cured&quot;</span>, <span class="st">&quot;5% quantile&quot;</span>, <span class="st">&quot;CVaR(10%)&quot;</span>,</span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;CE CARA 0.004&quot;</span>, <span class="st">&quot;risk prem.&quot;</span>, <span class="st">&quot;CE CARA 0.010&quot;</span>, <span class="st">&quot;CE CRRA γ=3&quot;</span>],</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;CE CARA 0.004&quot;</span>, <span class="st">&quot;risk prem.&quot;</span>, <span class="st">&quot;CE CARA 0.010&quot;</span>, <span class="st">&quot;CE CRRA ρ=3&quot;</span>],</span>
 <span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>         summary_rows; digits <span class="op">=</span> <span class="fl">1</span>)</span></code></pre></div>
 <table>
 <thead>
@@ -319,7 +322,7 @@ express that penalty back in cured patients per 1,000 admissions.</p>
 <th style="text-align: right;">CE CARA 0.004</th>
 <th style="text-align: right;">risk prem.</th>
 <th style="text-align: right;">CE CARA 0.010</th>
-<th style="text-align: right;">CE CRRA γ=3</th>
+<th style="text-align: right;">CE CRRA ρ=3</th>
 </tr>
 </thead>
 <tbody>

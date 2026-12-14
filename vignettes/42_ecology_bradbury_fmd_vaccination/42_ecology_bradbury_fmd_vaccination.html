@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Emergency vaccination and two-patch wastewater surveillance: sample-based EVSI and optimal design</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -191,11 +194,13 @@ risk.</li>
 <strong>illustrative</strong> FMD ring-vaccination capacity model
 motivated by Bradbury et al. (2017), expressed in <strong>uninfected
 farms per 1,000-farm livestock district</strong> against an explicit
-<code>:cull_only</code> baseline (no monetary prices). Part 2 reproduces
-the published two-patch WES differential equation, cost weights, and
+<code>:cull_only</code> baseline (no monetary prices). Part 2
+reconstructs the two-patch WES differential equation, cost weights, and
 parameter sets of Impalli et al. (2025, Figs. 2, 4 &amp; 5) inside
 <code>DecisionAnalysis.jl</code> against an explicit
-<code>:no_wes</code> baseline.</p>
+<code>:no_wes</code> baseline (qualitative comparison against figures
+only; no published numerical table is replicated — see
+<code>validation/README.md</code>).</p>
 <h1 id="part-1-emergency-fmd-vaccination-capacity-countstudy-mvnormalstudy-and-three-evsi-methods">Part
 1: Emergency FMD vaccination capacity (<code>CountStudy</code>,
 <code>MvNormalStudy</code>, and three EVSI methods)</h1>
@@ -220,7 +225,7 @@ farms and livestock markets.</li>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∼</mo><mtext mathvariant="normal">Gamma</mtext><mo stretchy="false" form="prefix">(</mo><mtext mathvariant="normal">shape</mtext><mo>=</mo><mn>6</mn><mo>,</mo><mtext mathvariant="normal">rate</mtext><mo>=</mo><mn>2</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\sim \text{Gamma}(\text{shape} = 6, \text{rate} = 2)</annotation></semantics></math>
 (mean 3.0 secondary farm exposures per index farm-week);</li>
 <li><code>(vaccine_eff, deploy_speed)</code>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∼</mo><mi>𝒩</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>μ</mi><mn>0</mn></msub><mo>,</mo><msub><mi mathvariant="normal">Σ</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\sim \mathcal{N}(\mu_0, \Sigma_0)</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∼</mo><mi mathvariant="script">𝒩</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>μ</mi><mn>0</mn></msub><mo>,</mo><msub><mi mathvariant="normal">Σ</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\sim \mathcal{N}(\mu_0, \Sigma_0)</annotation></semantics></math>,
 correlated operational and immunological parameters measuring real-world
 field vaccine effectiveness and daily vaccination team throughput
 (normalised scale).</li>
@@ -493,12 +498,17 @@ ImportanceSampling</td>
 </tr>
 </tbody>
 </table>
-<p>All three EVSI estimators agree closely within Monte Carlo error on
-both the scalar <code>CountStudy</code> and the bivariate
-<code>MvNormalStudy</code>, and the Pareto-smoothed importance-sampling
-diagnostics (<code>median_pareto_k</code> well below 0.5 and high
-<code>median_ess</code>) confirm that importance weights are well
-behaved.</p>
+<p>On the scalar <code>CountStudy (n = 20)</code>, all three estimators
+sit close together (<code>SummaryStatistics</code> 1.87,
+<code>ImportanceSampling</code> 2.12, and <code>MomentMatching</code>
+1.97 farms). On the bivariate <code>MvNormalStudy (n = 15)</code>,
+<code>SummaryStatistics</code> (4.3) and <code>ImportanceSampling</code>
+(4.08) agree closely, whereas <code>MomentMatching</code> yields a lower
+and more uncertain point estimate (2.48, SE 1.81) with
+<code>nested = 40</code> outer evaluations. The Pareto-smoothed
+importance-sampling diagnostics (<code>median_pareto_k</code> well below
+<code>0.5</code> and high <code>median_ess</code>) confirm that
+importance weights are well behaved.</p>
 <h2 id="optimal-surveillance-sample-size-enbs_curve--optimal_sample_size-smooth--true">Optimal
 surveillance sample size (<code>enbs_curve</code> &amp;
 <code>optimal_sample_size(; smooth = true)</code>)</h2>
@@ -831,8 +841,10 @@ ENGS!</p>
 </tr>
 </tbody>
 </table>
-<p>Look closely at the two headline discoveries of Impalli et al. (2025)
-reproduced directly from their model equations:</p>
+<p>Look closely at the two qualitative discoveries of Impalli et
+al. (2025) reconstructed from their model equations (compared
+qualitatively against Figs. 2, 4, and 5; no published numbers are
+replicated — see <code>validation/README.md</code>):</p>
 <ol type="1">
 <li><strong>Two-patch to one-patch switch:</strong> at weak coupling
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mo>≤</mo><mn>0.001</mn></mrow><annotation encoding="application/x-tex">\eta \le 0.001</annotation></semantics></math>),
@@ -861,7 +873,8 @@ shutdown!</li>
 </ol>
 <h2 id="2-false-positives-and-the-interior-optimal-shutdown-threshold">2.
 False positives and the interior optimal shutdown threshold</h2>
-<p>Finally, we replicate Fig. 4 of Impalli et al. (2025) at
+<p>Finally, we explore the qualitative pattern of Fig. 4 of Impalli et
+al. (2025) at
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mo>=</mo><mn>0.01</mn></mrow><annotation encoding="application/x-tex">\eta = 0.01</annotation></semantics></math>
 with false-positive risk
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mtext mathvariant="normal">fp</mtext></msub><mo>=</mo><mn>0.02</mn></mrow><annotation encoding="application/x-tex">p_{\text{fp}} = 0.02</annotation></semantics></math>
@@ -952,11 +965,12 @@ positive samples out of 10:</p>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">m = 1</annotation></semantics></math>
 positive sample, a 2% per-sample false-positive rate yields a ~18%
 false-alarm probability per testing day (<code>1 - 0.98^10</code>),
-driving huge premature-shutdown losses and pushing the optimal policy to
-sparse testing or no testing. Raising the trigger to
+driving substantial premature-shutdown losses and pushing the optimal
+policy to sparse testing (<code>p1_3.0_p2_none</code>, ENGS 88111.1).
+Raising the trigger to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">m = 2</annotation></semantics></math>
-slashes false alarms to ~1.6% per testing day and recovers almost the
-entire clean-test ENGS, while pushing further to
+cuts false alarms to ~1.6% per testing day and recovers 88848.6 of the
+97042.3 clean-test ENGS (about 91.6%), while pushing further to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">m = 3</annotation></semantics></math>
 or
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">m = 4</annotation></semantics></math>

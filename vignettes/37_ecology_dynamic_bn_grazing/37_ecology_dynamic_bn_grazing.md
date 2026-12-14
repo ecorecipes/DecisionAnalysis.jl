@@ -37,8 +37,8 @@ with `InfluenceDiagrams.jl` and `BayesianNetworks.jl`:
     `ResilienceCore.MarkovKernel` transitions.
 
 All numbers in the reference models are those shipped with
-`InfluenceDiagrams.jl` and `BayesianNetworks.jl` (SPEC §43, §45, §46);
-every decision analysis below is **illustrative**.
+`InfluenceDiagrams.jl` and `BayesianNetworks.jl`; every decision
+analysis below is **illustrative**.
 
 ## 1. Multi-objective grazing influence diagram
 

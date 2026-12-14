@@ -395,10 +395,19 @@ md_table(["action", "E[net bivalve]", "gain vs baseline", "CVaR(10%)", "P(optima
           for i in eachindex(ACTIONS)]; digits=2)
 ```
 
-Every single intervention wins in a substantial region of parameter space: no strategy
-dominates across all regimes, and `:targeted_trapping` exhibits a 2× juvenile rebound in
-over half of the draws (`CVaR(10%)` sharply below `:integrated_mpa_trapping` and
-`:native_mpa_protection`).
+No single strategy dominates across all parameter regimes: `:no_intervention`
+(`{julia} round(Int, 100 * Float64(p_opt[1].probability))`%), `:integrated_mpa_trapping`
+(`{julia} round(Int, 100 * Float64(p_opt[6].probability))`%), `:octo_blu_stocking`
+(`{julia} round(Int, 100 * Float64(p_opt[4].probability))`%), `:targeted_trapping`
+(`{julia} round(Int, 100 * Float64(p_opt[5].probability))`%), and `:native_mpa_protection`
+(`{julia} round(Int, 100 * Float64(p_opt[2].probability))`%) each win across a meaningful
+slice of parameter space, whereas `:artificial_dens` is optimal in only
+`{julia} round(Int, 100 * Float64(p_opt[3].probability))`% of draws. Meanwhile,
+`:targeted_trapping` triggers a 2× juvenile rebound in
+`{julia} round(Int, 100 * hydra_prob[5])`% of draws: its `CVaR(10%)`
+(`{julia} round(cvar10[5]; digits=2)`) sits sharply below `:integrated_mpa_trapping`
+(`{julia} round(cvar10[6]; digits=2)`), though slightly above `:native_mpa_protection`
+(`{julia} round(cvar10[2]; digits=2)`).
 
 ## Scenario design and factor main effects
 

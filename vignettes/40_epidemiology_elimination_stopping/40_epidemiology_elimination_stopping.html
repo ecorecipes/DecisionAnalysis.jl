@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>When to declare an outbreak over: stopping rules, risk aversion, and info-gap robustness</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -191,8 +194,11 @@ absorbing post-declaration reward of <code>0</code> via horizon payoffs,
 or equivalently comparing the terminal stand-down payoff against
 continuing surveillance);</li>
 <li><code>:continue_surveillance</code>: maintain active case-finding
-and PCR testing for one more fortnight (cost <code>-1</code> unit
-regardless of state). While <code>:circulating</code>, the cryptic chain
+and PCR testing for one more fortnight (cost <code>-1</code> unit when
+<code>:eliminated</code>, and <code>-6</code> units when
+<code>:circulating</code> — the <code>-1</code> surveillance fortnight
+plus <code>-5</code> expected focal-response burden while a cryptic
+chain is active). While <code>:circulating</code>, the cryptic chain
 dies out stochastically by the next fortnight with probability
 <code>1 - p_persist = 0.25</code> (<code>p_persist = 0.75</code>), and
 enhanced surveillance detects at least one case with sensitivity
@@ -414,12 +420,15 @@ sustains strict stopping assurance.</p>
 <h1 id="3-risk-aversion-delays-declaring-elimination-ce_evsi-under-cara">3.
 Risk aversion delays declaring elimination (<code>ce_evsi</code> under
 CARA)</h1>
-<p>Consider an outbreak near the risk-neutral stopping boundary
+<p>Consider a single-step stopping decision (<code>Q_step</code> below)
+near the risk-neutral myopic indifference boundary
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.007</mn></mrow><annotation encoding="application/x-tex">p = 0.007</annotation></semantics></math>,
-just below the risk-neutral single-step indifference threshold
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>p</mi><mo>*</mo></msup><mo>=</mo><mn>0.009</mn></mrow><annotation encoding="application/x-tex">p^* = 0.009</annotation></semantics></math>,
-where a risk-neutral agency would declare the outbreak over
-immediately). A public-health agency with constant absolute risk
+just below the single-step risk-neutral threshold
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>p</mi><mtext mathvariant="normal">1-step</mtext><mo>*</mo></msubsup><mo>=</mo><mn>1</mn><mi>/</mi><mn>115</mn><mo>≈</mo><mn>0.009</mn></mrow><annotation encoding="application/x-tex">p_{\text{1-step}}^* = 1 / 115 \approx 0.009</annotation></semantics></math>,
+compared with the 12-fortnight dynamic threshold
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>p</mi><mo>*</mo></msup><mo>=</mo></mrow><annotation encoding="application/x-tex">p^* =</annotation></semantics></math>
+0.015 in Section 1 where future fortnights of surveillance also incur
+ongoing costs). A public-health agency with constant absolute risk
 aversion (<code>ExponentialUtility(:burden; risk_aversion = r)</code>)
 weighs a <code>-120</code>-unit resurgence catastrophe far more heavily
 than its expectation. Using <code>ce_evpi</code> and
@@ -793,9 +802,9 @@ threatened species. <em>PNAS</em> 105, 13936–13940.</p>
 <p>Djaafara, B. A. et al. (2021). A quantitative framework for defining
 the end of an infectious disease outbreak: application to Ebola virus
 disease. <em>American Journal of Epidemiology</em> 190, 642–651.</p>
-<p>Nishiura, H. et al. (2016). Theoretical perspectives on the
-infectiousness of Ebola virus disease. <em>Theoretical Biology and
-Medical Modelling</em> 13, 1.</p>
+<p>Nishiura, H., Miyamatsu, Y. &amp; Mizumoto, K. (2016). Objective
+determination of end of MERS outbreak, South Korea, 2015. <em>Emerging
+Infectious Diseases</em> 22(1), 146–148. <a href="https://doi.org/10.3201/eid2201.151383">https://doi.org/10.3201/eid2201.151383</a></p>
 <p>Regan, T. J. et al. (2006). Optimal eradication: when to stop looking
 for an invasive plant. <em>Ecology Letters</em> 9, 759–766.</p>
 <p>Rout, T. M., Thompson, C. J. &amp; McCarthy, M. A. (2009). Robust

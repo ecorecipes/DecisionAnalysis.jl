@@ -49,10 +49,12 @@ landscape, surveillance decisions arise at two distinct stages:
 **Provenance:** Part 1 is an **illustrative** FMD ring-vaccination
 capacity model motivated by Bradbury et al. (2017), expressed in
 **uninfected farms per 1,000-farm livestock district** against an
-explicit `:cull_only` baseline (no monetary prices). Part 2 reproduces
-the published two-patch WES differential equation, cost weights, and
-parameter sets of Impalli et al. (2025, Figs. 2, 4 & 5) inside
-`DecisionAnalysis.jl` against an explicit `:no_wes` baseline.
+explicit `:cull_only` baseline (no monetary prices). Part 2 reconstructs
+the two-patch WES differential equation, cost weights, and parameter
+sets of Impalli et al. (2025, Figs. 2, 4 & 5) inside
+`DecisionAnalysis.jl` against an explicit `:no_wes` baseline
+(qualitative comparison against figures only; no published numerical
+table is replicated — see `validation/README.md`).
 
 ## Part 1: Emergency FMD vaccination capacity (`CountStudy`, `MvNormalStudy`, and three EVSI methods)
 
@@ -245,10 +247,14 @@ md_table(["study & method", "EVSI (farms)", "SE", "extra diagnostic"],
 | MvNormalStudy (n=15) — ImportanceSampling | 4.08 | 0.54 | med ESS=232.0, med k̂=-0.62 |
 | MvNormalStudy (n=15) — MomentMatching | 2.48 | 1.81 | var ratio=0.85 |
 
-All three EVSI estimators agree closely within Monte Carlo error on both
-the scalar `CountStudy` and the bivariate `MvNormalStudy`, and the
+On the scalar `CountStudy (n = 20)`, all three estimators sit close
+together (`SummaryStatistics` 1.87, `ImportanceSampling` 2.12, and
+`MomentMatching` 1.97 farms). On the bivariate `MvNormalStudy (n = 15)`,
+`SummaryStatistics` (4.3) and `ImportanceSampling` (4.08) agree closely,
+whereas `MomentMatching` yields a lower and more uncertain point
+estimate (2.48, SE 1.81) with `nested = 40` outer evaluations. The
 Pareto-smoothed importance-sampling diagnostics (`median_pareto_k` well
-below 0.5 and high `median_ess`) confirm that importance weights are
+below `0.5` and high `median_ess`) confirm that importance weights are
 well behaved.
 
 ### Optimal surveillance sample size (`enbs_curve` & `optimal_sample_size(; smooth = true)`)
@@ -508,8 +514,10 @@ md_table(["coupling η", "optimal protocol", "patches monitored",
 | 0.08       | `p1_0.5_p2_none` |                 1 |         2956.2 |         97043.8 |
 | 0.2        | `p1_0.5_p2_none` |                 1 |         3403.5 |         96596.5 |
 
-Look closely at the two headline discoveries of Impalli et al. (2025)
-reproduced directly from their model equations:
+Look closely at the two qualitative discoveries of Impalli et al. (2025)
+reconstructed from their model equations (compared qualitatively against
+Figs. 2, 4, and 5; no published numbers are replicated — see
+`validation/README.md`):
 
 1.  **Two-patch to one-patch switch:** at weak coupling
     ($\eta \le 0.001$), both patches must be monitored (`patches = 2`),
@@ -527,11 +535,12 @@ reproduced directly from their model equations:
 
 ### 2. False positives and the interior optimal shutdown threshold
 
-Finally, we replicate Fig. 4 of Impalli et al. (2025) at $\eta = 0.01$
-with false-positive risk $p_{\text{fp}} = 0.02$ per sample and premature
-shutdown cost $C_S = 5$ per capita ($50{,}000$ per false alarm across
-both patches), sweeping the shutdown trigger threshold
-$m \in \{1, 2, 3, 4\}$ positive samples out of 10:
+Finally, we explore the qualitative pattern of Fig. 4 of Impalli et
+al. (2025) at $\eta = 0.01$ with false-positive risk
+$p_{\text{fp}} = 0.02$ per sample and premature shutdown cost $C_S = 5$
+per capita ($50{,}000$ per false alarm across both patches), sweeping
+the shutdown trigger threshold $m \in \{1, 2, 3, 4\}$ positive samples
+out of 10:
 
 ``` julia
 t1_01, t2_01 = patch_trajectories(0.4, 0.2, 0.01)
@@ -583,12 +592,12 @@ png_figure(Plots.plot(p_eta, p_fp; layout = (1, 2), size = (860, 360),
 
 At $m = 1$ positive sample, a 2% per-sample false-positive rate yields a
 ~18% false-alarm probability per testing day (`1 - 0.98^10`), driving
-huge premature-shutdown losses and pushing the optimal policy to sparse
-testing or no testing. Raising the trigger to $m = 2$ slashes false
-alarms to ~1.6% per testing day and recovers almost the entire
-clean-test ENGS, while pushing further to $m = 3$ or $m = 4$ delays
-true-outbreak detection (de facto false negatives) so total cost climbs
-back up.
+substantial premature-shutdown losses and pushing the optimal policy to
+sparse testing (`p1_3.0_p2_none`, ENGS 88111.1). Raising the trigger to
+$m = 2$ cuts false alarms to ~1.6% per testing day and recovers 88848.6
+of the 97042.3 clean-test ENGS (about 91.6%), while pushing further to
+$m = 3$ or $m = 4$ delays true-outbreak detection (de facto false
+negatives) so total cost climbs back up.
 
 ## What to take away
 

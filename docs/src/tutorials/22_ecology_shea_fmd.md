@@ -16,10 +16,11 @@ Simon Frost
 
 ## About this case study
 
-This case study replicates a published analysis, as every case study
-here does. Together they reproduce value-of-information analyses from
-the ecological and epidemiological literature. They differ from the
-tutorials in three ways.
+This case study replicates a published analysis, as case studies 22–35
+do (case studies 36–45 are illustrative applied examples). Together they
+reproduce value-of-information analyses from the ecological and
+epidemiological literature. They differ from the tutorials in three
+ways.
 
 - **The numbers are the papers’, not illustrations.** Every input is a
   table printed in the paper or its supplement, and every result is

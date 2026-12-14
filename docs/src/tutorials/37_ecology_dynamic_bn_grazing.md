@@ -37,8 +37,8 @@ with `InfluenceDiagrams.jl` and `BayesianNetworks.jl`:
     `ResilienceCore.MarkovKernel` transitions.
 
 All numbers in the reference models are those shipped with
-`InfluenceDiagrams.jl` and `BayesianNetworks.jl` (SPEC §43, §45, §46);
-every decision analysis below is **illustrative**.
+`InfluenceDiagrams.jl` and `BayesianNetworks.jl`; every decision
+analysis below is **illustrative**.
 
 ## 1. Multi-objective grazing influence diagram
 
@@ -138,7 +138,8 @@ png_figure(plt_tw)
 ## 2. Mutual information versus EVSI
 
 In ecological Bayesian-network practice, variables are commonly ranked
-by **mutual information** (entropy reduction on the target node, Marcot 2012) using `BayesianNetworkInference.mutual_information`. Yet
+by **mutual information** (entropy reduction on the target node, Marcot
+2012) using `BayesianNetworkInference.mutual_information`. Yet
 information theory alone ignores the actions and payoffs: a variable
 with high mutual information can still have **zero** expected value of
 sample information (`evsi`) if the same action remains optimal after

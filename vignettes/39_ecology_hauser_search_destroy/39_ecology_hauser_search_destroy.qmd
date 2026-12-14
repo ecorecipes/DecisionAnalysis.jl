@@ -123,8 +123,8 @@ md_table(["allocation rule at B = 52 crew-days", "protected ha", "crew-days used
          digits=2)
 ```
 
-Sweeping the seasonal budget $B$ from 0 to 210 crew-days reproduces the classic
-budget-dependent value of spatial information (Moore and Runge 2012): at very low budgets
+Sweeping the seasonal budget $B$ from 0 to 210 crew-days shows the same qualitative
+budget-dependent value of spatial information as Moore and Runge (2012): at very low budgets
 almost nothing can be treated, and at very high budgets every patch can be treated outright,
 so the advantage of surveying first over treating blindly peaks at intermediate budgets:
 
@@ -269,15 +269,22 @@ md_table(["pilot design (40 site-visits)", "EVSI (ha)", "SE",
           "median ESS", "max PSIS k̂", "share k̂ > 0.7"], occ_rows; digits=3)
 ```
 
-Notice the classic occupancy-design trade-off (MacKenzie and Royle 2005): surveying
-`40 × 1` learns only the confounded product $\psi p_{\det}$, whereas splitting the same
-40 site-visits into `20 × 2` or `10 × 4` decouples occupancy from detectability —
-maximising EVSI while keeping `median ESS` healthy and PSIS $\hat{k}$ well controlled.
+Notice the occupancy-design trade-off (MacKenzie and Royle 2005) and the importance of
+monitoring PSIS diagnostics alongside EVSI: surveying `40 × 1` learns only the confounded
+product $\psi p_{\det}$ (EVSI `{julia} round(occ_rows[1][2]; digits=3)` ha), whereas
+reallocating the 40 site-visits into deeper repeat visits raises EVSI monotonically all the
+way to `5 × 8` (`{julia} round(occ_rows[5][2]; digits=3)` ha, with `8 × 5` close behind at
+`{julia} round(occ_rows[4][2]; digits=3)` ha). Equally important, `40 × 1`, `20 × 2`, and
+`10 × 4` all show maximum PSIS $\hat{k}$ values above the `0.7` reliability threshold
+(`{julia} round(occ_rows[1][5]; digits=3)`, `{julia} round(occ_rows[2][5]; digits=3)`, and
+`{julia} round(occ_rows[3][5]; digits=3)`), flagging occasional heavy-tailed importance
+weights, whereas `8 × 5` (`max k̂` = `{julia} round(occ_rows[4][5]; digits=3)`) and `5 × 8`
+(`max k̂` = `{julia} round(occ_rows[5][5]; digits=3)`) keep every dataset below `0.7`.
 
 Finally, when detection is calibrated from a separate marked-plant trial and managers run
 a conjugate presence–absence survey of `n = 25` bogs (`BinomialStudy(:psi; n=25)`), we
 compare `ImportanceSampling` against **antithetic multilevel Monte Carlo** (`MultilevelMC`,
-Giles and Goda 2019), which eliminates nested-simulation bias adaptively without forming a
+Giles and Goda 2019), which controls nested-simulation bias adaptively without forming a
 likelihood matrix:
 
 ```{julia}

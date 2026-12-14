@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Migratory bird conservation under climate deep uncertainty</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -475,9 +478,10 @@ and half-fraction check</h2>
 <p>Next we separate the three climate uncertainties in a
 <code>:sensitivity_analysis</code> design (no decision axis) under
 <code>:no_action</code> to see which climate axis dominates baseline
-vulnerability, and verify that a 4-scenario
-<code>fractional_design</code> recovers the same main-effect
-ranking.</p>
+vulnerability, and compare the full 8-scenario factorial against a
+4-scenario <code>fractional_design</code> (Resolution III half-fraction)
+to see how two-factor interaction aliasing affects the estimated main
+effects.</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode julia"><code class="sourceCode julia"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>sens_design <span class="op">=</span> <span class="fu">ScenarioDesign</span>(ax_shift, ax_drought, ax_plast;</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>                             purpose <span class="op">=</span> <span class="op">:</span>sensitivity_analysis)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>y_full <span class="op">=</span> [<span class="fu">Float64</span>(<span class="fu">flyway_pairs</span>(<span class="op">:</span>no_action, s.range_shift, s.stopover_drought, s.plasticity))</span>
@@ -523,9 +527,19 @@ ranking.</p>
 </tr>
 </tbody>
 </table>
-<p>For contrast, attaching explicit probabilities creates a
-<code>:forecasting</code> design where <code>scenario_forecast</code>
-combines the eight projections into one expected flyway size.</p>
+<p>In the full 8-scenario factorial, <code>range_shift</code> (-86.25)
+has a larger main effect than <code>stopover_drought</code> (-72.75). In
+the 4-scenario half-fraction, however, two-factor interactions alias
+onto main effects and reverse that top-two ordering
+(<code>stopover_drought</code> -111.5 versus <code>range_shift</code>
+-80.5), illustrating why fractional screening must be checked when
+ecological interactions are strong.</p>
+<p>For contrast, attaching explicit prior weights to the three
+uncertainty axes (still with no decision axis, so
+<code>design_class(fc_design)</code> is <code>:uncertainty</code>) with
+<code>purpose = :forecasting</code> allows
+<code>scenario_forecast</code> to combine the eight projections into one
+expected flyway size.</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode julia"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>fc_design <span class="op">=</span> <span class="fu">ScenarioDesign</span>(<span class="fu">uncertainty_axis</span>(<span class="op">:</span>range_shift, [<span class="op">:</span>slow, <span class="op">:</span>rapid]; weights <span class="op">=</span> [<span class="fl">2</span><span class="op">//</span><span class="fl">5</span>, <span class="fl">3</span><span class="op">//</span><span class="fl">5</span>]),</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>                           <span class="fu">uncertainty_axis</span>(<span class="op">:</span>stopover_drought, [<span class="op">:</span>stable, <span class="op">:</span>severe]; weights <span class="op">=</span> [<span class="fl">1</span><span class="op">//</span><span class="fl">2</span>, <span class="fl">1</span><span class="op">//</span><span class="fl">2</span>]),</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>                           <span class="fu">uncertainty_axis</span>(<span class="op">:</span>plasticity, [<span class="op">:</span>high, <span class="op">:</span>low]; weights <span class="op">=</span> [<span class="fl">1</span><span class="op">//</span><span class="fl">2</span>, <span class="fl">1</span><span class="op">//</span><span class="fl">2</span>]);</span>

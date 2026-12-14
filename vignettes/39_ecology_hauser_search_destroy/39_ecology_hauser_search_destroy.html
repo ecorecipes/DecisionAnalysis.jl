@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Spatial search and destroy for an invasive plant under imperfect detection</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -487,11 +490,11 @@ relaxation)</td>
 </table>
 <p>Sweeping the seasonal budget
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>
-from 0 to 210 crew-days reproduces the classic budget-dependent value of
-spatial information (Moore and Runge 2012): at very low budgets almost
-nothing can be treated, and at very high budgets every patch can be
-treated outright, so the advantage of surveying first over treating
-blindly peaks at intermediate budgets:</p>
+from 0 to 210 crew-days shows the same qualitative budget-dependent
+value of spatial information as Moore and Runge (2012): at very low
+budgets almost nothing can be treated, and at very high budgets every
+patch can be treated outright, so the advantage of surveying first over
+treating blindly peaks at intermediate budgets:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode julia"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>budgets <span class="op">=</span> <span class="fu">collect</span>(<span class="fl">0.0</span><span class="op">:</span><span class="fl">6.0</span><span class="op">:</span><span class="fl">210.0</span>)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>val_chosen <span class="op">=</span> [<span class="fu">select_under_budget</span>(units, B; option<span class="op">=:</span>chosen, method<span class="op">=:</span>exact).value for B <span class="kw">in</span> budgets]</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>val_never  <span class="op">=</span> [<span class="fu">select_under_budget</span>(units, B; option<span class="op">=:</span>act_now, method<span class="op">=:</span>exact).value for B <span class="kw">in</span> budgets]</span>
@@ -743,20 +746,27 @@ warns of heavy-tailed importance weights):</p>
 </tr>
 </tbody>
 </table>
-<p>Notice the classic occupancy-design trade-off (MacKenzie and Royle
-2005): surveying <code>40 × 1</code> learns only the confounded product
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ψ</mi><msub><mi>p</mi><mi mathvariant="normal">det</mi></msub></mrow><annotation encoding="application/x-tex">\psi p_{\det}</annotation></semantics></math>,
-whereas splitting the same 40 site-visits into <code>20 × 2</code> or
-<code>10 × 4</code> decouples occupancy from detectability — maximising
-EVSI while keeping <code>median ESS</code> healthy and PSIS
+<p>Notice the occupancy-design trade-off (MacKenzie and Royle 2005) and
+the importance of monitoring PSIS diagnostics alongside EVSI: surveying
+<code>40 × 1</code> learns only the confounded product
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ψ</mi><msub><mi>p</mi><mi mathvariant="normal">det</mi></msub></mrow><annotation encoding="application/x-tex">\psi p_{\det}</annotation></semantics></math>
+(EVSI 0.495 ha), whereas reallocating the 40 site-visits into deeper
+repeat visits raises EVSI monotonically all the way to
+<code>5 × 8</code> (0.806 ha, with <code>8 × 5</code> close behind at
+0.794 ha). Equally important, <code>40 × 1</code>, <code>20 × 2</code>,
+and <code>10 × 4</code> all show maximum PSIS
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>k</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{k}</annotation></semantics></math>
-well controlled.</p>
+values above the <code>0.7</code> reliability threshold (1.959, 0.957,
+and 0.91), flagging occasional heavy-tailed importance weights, whereas
+<code>8 × 5</code> (<code>max k̂</code> = 0.424) and <code>5 × 8</code>
+(<code>max k̂</code> = 0.403) keep every dataset below
+<code>0.7</code>.</p>
 <p>Finally, when detection is calibrated from a separate marked-plant
 trial and managers run a conjugate presence–absence survey of
 <code>n = 25</code> bogs (<code>BinomialStudy(:psi; n=25)</code>), we
 compare <code>ImportanceSampling</code> against <strong>antithetic
 multilevel Monte Carlo</strong> (<code>MultilevelMC</code>, Giles and
-Goda 2019), which eliminates nested-simulation bias adaptively without
+Goda 2019), which controls nested-simulation bias adaptively without
 forming a likelihood matrix:</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode julia"><code class="sourceCode julia"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>des_bin <span class="op">=</span> <span class="fu">BinomialStudy</span>(<span class="op">:</span>psi; n<span class="op">=</span><span class="fl">25</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>est_is_bin <span class="op">=</span> <span class="fu">evsi</span>(prob_occ, <span class="fu">ImportanceSampling</span>(prob_occ, des_bin; datasets<span class="op">=</span><span class="fl">500</span>, seed<span class="op">=</span><span class="fl">39</span>))</span>

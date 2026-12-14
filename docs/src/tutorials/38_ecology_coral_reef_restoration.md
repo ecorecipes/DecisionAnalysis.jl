@@ -96,23 +96,46 @@ am_stat = adaptive_management(prob, exps; transitions=stationary_T, horizon=H,
 am_warm = adaptive_management(prob, exps; transitions=warming_T, horizon=H,
                               discount=0.95, method=:points, grid=6)
 
-md_table(["climate regime (6-year horizon, grid=6)", "active lower bound",
+md_table(["climate regime (6-year horizon, grid=6)", "first action", "active lower bound",
           "active upper bound", "perfect information", "baseline"],
-         [["Stationary bleaching risk (b = 0.05)", am_stat.active, am_stat.active_upper,
-           am_stat.perfect, am_stat.baseline],
-          ["Warming schedule (b: 0.05 -> 0.25)", am_warm.active, am_warm.active_upper,
-           am_warm.perfect, am_warm.baseline]]; digits=2)
+         [["Stationary bleaching risk (b = 0.05)", am_stat.first_action, am_stat.active,
+           am_stat.active_upper, am_stat.perfect, am_stat.baseline],
+          ["Warming schedule (b: 0.05 -> 0.25)", am_warm.first_action, am_warm.active,
+           am_warm.active_upper, am_warm.perfect, am_warm.baseline]]; digits=2)
 ```
 
-| climate regime (6-year horizon, grid=6) | active lower bound | active upper bound | perfect information | baseline |
+| climate regime (6-year horizon, grid=6) | first action | active lower bound | active upper bound | perfect information | baseline |
+|:---|---:|---:|---:|---:|---:|
+| Stationary bleaching risk (b = 0.05) | `combined` | 218.92 | 221.36 | 230.07 | 150.94 |
+| Warming schedule (b: 0.05 -\> 0.25) | `combined` | 203.85 | 206.59 | 215.68 | 143.67 |
+
+``` julia
+# Check optimal adaptive action at nominal and high-bleaching beliefs at period 1 (6 remaining)
+# vs. final period (1 remaining) under both climate schedules:
+eval_act(am, n_rem, b) = (vf = am.value_function[n_rem]; vf.actions[argmax(vf.vectors * b)])
+policy_rows = [
+    ["Nominal prior [0.55, 0.30, 0.15]",
+     eval_act(am_stat, H, prior.probabilities), eval_act(am_stat, 1, prior.probabilities),
+     eval_act(am_warm, H, prior.probabilities), eval_act(am_warm, 1, prior.probabilities)],
+    ["High-bleaching belief [0.20, 0.20, 0.60]",
+     eval_act(am_stat, H, [0.20, 0.20, 0.60]), eval_act(am_stat, 1, [0.20, 0.20, 0.60]),
+     eval_act(am_warm, H, [0.20, 0.20, 0.60]), eval_act(am_warm, 1, [0.20, 0.20, 0.60])],
+]
+md_table(["belief state", "stat (t=1)", "stat (t=6)", "warm (t=1)", "warm (t=6)"],
+         policy_rows)
+```
+
+| belief state | stat (t=1) | stat (t=6) | warm (t=1) | warm (t=6) |
 |:---|---:|---:|---:|---:|
-| Stationary bleaching risk (b = 0.05) | 218.92 | 221.36 | 230.07 | 150.94 |
-| Warming schedule (b: 0.05 -\> 0.25) | 203.85 | 206.59 | 215.68 | 143.67 |
+| Nominal prior \[0.55, 0.30, 0.15\] | `combined` | `combined` | `combined` | `combined` |
+| High-bleaching belief \[0.20, 0.20, 0.60\] | `combined` | `combined` | `combined` | `combined` |
 
 Under rising bleaching frequency, expected cumulative colonies drop
-across all policies, and the adaptive policy shifts away from vulnerable
-outplanting toward COTS control as bleaching becomes more probable late
-in the horizon.
+across all policies (active lower bound falls from 218.92 to 203.85 and
+perfect-information value from 230.07 to 215.68). The policy table shows
+that combined remains the optimal adaptive action at both the nominal
+prior and the high-bleaching belief (`[0.20, 0.20, 0.60]`) across both
+climate schedules and periods.
 
 ## 2. Act now, or delay outplanting to run a transect count survey?
 
@@ -231,7 +254,7 @@ end
 png_figure(plt_ig)
 ```
 
-![](38_ecology_coral_reef_restoration_files/figure-commonmark/cell-6-output-1.png)
+![](38_ecology_coral_reef_restoration_files/figure-commonmark/cell-7-output-1.png)
 
 Finally, managers face two operational frictions beyond ecological
 uncertainty: **imperfect implementation** (`evim`, when field crews only
@@ -293,6 +316,10 @@ md_table(["threshold p_t", "net benefit (risk score)", "treat all",
 | 0.6           |                    0.381 |     -0.36 |                 0.494 |
 
 Closing the implementation gap (`evim`) can be worth more than
-collecting new survey data alone, and combining both
-(`evim(prob, obs_diver; ...)`) equals the sum of perfect implementation
-plus the diver survey’s EVSI.
+collecting new survey data alone (6.943 vs. 1.101 colonies / 10 m²
+here). In this particular example — where current practice is a fixed
+action mix independent of the survey signal and perfect implementation
+achieves the optimal Bayes act — the joint value (8.044) equals the sum
+of perfect implementation plus the diver survey’s EVSI (though
+additivity does not hold in general under partial or state-dependent
+compliance).

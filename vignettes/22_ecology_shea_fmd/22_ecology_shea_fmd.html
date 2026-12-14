@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Adaptive culling for foot-and-mouth disease (Shea et al. 2014)</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -151,9 +154,10 @@ away</a></li>
 </ul>
 </nav>
 <h1 id="about-this-case-study">About this case study</h1>
-<p>This case study replicates a published analysis, as every case study
-here does. Together they reproduce value-of-information analyses from
-the ecological and epidemiological literature. They differ from the
+<p>This case study replicates a published analysis, as case studies
+22–35 do (case studies 36–45 are illustrative applied examples).
+Together they reproduce value-of-information analyses from the
+ecological and epidemiological literature. They differ from the
 tutorials in three ways.</p>
 <ul>
 <li><strong>The numbers are the papers’, not illustrations.</strong>

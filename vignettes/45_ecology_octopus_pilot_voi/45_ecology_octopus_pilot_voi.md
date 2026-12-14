@@ -187,6 +187,7 @@ function simulate_jao(action::Symbol, paralarval_survival::Float64,
 end
 
 rng = Xoshiro(20261128)
+rng_obs = Xoshiro(20261129)   # separate stream for observation-only columns so ODE draws match vignette 44 exactly
 N = 500
 log_sp = -4.0 .+ 2.30 .* rand(rng, N)
 draws = map(1:N) do i
@@ -197,7 +198,7 @@ draws = map(1:N) do i
     ov = 0.18 + 0.68 * rand(rng)
     dO = 0.0045 + 0.0065 * rand(rng)
     is_t3 = rand(rng) < 0.5 ? 0.0 : 1.0
-    det = 0.16 + 0.22 * rand(rng)
+    det = 0.16 + 0.22 * rand(rng_obs)
     settled_N = Float64(round(Int, 100.0 * (0.026 + 3000.0 * sp / 365.0) / (dO * 0.60)))
     juv_rate = 1.2 + 8.0 * imm
     return (; draw=i, paralarval_survival=sp, log10_sp=log_sp[i],
@@ -221,7 +222,7 @@ println("Act-now choice: ", first_choice(decide(prob, MaxExpectedUtility())),
         round(evpi_est.standard_error; digits=2), " kg/ha")
 ```
 
-    Act-now choice: integrated_mpa_trapping | EVPI = 17.97 ± 0.71 kg/ha
+    Act-now choice: integrated_mpa_trapping | EVPI = 17.82 ± 0.71 kg/ha
 
 ## Ranking the five review knowledge gaps via EVPPI
 
@@ -257,14 +258,14 @@ md_table(["uncertain parameter(s)", "Spline EVPPI", "Spline SE", "GAM EVPPI", "G
 
 | uncertain parameter(s) | Spline EVPPI | Spline SE | GAM EVPPI | GP EVPPI |
 |:---|---:|---:|---:|---:|
-| `larval_immigration` | 6.37 | 0.63 | 6.91 | 7.05 |
-| `cannibalism` | 6.3 | 0.61 | 6.13 | 5.85 |
-| `log10_sp` | 1.76 | 0.78 | 2.1 | 2.42 |
-| `crab_diet_share` | 2.3 | 0.77 | 1.81 | 2.61 |
-| `offshore_overlap` | 0.23 | 0.47 | 0.05 | 0.23 |
-| `octopus_loss` | 0 | 0 | 0 | 0 |
-| (`larval_immigration`, `cannibalism`) | \- | \- | 12.84 | \- |
-| (`log10_sp`, `crab_diet_share`) | \- | \- | 4.78 | \- |
+| `larval_immigration` | 5.64 | 0.64 | 6.45 | 5.75 |
+| `cannibalism` | 6.37 | 0.61 | 6.41 | 6.13 |
+| `log10_sp` | 2.61 | 0.88 | 2.96 | 3.4 |
+| `crab_diet_share` | 2.21 | 0.89 | 1.94 | 2.04 |
+| `offshore_overlap` | 0.51 | 0.58 | 0.46 | 0.71 |
+| `octopus_loss` | 0.07 | 0.3 | 0 | 0.11 |
+| (`larval_immigration`, `cannibalism`) | \- | \- | 11.84 | \- |
+| (`log10_sp`, `crab_diet_share`) | \- | \- | 4.76 | \- |
 
 ``` julia
 p_evppi = grouped_bars(gaps, ["Spline", "GAM", "GP"], hcat(spl_vals, gam_vals, gp_vals);
@@ -276,20 +277,25 @@ png_figure(p_evppi)
 
 ![](45_ecology_octopus_pilot_voi_files/figure-commonmark/cell-4-output-1.png)
 
-All three regression estimators agree closely on the priority ranking:
+All three regression estimators agree on the three-tier priority
+grouping, with minor backend-level swaps within the top pair:
 
-1.  **Larval immigration ($I_J$)** and **adult cannibalism
-    ($\kappa_c$)** top the list (~6–7 kg/ha each; jointly accounting for
-    over half of total EVPI), because they govern both whether local
-    suppression can outpace Adriatic replenishment and whether
-    adult-biased trapping triggers a Seadrift-style Hydra rebound.
-2.  **Paralarval-to-settled survival ($\log_{10} s_p$)** ranks third
-    (~2.3–2.6 kg/ha): measuring Octo-Blu settlement survival determines
-    whether hatchery stocking beats simpler native MPA protection.
-3.  **Field blue-crab diet share ($\phi_c$)** ranks fourth (~1.9 kg/ha),
-    while **offshore habitat overlap ($\eta$)** alone has low
-    single-parameter EVPPI unless paired with survival or recruitment
-    measurements.
+1.  **Adult cannibalism ($\kappa_c$)** (Spline 6.37, GAM 6.41, GP 6.13
+    kg/ha) and **larval immigration ($I_J$)** (Spline 5.64, GAM 6.45, GP
+    5.75 kg/ha; joint GAM EVPPI 11.84 kg/ha, two-thirds of total EVPI
+    17.82 kg/ha) share the top tier (Spline and GP place cannibalism
+    slightly first; GAM puts them virtually tied) because they govern
+    whether local suppression can outpace Adriatic replenishment and
+    whether adult-biased trapping triggers a Seadrift-style Hydra
+    rebound.
+2.  **Paralarval-to-settled survival ($\log_{10} s_p$)** (Spline 2.61,
+    GAM 2.96, GP 3.4 kg/ha) ranks third and **field blue-crab diet share
+    ($\phi_c$)** (Spline 2.21, GAM 1.94, GP 2.04 kg/ha; joint GAM EVPPI
+    4.76 kg/ha) ranks fourth across all three backends, though their
+    standard errors (~`0.9` kg/ha) overlap.
+3.  **Offshore habitat overlap ($\eta$)** (Spline 0.51, GAM 0.46, GP
+    0.71) and **octopus mortality/loss** (0.07 / 0.0 / 0.11) have low
+    single-parameter EVPPI on their own.
 
 Let us verify the GAM fit on the top driver (`larval_immigration`) using
 `regression_check` and also inspect variance reduction for
@@ -308,17 +314,19 @@ md_table(["parameter", "R² on Octo-Blu gain", "R² on Trapping gain", "R² on I
 
 | parameter | R² on Octo-Blu gain | R² on Trapping gain | R² on Integrated gain |
 |:---|---:|---:|---:|
-| `larval_immigration` | 0.096 | 0.605 | 0.295 |
-| `cannibalism` | 0.242 | 0.298 | 0.527 |
-| `log10_sp` | 0.144 | 0 | 0 |
-| `crab_diet_share` | 0.163 | 0.014 | 0.024 |
-| `offshore_overlap` | 0.066 | 0 | 0 |
-| `octopus_loss` | 0.013 | 0.006 | 0.005 |
+| `larval_immigration` | 0.086 | 0.556 | 0.278 |
+| `cannibalism` | 0.232 | 0.341 | 0.562 |
+| `log10_sp` | 0.115 | 0 | 0 |
+| `crab_diet_share` | 0.213 | 0 | 0.021 |
+| `offshore_overlap` | 0.081 | 0 | 0 |
+| `octopus_loss` | 0.009 | 0.016 | 0.019 |
 
-Notice the sharp contrast between *estimation* variance ($R^2$) and
-*decision* value (EVPPI): `larval_immigration` and `cannibalism`
-dominate trapping and integrated gain variance, whereas `log10_sp`
-explains the largest slice of `octo_blu_gain` variance.
+Notice how *estimation* variance ($R^2$) and *decision* value (EVPPI)
+align and differ: `larval_immigration` (0.556) and `cannibalism` (0.341)
+dominate trapping gain variance (and `cannibalism` leads integrated gain
+variance at 0.562), while for `octo_blu_gain` the largest main-effect
+variance share actually belongs to cannibalism (0.232), ahead of
+`crab_diet_share` (0.213) and `log10_sp` (0.115).
 
 ## Concrete ecological study designs and PSIS $\hat{k}$ diagnostics
 
@@ -341,17 +349,19 @@ $\hat{k}$ and effective sample size diagnostics) and
     (`OccupancyStudy(:offshore_overlap, :pit_detection; sites=40, visits=3)`):
     40 paired barrier/lagoon stations visited 3 times for octopus–crab
     encounter overlap.
-4.  **Stable-isotope diet survey — bias-corrected vs. Prado et
-    al. (2024) naive enrichment:** A
+4.  **Stable-isotope diet survey — bias-corrected vs. illustrative
+    fractionation bias:** A
     `NormalStudy(:crab_diet_share; n=35, sd=0.22)` represents a
     calibrated trophic assay (e.g., stomach DNA or bias-corrected
-    isotope mixing). To quantify the cost of ignoring Prado et al.’s
-    experimental $\delta^{15}\text{N}$ fractionation of **$-1.1‰$**
-    (instead of the standard $+3.4‰$ assumption), we simulate a
-    systematically shifted naive isotope readout
-    ($\hat{\phi}_{\text{naive}} = \text{clamp}(\phi_c - 0.28 + \varepsilon, 0.05, 0.95)$)
-    and evaluate the realised decision value when a manager updates
-    naively assuming zero bias!
+    isotope mixing). Motivated by Prado et al.’s (2024) reported
+    $\delta^{15}\text{N}$ fractionation of **$-1.1‰$** compared with the
+    conventional $+3.4‰$ trophic enrichment factor (a $4.5‰$
+    discrepancy), we impose an illustrative downward bias of `-0.28` on
+    the inferred blue-crab diet share
+    ($\hat{\phi}_{\text{naive}} = \phi_c - 0.28 + \varepsilon$,
+    corresponding to a $4.5‰$ shift across a hypothetical $16‰$
+    two-source isotope span) and evaluate the realised decision value
+    when a manager updates naively assuming zero bias.
 
 ``` julia
 s_cnt = CountStudy(:juv_count_rate; n=30, dispersion=4.0)
@@ -375,6 +385,7 @@ Q_mat = Float64.(prob.payoff.Q)
 w_vec = Float64.(probabilities(prob.belief))
 a_act = argmax(Q_mat * w_vec)
 naive_gains = zeros(N)
+naive_actions = Vector{Symbol}(undef, N)
 for k in 1:N
     x_obs = draws[k].crab_diet_share - 0.28 + sd_bar * randn(rng_iso)
     # Naive likelihood assumes unbiased mean = crab_diet_share
@@ -383,10 +394,12 @@ for k in 1:N
     post = exp.(lw .- m_lw) .* w_vec
     post ./= sum(post)
     a_naive = argmax(Q_mat * post)
+    naive_actions[k] = ACTIONS[a_naive]
     # Realised gain evaluated under the true draw k
     naive_gains[k] = Q_mat[a_naive, k] - Q_mat[a_act, k]
 end
 naive_iso_realised = mean(naive_gains)
+frac_non_predator = mean(a -> a in (:no_intervention, :targeted_trapping), naive_actions)
 
 md_table(["study design", "EVSI (IS)", "IS SE", "median PSIS k̂", "frac k̂ > 0.7", "median ESS", "EVSI (SS)"],
          [["Juvenile quadrats (n=30, NB)", e_cnt_is.value, e_cnt_is.standard_error,
@@ -407,27 +420,28 @@ md_table(["study design", "EVSI (IS)", "IS SE", "median PSIS k̂", "frac k̂ > 0
 
 | study design | EVSI (IS) | IS SE | median PSIS k̂ | frac k̂ \> 0.7 | median ESS | EVSI (SS) |
 |:---|---:|---:|---:|---:|---:|---:|
-| Juvenile quadrats (n=30, NB) | 6.35 | 0.62 | -1.21 | 0.02 | 87.2 | 6.18 |
-| PIT-tag capture-recapture (4 occ.) | 9.26 | 0.75 | 9.45 | 1 | 4.18 | 2.53 |
-| BACI corridor occupancy (40×3) | 0.09 | 0.13 | -0.62 | 0 | 188.46 | \- |
-| Diet assay (calibrated, n=35) | 1.72 | 0.71 | -1.28 | 0.01 | 99.53 | 2.18 |
-| Naive δ¹⁵N isotope (Prado bias) | -5.47 | \- | \- | \- | \- | \- |
+| Juvenile quadrats (n=30, NB) | 5.85 | 0.54 | -1.17 | 0.02 | 91.26 | 5.2 |
+| PIT-tag capture-recapture (4 occ.) | 9.71 | 0.76 | 9.28 | 1 | 4.56 | 3.47 |
+| BACI corridor occupancy (40×3) | 0.67 | 0.37 | -0.66 | 0.01 | 195.33 | \- |
+| Diet assay (calibrated, n=35) | 2.2 | 0.89 | -1.28 | 0 | 97.48 | 2.04 |
+| Naive δ¹⁵N isotope (Prado bias) | -2.15 | \- | \- | \- | \- | \- |
 
 Look closely at two methodological safeguards revealed by that table:
 
 - **PSIS $\hat{k}$ flags overconfident importance sampling:** For the
   PIT-tag `CaptureRecaptureStudy` over 4 occasions, posterior weights
-  concentrate tightly on a small subset of `N = 500` draws (high
-  `frac k̂ > 0.7`, small `median ESS`), inflating the IS point estimate
-  relative to `SummaryStatistics` (2.53 kg/ha). By contrast,
-  `CountStudy` and the calibrated `NormalStudy` keep lower $\hat{k}$ and
-  healthy ESS. Reporting $\hat{k}$ alongside EVSI prevents analysts from
-  trusting noisy importance weights blindly.
-- **Prado et al.’s $-1.1‰$ fractionation bias turns a useful diet study
-  harmful:** updating naively with conventional $+3.4‰$ enrichment
-  pushes managers away from predator-based options even when octopuses
-  are eating blue crabs, yielding a **negative** realised value compared
-  to acting on the prior!
+  concentrate tightly on a small subset of `N = 500` draws
+  (`frac k̂ > 0.7` = 1.0, `median ESS` = 4.56), inflating the IS point
+  estimate (9.71 kg/ha) relative to `SummaryStatistics` (3.47 kg/ha). By
+  contrast, `CountStudy` and the calibrated `NormalStudy` keep low
+  $\hat{k}$ and healthy ESS. Reporting $\hat{k}$ alongside EVSI prevents
+  analysts from trusting noisy importance weights blindly.
+- **Uncorrected diet-share bias turns a useful assay harmful:** under
+  this illustrative `-0.28` downward bias, naive Bayesian updating
+  switches to non-predator arms (`:no_intervention` or
+  `:targeted_trapping`) in 63% of draws, yielding a **negative**
+  realised decision value (-2.15 kg/ha) compared with acting on the
+  prior (integrated_mpa_trapping).
 
 ## Optimal pilot sample size (ENBS)
 
@@ -454,15 +468,15 @@ md_table(["quadrats n", "per-ha EVSI", "10-site EVSI", "survey burden", "ENBS (b
 
 | quadrats n | per-ha EVSI | 10-site EVSI | survey burden | ENBS (bivalve-eq kg) |
 |:-----------|------------:|-------------:|--------------:|---------------------:|
-| 5          |        1.26 |        12.62 |         13.25 |                -0.63 |
-| 10         |        2.37 |        23.67 |          14.5 |                 9.17 |
-| 15         |        3.08 |        30.77 |         15.75 |                15.02 |
-| 25         |        3.93 |        39.28 |         18.25 |                21.03 |
-| 40         |         4.6 |        46.01 |            22 |                24.01 |
-| 60         |        5.07 |        50.74 |            27 |                23.74 |
-| 90         |        5.44 |        54.45 |          34.5 |                19.95 |
-| 130        |         5.7 |        57.01 |          44.5 |                12.51 |
-| 180        |        5.87 |        58.73 |            57 |                 1.73 |
+| 5          |        0.82 |         8.25 |         13.25 |                   -5 |
+| 10         |        1.82 |        18.22 |          14.5 |                 3.72 |
+| 15         |        2.47 |        24.73 |         15.75 |                 8.98 |
+| 25         |        3.27 |        32.72 |         18.25 |                14.47 |
+| 40         |        3.92 |        39.17 |            22 |                17.17 |
+| 60         |        4.37 |        43.66 |            27 |                16.66 |
+| 90         |        4.72 |        47.16 |          34.5 |                12.66 |
+| 130        |        4.95 |        49.55 |          44.5 |                 5.05 |
+| 180        |        5.12 |        51.22 |            57 |                -5.78 |
 
 ``` julia
 println("Smoothed optimal quadrat sample size: n* = ", opt_n.n,
@@ -482,7 +496,7 @@ Plots.vline!(p_enbs, [opt_n.n]; ls=:dot, color=:crimson, label="n* = $(opt_n.n)"
 png_figure(p_enbs)
 ```
 
-    Smoothed optimal quadrat sample size: n* = 49 (near-optimal 5% band: 35–67 quadrats; ENBS = 24.6 kg)
+    Smoothed optimal quadrat sample size: n* = 48 (near-optimal 5% band: 35–63 quadrats; ENBS = 17.5 kg)
 
 ![](45_ecology_octopus_pilot_voi_files/figure-commonmark/cell-8-output-2.png)
 
@@ -494,7 +508,7 @@ native clam beds during the two delay seasons. We condense our 500 draws
 into four interpretable macro-states (crossing `closed` vs. `open`
 recruitment with `weak` vs. `strong` cannibalism) and apply
 `value_of_waiting` across a range of ecological delay penalties
-$\delta_{\text{delay}} \in [0, 35]$ kg/ha.
+$\delta_{\text{delay}} \in [0, 15]$ kg/ha.
 
 ``` julia
 imm_med = quantile([d.larval_immigration for d in draws], 0.5)
@@ -537,7 +551,7 @@ for pen in penalties
     late_tbl = PayoffTable(ACTIONS, macro_names, Q_late)
     vw = value_of_waiting(macro_prob, late_tbl, pilot_exp)
     push!(wait_vals, vw.value)
-    push!(wait_rows, [pen, vw.evsi_delayed, vw.delay_cost, vw.value, vw.wait])
+    push!(wait_rows, [pen, vw.evsi_delayed, vw.delay_cost, vw.value, vw.wait ? "yes" : "no"])
 end
 md_table(["delay penalty (kg/ha)", "delayed EVSI", "delay cost", "value of waiting", "wait for pilot?"],
          wait_rows; digits=2)
@@ -545,13 +559,13 @@ md_table(["delay penalty (kg/ha)", "delayed EVSI", "delay cost", "value of waiti
 
 | delay penalty (kg/ha) | delayed EVSI | delay cost | value of waiting | wait for pilot? |
 |:---|---:|---:|---:|---:|
-| 0 | 3.89 | 0 | 3.89 | 1 |
-| 1.5 | 3.89 | 1.5 | 2.39 | 1 |
-| 3 | 4.23 | 3 | 1.23 | 1 |
-| 4.5 | 4.64 | 4.5 | 0.14 | 1 |
-| 6 | 5.05 | 6 | -0.95 | 0 |
-| 10 | 6.13 | 10 | -3.87 | 0 |
-| 15 | 7.54 | 15 | -7.46 | 0 |
+| 0 | 3.3 | 0 | 3.3 | yes |
+| 1.5 | 3.48 | 1.5 | 1.98 | yes |
+| 3 | 3.88 | 3 | 0.88 | yes |
+| 4.5 | 4.28 | 4.5 | -0.22 | no |
+| 6 | 4.68 | 6 | -1.32 | no |
+| 10 | 5.75 | 10 | -4.25 | no |
+| 15 | 8.11 | 15 | -6.89 | no |
 
 ## Risk-averse value of information (CARA)
 
@@ -579,11 +593,11 @@ md_table(["CARA risk aversion r", "act-now CE (kg/ha)", "CE-EVPI (kg/ha)", "CE-E
 
 | CARA risk aversion r | act-now CE (kg/ha) | CE-EVPI (kg/ha) | CE-EVSI of pilot (kg/ha) |
 |:---|---:|---:|---:|
-| 0 | 216.992 | 7.582 | 3.887 |
-| 0.005 | 201.854 | 6.669 | 2.923 |
-| 0.01 | 186.706 | 5.219 | 2.267 |
-| 0.02 | 161.806 | 2.406 | 0.681 |
-| 0.04 | 135.587 | 0.336 | 0 |
+| 0 | 209.887 | 7.104 | 3.302 |
+| 0.005 | 196.123 | 6.45 | 2.812 |
+| 0.01 | 182.436 | 5.246 | 2.288 |
+| 0.02 | 159.702 | 2.638 | 0.836 |
+| 0.04 | 134.971 | 0.429 | 0 |
 
 Notice an important feature of risk-averse VOI: as CARA risk aversion
 $r$ increases, both `CE-EVPI` and `CE-EVSI` **fall** rather than rise.
@@ -647,10 +661,10 @@ md_table(["management regime (4 seasons, γ = 0.95)", "expected cumulative net b
 
 | management regime (4 seasons, γ = 0.95) | expected cumulative net bivalve (kg/ha) | gain over no-learning |
 |:---|---:|---:|
-| No learning (fixed open-loop) | 805.01 | 0 |
-| Passive adaptive management | 817.27 | 12.25 |
-| Active adaptive management | 817.34 | 12.33 |
-| Perfect information bound | 833.14 | 28.13 |
+| No learning (fixed open-loop) | 778.66 | 0 |
+| Passive adaptive management | 789.62 | 10.97 |
+| Active adaptive management | 789.91 | 11.26 |
+| Perfect information bound | 805.01 | 26.35 |
 
 ## Takeaways for Emilia-Romagna / Octo-Blu
 
@@ -666,10 +680,17 @@ md_table(["management regime (4 seasons, γ = 0.95)", "expected cumulative net b
     and audit importance sampling with PSIS $\hat{k}$.
 3.  **Wait for a focused pilot only when ecological delay costs stay
     modest, and account for risk-averse hedging:** `value_of_waiting`
-    flips negative once two-season delay losses exceed ~4.7 kg/ha, and
-    strong CARA risk aversion (`ce_evsi`) reduces the value of
-    postponing action because `:integrated_mpa_trapping` already
-    functions as a precautionary low-variance hedge.
-4.  **Adaptive management captures substantial value over fixed
-    multi-year commitments**, closing much of the gap between open-loop
-    management and the perfect-information bound.
+    flips negative between `3.0` and `4.5` kg/ha (`value_of_waiting` =
+    0.88 at `3.0` kg/ha and -0.22 at `4.5` kg/ha), and strong CARA risk
+    aversion (`ce_evsi`) reduces the value of postponing action because
+    `:integrated_mpa_trapping` already functions as a precautionary
+    low-variance hedge.
+4.  **Adaptive management captures a meaningful fraction of the
+    perfect-information gap:** over four seasons, active adaptive
+    management improves expected cumulative net bivalve by 11.26 kg/ha —
+    about 43% of the 26.35 kg/ha gap to perfect information. Passive
+    (789.62) and active (789.91) adaptive management are nearly
+    identical here because the optimal baseline action
+    (`:integrated_mpa_trapping`) already carries the informative
+    `pilot_exp` monitoring signal, leaving little extra incentive for
+    active probing.

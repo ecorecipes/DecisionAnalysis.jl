@@ -216,8 +216,10 @@ rapid-shift / severe-drought / low-plasticity scenario.
 
 Next we separate the three climate uncertainties in a
 `:sensitivity_analysis` design (no decision axis) under `:no_action` to
-see which climate axis dominates baseline vulnerability, and verify that
-a 4-scenario `fractional_design` recovers the same main-effect ranking.
+see which climate axis dominates baseline vulnerability, and compare the
+full 8-scenario factorial against a 4-scenario `fractional_design`
+(Resolution III half-fraction) to see how two-factor interaction
+aliasing affects the estimated main effects.
 
 ``` julia
 sens_design = ScenarioDesign(ax_shift, ax_drought, ax_plast;
@@ -243,9 +245,17 @@ md_table(["uncertainty axis", "full effect (8 scenarios)", "variance share",
 | stopover_drought | -72.75 | 0.33 | -111.5 |
 | plasticity | -38.75 | 0.09 | -25.5 |
 
-For contrast, attaching explicit probabilities creates a `:forecasting`
-design where `scenario_forecast` combines the eight projections into one
-expected flyway size.
+In the full 8-scenario factorial, `range_shift` (-86.25) has a larger
+main effect than `stopover_drought` (-72.75). In the 4-scenario
+half-fraction, however, two-factor interactions alias onto main effects
+and reverse that top-two ordering (`stopover_drought` -111.5 versus
+`range_shift` -80.5), illustrating why fractional screening must be
+checked when ecological interactions are strong.
+
+For contrast, attaching explicit prior weights to the three uncertainty
+axes (still with no decision axis, so `design_class(fc_design)` is
+`:uncertainty`) with `purpose = :forecasting` allows `scenario_forecast`
+to combine the eight projections into one expected flyway size.
 
 ``` julia
 fc_design = ScenarioDesign(uncertainty_axis(:range_shift, [:slow, :rapid]; weights = [2//5, 3//5]),

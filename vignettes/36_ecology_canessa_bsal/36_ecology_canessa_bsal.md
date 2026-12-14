@@ -316,6 +316,11 @@ md_table(["quantity / rule", "result"],
 | SmoothAmbiguity(η = 0.05)                    |      `f` |
 | robust_evpi (lower, upper)                   | 0.0, 0.0 |
 
+Notice that `robust_evpi` is `(0.0, 0.0)`: because `:f` is uniquely
+optimal at every extreme point of the pruned credal set (`EAdmissible`,
+`GammaMaximin`, and `SmoothAmbiguity` all select `:f`), resolving state
+uncertainty within this credal set never changes the optimal action.
+
 ## Imperfect-detection surveillance: sites versus repeat visits (`OccupancyStudy`)
 
 Before committing regional resources across a network of 40 salamander
@@ -371,6 +376,11 @@ png_figure(plt_occ)
 
 All PSIS $\hat{k}$ tail diagnostics stay well below the $0.7$
 reliability threshold, confirming stable importance weights across
-designs. Splitting 60 pond-visits across moderate repeat visits
-($15 \times 4$ or $20 \times 3$) resolves occupancy uncertainty without
-collapsing detection identifiability.
+designs. On the point estimates, `20 × 3` (99.36 salamanders, SE 11.63)
+and `30 × 2` (93.73, SE 11.71) sit slightly above `15 × 4` (87.85, SE
+11.23) and `10 × 6` (85.57, SE 10.6). However, the Monte Carlo standard
+errors (about `11` salamanders at 180 simulated datasets) are larger
+than the gaps between designs, so these four 60-visit allocations cannot
+be separated reliably without more simulated datasets (the
+`SummaryStatistics` column shows a similar flat peak around `20 × 3` and
+`15 × 4`, with `10 × 6` lowest).

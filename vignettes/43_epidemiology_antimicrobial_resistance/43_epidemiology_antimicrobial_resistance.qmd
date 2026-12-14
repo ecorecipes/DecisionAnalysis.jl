@@ -153,7 +153,7 @@ summary_rows = map(enumerate(AMR_ACTIONS)) do (i, a)
 end
 
 md_table(["strategy", "mean cured", "5% quantile", "CVaR(10%)",
-          "CE CARA 0.004", "risk prem.", "CE CARA 0.010", "CE CRRA γ=3"],
+          "CE CARA 0.004", "risk prem.", "CE CARA 0.010", "CE CRRA ρ=3"],
          summary_rows; digits = 1)
 ```
 
