@@ -67,7 +67,7 @@ import EcologicalInterfaces: with_parameters, apply_action, simulate, outcome,
     no_intervention
 using JuMP: JuMP
 using LinearAlgebra: ColumnNorm, Diagonal, I, LAPACK, Symmetric, cholesky, cholesky!, dot,
-    eigen, issuccess, logdet, mul!, qr, tr
+    eigen, issuccess, logdet, lu, mul!, qr, tr
 using Random: AbstractRNG, Xoshiro, randn!
 using SpecialFunctions: beta_inc, erfc, gamma_inc, loggamma
 using Statistics: mean
@@ -124,7 +124,9 @@ export act_now_value, value_with_information, evpi, evppi, hypothesis_partition,
     StudyPortfolioResult, select_studies_under_budget, ValueFrameVOIReport,
     value_frame_voi, voi_profile, expected_variance_reduction,
     optimal_design, normal_form, survey_or_act, select_under_budget,
-    value_of_waiting, adaptive_management
+    value_of_waiting, adaptive_management,
+    StrategicPayoffTable, CoordinationValueResult, StrategicEVPIResult,
+    value_of_coordination, strategic_evpi
 # Sample-based value of information
 export VOIEstimate, AbstractVOIMethod, AbstractRegression, SampleAverage, Grouping,
     StrongOakley, Sadatsafavi, SplineRegression, GAMRegression, BARTRegression,
@@ -190,6 +192,7 @@ include("rules.jl")
 include("deep_uncertainty.jl")
 include("experiments.jl")
 include("voi.jl")
+include("strategic_voi.jl")
 include("ce_voi.jl")
 include("voi_sample.jl")
 include("gaussian_process.jl")
